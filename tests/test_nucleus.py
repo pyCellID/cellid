@@ -57,3 +57,22 @@ def test_nucleus_fluorescence_is_the_sum_within_4_pixels(run, scene):
         disc = (xx - row["xpos.nucl"]) ** 2 + (yy - row["ypos.nucl"]) ** 2 <= 16
         assert row["a.nucl"] == disc.sum()
         assert row["f.nucl"] == fl[disc].sum()
+
+
+def test_large_nucleus_is_placed_at_the_first_tied_position(run, scene):
+    """Characterization: a nucleus larger than the search disc gives several
+    positions with the same sum; the first one in scan order (the topmost) is
+    kept, so ypos.nucl is one pixel above the true centre."""
+    cells, shape, bf = scene
+    yy, xx = np.mgrid[0 : shape[0], 0 : shape[1]]
+    fl = synth.fluorescence(shape, cells, background=1000, inside=CYTOPLASM).astype(float)
+    centres = []
+    for cell in cells:
+        nx, ny = round(cell.cx) + 2, round(cell.cy) + 1
+        fl[(xx - nx) ** 2 + (yy - ny) ** 2 <= 9] = NUCLEUS
+        centres.append((nx, ny))
+    result = run({"BF.tif": bf, "FL.tif": fl.astype(np.uint16)}, ["BF.tif"], ["FL.tif"])
+    table = outputs.read_out_all(result.out_all)
+    for cell, row in match_cells(table, cells, shape):
+        nx, ny = centres[cells.index(cell)]
+        assert (row["xpos.nucl"], row["ypos.nucl"]) == (nx, ny - 1)
