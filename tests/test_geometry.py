@@ -64,3 +64,27 @@ def test_touching_cells_are_split(run):
     cells = [synth.Cell("circle", 40, 40), synth.Cell("circle", 62, 40)]
     found = segment(run, cells, (80, 110), seed=5)
     assert len(found) == 2
+
+
+def test_perimeter_of_circles(run):
+    """perim (measured on 128 rays) is within 2% of the perimeter of a circle
+    with the same area."""
+    import numpy as np
+
+    cells, shape = synth.grid("circle", 4, 56, seed=3)
+    found = segment(run, cells, shape, seed=4)
+    ratio = found["perim"] / (2 * np.pi * np.sqrt(found["a.tot"] / np.pi))
+    assert ratio.between(1.0, 1.02).all()
+
+
+@pytest.mark.parametrize("kind", ["ellipse", "budding", "shmoo"])
+def test_circularity_separates_round_from_elongated_cells(run, kind):
+    """Characterization: fft.stat is about 0.02 for circles and 0.24-0.27 for
+    elongated shapes, all below the usual filter fft.stat < 0.3."""
+    angles = tuple(range(0, 360, 15))
+    circles, shape = synth.grid("circle", 4, 56, angles_deg=angles, seed=3)
+    others, _ = synth.grid(kind, 4, 56, angles_deg=angles, seed=3)
+    round_cells = segment(run, circles, shape, seed=4)
+    elongated = segment(run, others, shape, seed=4)
+    assert round_cells["fft.stat"].max() < 0.05
+    assert elongated["fft.stat"].between(0.2, 0.3).all()

@@ -36,8 +36,8 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B05 | A missing parameters file silently uses all defaults | `cell.c`, parameter parsing | xfail | `test_inputs.py::test_missing_parameters_file_is_reported` |
 | B06 | `-D` (and `-F`) expect a list of images, but the help says an image; given an image, Cell-ID reads the TIFF as text and crashes | `cell.c`, dark/flat lists and help | xfail | `test_corrections.py::test_dark_given_as_an_image_does_not_crash` |
 | B07 | Lists of more than 1000 images are written past the end of fixed arrays; with 1001 images Cell-ID aborts | `cell.c`, `max_files` | xfail | `test_robustness.py::test_more_than_1000_images_do_not_crash` |
-| B08 | `calculate_cut()` squares pixels in float before converting to double and stores the SD as float; one-pass formula gives NaN on large, nearly equal values | `segment.c`, `calculate_cut()` | documented | exercise `02_umbral` |
-| B09 | About 20 variables "may be used uninitialized" (compiler warnings) | several files | documented | `make` with `-O2 -Wall` |
+| B08 | `calculate_cut()` squares pixels in float before converting to double: on bright, nearly uniform images the SD is 3–4 times too large (3.4 instead of 1.0 at 36000) | `segment.c`, `calculate_cut()` | xfail | `test_threshold.py::test_sd_of_a_bright_nearly_uniform_image`; exercise `02_umbral` |
+| B09 | About 20 variables "may be used uninitialized" (compiler warnings); the log prints uninitialized values (`Cut-max=4.6e-310, Cut-min=6.9e-310`) | several files | documented | `make` with `-O2 -Wall`; every log |
 | B10 | The month of the standard TIFF DateTime is read one too high: elapsed times are wrong across the end of a month (600 s become 87 000 s at the end of November, 259 800 s at the end of February) | `date_and_time.c`, `get_date_and_time()` | xfail | `test_time_mapping.py::test_elapsed_time_across_the_end_of_a_month` |
 | B11 | DateTime texts in other formats (MetaSeries writes `20191021 18:10:26.792`) are read as garbage without a warning; 600 s become 3600 s | `date_and_time.c`, `get_date_and_time()` | xfail | `test_time_mapping.py::test_non_standard_datetime_is_read_or_reported` |
 | B12 | The `-t` mask file lists `a.tot - 1` interior pixels per cell: the loop stops before the last list node | `segment.c`, `output_cells_single_file()` | xfail | `test_outputs.py::test_masks_list_every_interior_pixel` |
@@ -46,6 +46,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B15 | Paths longer than 500 characters overflow a fixed buffer and Cell-ID aborts | `cell.c`, `max_strlen` | xfail | `test_robustness.py::test_long_paths_do_not_crash` |
 | B16 | An internal error path of the vacuole search calls `exit(0)`: Cell-ID would stop reporting success | `fl_dist.c`, `find_vacuole()` | documented | code reading |
 | B17 | When recombining, `vacuole_area` of the mother is added to itself instead of adding the bud's (`b1->vacuole_area += b1->vacuole_area`): it doubles | `segment.c`, `combine_cells_in_cs_array()` | xfail | `test_recombination.py::test_merged_vacuole_area_is_the_sum` |
+| B18 | On a nearly saturated, uniform bright field (65000 ± 1) the variance comes out negative, the thresholds are NaN, and Cell-ID crashes ("double free or corruption") | `segment.c`, `calculate_cut()` (B08) | xfail | `test_threshold.py::test_nearly_saturated_uniform_image_does_not_crash` |
 
 ### B01 — Neighbour count in `neighboring_points()`
 
@@ -106,12 +107,13 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | ID | Behaviour | Evidence |
 | --- | --- | --- |
 | C10 | Two thresholds, `mean ± background_reject_factor × SD`: pixels above the upper one are cell interior, below the lower one cell border, the rest background. The interior must be brighter than the background | code |
-| C11 | `calculate_cut()` ignores pixels with value ≤ 0.1 | code; exercise `02_umbral` |
+| C11 | `calculate_cut()` ignores pixels ≤ 0.1, but it runs after the flattening (C17), which shifts every pixel: zero pixels are rarely skipped | `test_threshold.py::test_zero_pixels_are_changed_by_the_flattening` |
 | C12 | Hard-coded constants: background regions over 1000 pixels are background, border regions under 50 pixels become interior, interior regions under 75 pixels are dropped, overlaps over 30% remove a cell, splits ignore paths under 5 pixels. `min_pixels_per_cell` below 75 has no effect | code; `test_geometry.py::test_regions_under_75_pixels_are_never_found` |
 | C13 | Cells touching the image edge are discarded | `test_geometry.py::test_cells_touching_the_image_edge_are_discarded` |
 | C14 | Touching cells are split where the contour is pinched (`max_dist_over_waist`), unless the cut is long compared with the minor axis (`max_split_over_minor`) | `test_geometry.py::test_touching_cells_are_split` |
 | C15 | Cells whose circularity cannot be computed are removed, so `fft.stat = -1` never reaches `out_all` | code |
 | C16 | Cells removed from the arrays are replaced by the last one, so `cellID` order depends on internal details: compare cells by position, not by number | code |
+| C17 | Before the threshold, the bright field is flattened in place: the best-fitting plane (linear in x and y, 10 iterations) is subtracted (`flatten_image()`). Linear illumination gradients up to ±8000 levels leave every cell unchanged. This explains Q01: the threshold statistics are those of the flattened image | `test_threshold.py::test_linear_illumination_gradients_are_removed` |
 
 ### Contours
 
@@ -126,10 +128,11 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 
 | ID | Behaviour | Evidence |
 | --- | --- | --- |
-| C30 | `perim`, `maj.axis` and `min.axis` are measured on 128 rays from the contour's centroid, not on the pixel chain; on concave cells a ray can miss or cut the contour twice | code |
+| C30 | `perim`, `maj.axis` and `min.axis` are measured on 128 rays from the contour's centroid, not on the pixel chain; on concave cells a ray can miss or cut the contour twice. On circles `perim` is within 2% of the perimeter of a circle of equal area | code; `test_geometry.py::test_perimeter_of_circles` |
 | C31 | `fft.stat` is the square root of the sum of `|F(ω)|²` for ω > 0 divided by `|F(0)|` (the 2012 protocol is right; the 2007 supplement omits the root) | code |
 | C32 | On a flat fluorescence image, every sum is the value times its area, and the annuli are nested | `test_fluorescence.py` |
-| C33 | Measurements depend on image orientation: flipping vertically or rotating changes the area of ~83% of real cells (median 0.5%, p95 2%); flipping left-right keeps 81% identical. Fixing B01 does not remove it | experiment on `samples_cellid` (see Q02) |
+| C33 | Measurements depend on image orientation: flipping vertically or rotating changes the area of ~83% of real cells (median 0.5%, p95 2%); flipping left-right keeps 81% identical. Fixing B01 does not remove it | `test_real_data.py::test_measurements_depend_on_image_orientation` (see Q02) |
+| C34 | `fft.stat` is about 0.02 on circles and 0.24–0.27 on ellipses, budding cells and mating projections: all below the usual filter `fft.stat < 0.3`, which only removes very irregular objects | `test_geometry.py::test_circularity_separates_round_from_elongated_cells` |
 
 ### Fluorescence corrections and alignment
 
@@ -171,14 +174,14 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | ID | Behaviour | Evidence |
 | --- | --- | --- |
 | C50 | The nucleus position is found exactly for small nuclei; `f.nucl` is the sum within 4 pixels (49 pixels, `a.nucl`) | `test_nucleus.py` |
-| C51 | A nucleus larger than the search disc gives a plateau of equal sums; the first position in scan order (topmost) is kept, so `ypos.nucl` can be one pixel off | experiment |
+| C51 | A nucleus larger than the search disc gives a plateau of equal sums; the first position in scan order (topmost) is kept, so `ypos.nucl` can be one pixel off | `test_nucleus.py::test_large_nucleus_is_placed_at_the_first_tied_position` |
 | C52 | Cells moved a few pixels between time points keep their number | `test_tracking.py` |
+| C53 | On the real time course, 87 of 97 cells keep their number through 3 time points | `test_real_data.py::test_most_cells_are_tracked_through_the_time_course` |
 | C54 | With a third image and `third_image nuclear_label`, the nucleus is placed where the third image is brightest, whatever the fluorescence image shows | `test_internal_structure.py::test_third_image_locates_the_nucleus` |
 | C55 | `third_image vacuole_label` also locates the nucleus from the third image, the same way (see Q04) | `test_internal_structure.py::test_third_image_locates_the_nucleus` |
 | C56 | With a nuclear label, `f.nucl.tag1` to `f.nucl.tag6` measure the third image around the nucleus (`f.nucl.tag1` within 2 pixels); `f.nucl` keeps measuring the fluorescence image | `test_internal_structure.py::test_tag_columns_measure_the_third_image` |
 | C57 | `treat_brightfield_as_fluorescence_also` measures the bright field as one more channel, exactly as if given as a fluorescence image, once per time point and with its own flag | `test_internal_structure.py::test_bright_field_can_be_measured_as_a_channel`, `test_bright_field_channel_once_per_time_point` |
 | C58 | The vacuole is the darkest contiguous region inside the cell. On noise-free images none is found, even with a dark region; with noise, one is always reported, also in cells without a vacuole (14–55 false pixels); a dark disc of 81 pixels is reported with 85–135 | `test_internal_structure.py` (three tests) |
-| C53 | On the real time course, 87 of 97 cells keep their number through 3 time points | `test_real_data.py::test_most_cells_are_tracked_through_the_time_course` |
 
 ### Memory checks
 
@@ -198,7 +201,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 
 | ID | Question | What is known |
 | --- | --- | --- |
-| Q01 | On real images, which step modifies the bright-field image before `calculate_cut()`? | The loader returns the image intact (1222 zero pixels), but the threshold excludes only 540 and the mean matches no simple variant |
+| Q01 | *Resolved*: which step modifies the bright-field image before `calculate_cut()`? | The flattening of C17 |
 | Q02 | Where does the orientation dependence (C33) come from? | Not from B01; the scan-line polygon fill (`y + 0.1`) is a candidate |
 | Q03 | What is `align_individual_cells_boundary` meant for? | Lowers the signal of uniformly filled cells (C46) |
 | Q04 | What does `third_image vacuole_label` change, besides locating the nucleus from the third image (C55)? | The vacuole columns did not change in our experiments |
@@ -230,3 +233,4 @@ a new reference version, agreed with rcell2.
 | M18 | Use non-zero exit codes on every error path | B16 | No |
 | M19 | Add the bud's vacuole area when recombining | B17 | Only recombined cells |
 | M20 | Recompute the contour, perimeter, position and shape of merged cells, and drop (or flag explicitly) the merged buds | C91, C92 | Yes, recombined cells |
+| M21 | Square in double and check the variance is positive before taking its root; stop with an error if the thresholds are not finite | B08, B18 | Possibly, slightly |

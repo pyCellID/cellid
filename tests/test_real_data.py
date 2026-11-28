@@ -77,3 +77,30 @@ def test_cell_areas_respect_the_size_limits(table):
     limits = runner.DEFAULT_PARAMETERS
     assert table["a.tot"].between(limits["min_pixels_per_cell"], limits["max_pixels_per_cell"]).all()
 
+
+
+def orientation_run(cell_binary, real_dir, tmp_path_factory, transform, name):
+    bf = transform(tifffile.imread(real_dir / "BF_Position01_time01.tif"))
+    fl = transform(tifffile.imread(real_dir / "YFP_Position01_time01.tif"))
+    images = {"BF.tif": bf.copy(), "FL.tif": fl.copy()}
+    result = runner.run_cellid(cell_binary, tmp_path_factory.mktemp(name), images,
+                               ["BF.tif"], ["FL.tif"])
+    return outputs.read_out_all(result.out_all)["a.tot"]
+
+
+def shared_fraction(a, b):
+    from collections import Counter
+
+    return sum((Counter(a) & Counter(b)).values()) / len(a)
+
+
+def test_measurements_depend_on_image_orientation(cell_binary, real_dir, tmp_path_factory):
+    """Characterization (C33, Q02): flipping left-right keeps most areas
+    identical (85% here), flipping upside down changes most of them (26%)."""
+    import numpy as np
+
+    plain = orientation_run(cell_binary, real_dir, tmp_path_factory, lambda a: a, "plain")
+    lr = orientation_run(cell_binary, real_dir, tmp_path_factory, np.fliplr, "lr")
+    ud = orientation_run(cell_binary, real_dir, tmp_path_factory, np.flipud, "ud")
+    assert shared_fraction(plain, lr) > 0.75
+    assert shared_fraction(plain, ud) < 0.5
