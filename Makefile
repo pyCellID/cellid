@@ -10,6 +10,9 @@
 #   make format-check     check the formatting of new code (clang-format)
 #   make clean            remove build outputs
 #
+# Libraries in a non-standard place (e.g. Homebrew on macOS):
+#   make CPPFLAGS="-I$(brew --prefix)/include" LDFLAGS="-L$(brew --prefix)/lib"
+#
 CC      ?= gcc
 CFLAGS  ?= -O2 -Wall -Wno-unused-variable -Wno-unused-but-set-variable
 LDLIBS   = -ltiff -lz -lm
@@ -19,10 +22,10 @@ SRC  = $(wildcard src/*.c)
 OBJ  = $(SRC:.c=.o)
 
 cell: $(OBJ)
-	$(CC) $(CFLAGS) -o $@ $(OBJ) $(LDLIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
 src/%.o: src/%.c
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 PYTHON ?= python3
 
