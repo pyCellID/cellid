@@ -44,9 +44,17 @@ comprobar que un cambio solo agrega documentación.
 
 ## Documentación
 
-`make docs` genera el manual en HTML con Doxygen (`docs/build/html/index.html`), con todas
-las funciones, sus gráficos de llamadas y la lista de errores conocidos (*Bug List*).
-Requiere `doxygen` y `graphviz`.
+El sitio de documentación se construye con Sphinx y se publica en Read the Docs. Tiene dos
+partes:
+
+- **Guía de usuario**: tipos de imagen, parámetros, cómo leer los resultados y una lista de
+  verificación antes de correr Cell-ID.
+- **Guía para desarrolladores**: el catálogo de comportamiento (`docs/behavior.md`), cómo
+  contribuir, la referencia de las funciones en C y el manual completo de Doxygen (con el
+  código navegable y los gráficos de llamadas).
+
+Para construirlo localmente: `pip install -r docs/requirements.txt` y `make site`
+(resultado en `docs/_build/html/index.html`). `make docs` genera solo el manual de Doxygen.
 
 ## Cómo contribuir
 

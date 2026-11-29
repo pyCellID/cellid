@@ -29,3 +29,7 @@ build-cov/
 build-asan/
 *.gcda
 *.gcno
+
+# Sphinx site
+docs/_build/
+docs/_extra/

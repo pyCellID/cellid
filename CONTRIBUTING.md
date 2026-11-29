@@ -34,7 +34,12 @@ their header (`.h`); `static` helpers in the `.c` file.
  */
 ```
 
-Build the manual with `make docs` and open `docs/build/html/index.html`.
+Build the Doxygen manual with `make docs` (`docs/build/html/index.html`), or the whole
+documentation site with `make site` (`docs/_build/html/index.html`; needs
+`pip install -r docs/requirements.txt`). The site has a user guide (`docs/user/`) and a
+developer guide (`docs/developer/`); Read the Docs builds it from `.readthedocs.yaml`.
+Pages are Markdown (MyST). Write user pages for biologists: what to do and what to expect,
+with the catalogue codes (B, C, P) as evidence.
 
 ## Code style (new code)
 
