@@ -104,6 +104,8 @@ def test_merged_vacuole_area_is_the_sum(run, mothers_and_buds):
     mothers = before[is_mother(before)].index
     buds = before[~is_mother(before)].index
     for mother, bud in zip(mothers, buds):
+        # Both must have a vacuole, or doubling and adding cannot be told apart
+        assert before.loc[mother, "a.vacuole"] > 0 and before.loc[bud, "a.vacuole"] > 0
         expected = before.loc[mother, "a.vacuole"] + before.loc[bud, "a.vacuole"]
         assert after.loc[mother, "a.vacuole"] == expected
 

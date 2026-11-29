@@ -46,7 +46,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B15 | Paths longer than 500 characters overflow a fixed buffer and Cell-ID aborts | `cell.c`, `max_strlen` | xfail | `test_robustness.py::test_long_paths_do_not_crash` |
 | B16 | An internal error path of the vacuole search calls `exit(0)`: Cell-ID would stop reporting success | `fl_dist.c`, `find_vacuole()` | documented | code reading |
 | B17 | When recombining, `vacuole_area` of the mother is added to itself instead of adding the bud's (`b1->vacuole_area += b1->vacuole_area`): it doubles | `segment.c`, `combine_cells_in_cs_array()` | xfail | `test_recombination.py::test_merged_vacuole_area_is_the_sum` |
-| B18 | On a nearly saturated, uniform bright field (65000 ± 1) the variance comes out negative, the thresholds are NaN, and Cell-ID crashes ("double free or corruption") | `segment.c`, `calculate_cut()` (B08) | xfail | `test_threshold.py::test_nearly_saturated_uniform_image_does_not_crash` |
+| B18 | On a nearly saturated, uniform bright field (65000 ± 1) the variance comes out negative and the thresholds are NaN. On Linux Cell-ID then crashes ("double free or corruption"); on macOS it carries on with corrupted memory | `segment.c`, `calculate_cut()` (B08) | xfail | `test_threshold.py::test_nearly_saturated_uniform_image_gives_finite_thresholds` |
 
 ### B01 — Neighbour count in `neighboring_points()`
 
@@ -187,6 +187,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 
 | ID | Behaviour | Evidence |
 | --- | --- | --- |
+| C81 | **Results depend on fused multiply-add (FMA) instructions.** Compilers may fuse `a * b + c` into one instruction that rounds once instead of twice (clang does by default on ARM, such as Apple Silicon Macs, and any compiler with `-march` flags that enable FMA). The last-bit differences change the result: one of 16 synthetic cells is lost, and 13 tests fail. `cellid` always compiles with `-ffp-contract=off` (`FP_FLAGS` in the `Makefile`), which reproduces the reference results on every platform. Programs that compile Cell-ID without that flag on such machines (probably rcell2 on Apple Silicon) can give different results | experiment: clang and gcc with `-march=haswell` on Linux reproduce exactly the 13 failures of the macOS CI job; `-ffp-contract=off` removes them |
 | C80 | The whole test suite runs without any AddressSanitizer or UndefinedBehaviorSanitizer report: the code paths it exercises have no detected memory errors (memory leaks are not checked) | `make sanitize` (CI job "Tests con sanitizers") |
 
 ### Differences between versions
@@ -217,6 +218,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | Q02 | Where does the orientation dependence (C33) come from? | Not from B01; the scan-line polygon fill (`y + 0.1`) is a candidate |
 | Q03 | What is `align_individual_cells_boundary` meant for? | Lowers the signal of uniformly filled cells (C46) |
 | Q04 | What does `third_image vacuole_label` change, besides locating the nucleus from the third image (C55)? | The vacuole columns did not change in our experiments |
+| Q05 | Why does a last-bit rounding difference (C81) make a whole cell disappear? Some comparison in the segmentation must sit exactly on a threshold for that cell | Seen on the synthetic grid of circles (seed 3) |
 
 ## Proposed improvements
 

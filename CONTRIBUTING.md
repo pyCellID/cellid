@@ -44,6 +44,8 @@ with the catalogue codes (B, C, P) as evidence.
 ## Code style (new code)
 
 - C11 (`-std=c11`), compiled with `-Wall -Wextra` and no warnings.
+- Never remove `-ffp-contract=off` (`FP_FLAGS` in the `Makefile`): without it, compilers
+  that fuse multiply-add operations change Cell-ID's results (C81).
 - Formatting with `clang-format` (`.clang-format` at the root); check with `make format-check`.
   `src/` is excluded: the original code keeps its format so that its history stays readable.
 - Initialise every variable when it is declared.
