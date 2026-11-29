@@ -4,7 +4,8 @@
 #   make test             build and run the tests (pytest)
 #   make coverage         line coverage of src/ by the tests (build-cov/coverage.html)
 #   make sanitize         the tests with AddressSanitizer and UBSan
-#   make docs             build the HTML manual (docs/build/html/index.html)
+#   make docs             build the Doxygen manual (docs/build/html/index.html)
+#   make site             build the documentation site (docs/_build/html/index.html)
 #   make check-unchanged  check that src/ compiles to the same code as main
 #   make format-check     check the formatting of new code (clang-format)
 #   make clean            remove build outputs
@@ -53,6 +54,14 @@ docs:
 	doxygen Doxyfile
 	@echo "Manual: docs/build/html/index.html"
 
+# Documentation site (Sphinx + Breathe), as Read the Docs builds it:
+# docs/_build/html/index.html, with the Doxygen manual under doxygen/.
+site: docs
+	rm -rf docs/_extra && mkdir -p docs/_extra
+	cp -r docs/build/html docs/_extra/doxygen
+	$(PYTHON) -m sphinx -b html docs docs/_build/html
+	@echo "Site: docs/_build/html/index.html"
+
 check-unchanged:
 	./tests/check_code_unchanged.sh $(BASE)
 
@@ -76,6 +85,6 @@ ejercicio2:
 
 clean:
 	rm -f cell src/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
-	rm -rf tests/salida tests/salida_golden docs/build build-cov build-asan .pytest_cache
+	rm -rf tests/salida tests/salida_golden docs/build docs/_build docs/_extra build-cov build-asan .pytest_cache
 
-.PHONY: test coverage sanitize docs check-unchanged format-check clean ejercicio1 ejercicio2
+.PHONY: test coverage sanitize docs site check-unchanged format-check clean ejercicio1 ejercicio2
