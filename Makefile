@@ -16,16 +16,21 @@
 CC      ?= gcc
 CFLAGS  ?= -O2 -Wall -Wno-unused-variable -Wno-unused-but-set-variable
 LDLIBS   = -ltiff -lz -lm
+
+# Always on, whatever CFLAGS says: fused multiply-add (FMA) instructions round
+# differently and change Cell-ID's results (C81 in docs/behavior.md). With this
+# flag, every platform reproduces the reference results.
+FP_FLAGS = -ffp-contract=off
 BASE    ?= origin/main
 
 SRC  = $(wildcard src/*.c)
 OBJ  = $(SRC:.c=.o)
 
 cell: $(OBJ)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
+	$(CC) $(CFLAGS) $(FP_FLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
 src/%.o: src/%.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(FP_FLAGS) -c -o $@ $<
 
 PYTHON ?= python3
 
@@ -35,7 +40,7 @@ test: cell
 # Line coverage of src/ by the test suite (needs gcovr: pip install --group coverage)
 coverage:
 	mkdir -p build-cov
-	$(CC) -O0 -g --coverage -w -o build-cov/cell $(SRC) $(LDLIBS)
+	$(CC) -O0 -g --coverage -w $(FP_FLAGS) -o build-cov/cell $(SRC) $(LDLIBS)
 	find build-cov -name '*.gcda' -delete
 	CELLID_BIN=build-cov/cell $(PYTHON) -m pytest -q
 	gcovr --root . --filter src/ --object-directory build-cov \
@@ -47,7 +52,7 @@ coverage:
 # error or undefined behaviour stops Cell-ID and fails the test that ran it.
 sanitize:
 	mkdir -p build-asan
-	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w \
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w $(FP_FLAGS) \
 	    -o build-asan/cell $(SRC) $(LDLIBS)
 	CELLID_BIN=build-asan/cell ASAN_OPTIONS=detect_leaks=0 \
 	    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(PYTHON) -m pytest -q
