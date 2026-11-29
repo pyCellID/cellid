@@ -7,8 +7,8 @@ backed by evidence, and most of them by a test.
 ## How to use and maintain this catalogue
 
 - **One entry per finding**, with an identifier that never changes: `B` for bugs, `C` for
-  characterized behaviour (surprising, but not decided to be wrong), `Q` for open
-  questions and `M` for proposed improvements.
+  characterized behaviour (surprising, but not decided to be wrong), `P` for the effect of
+  parameters, `Q` for open questions and `M` for proposed improvements.
 - **Every entry says how it is known**: a test (for example `test_geometry.py::test_touching_cells_are_split`), a code reference
   (`src/file.c`, function) or an experiment described in the entry.
 - **Tests refer to the entry.** Known-bug tests (`xfail`) quote the identifier in their
@@ -110,7 +110,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C11 | `calculate_cut()` ignores pixels ≤ 0.1, but it runs after the flattening (C17), which shifts every pixel: zero pixels are rarely skipped | `test_threshold.py::test_zero_pixels_are_changed_by_the_flattening` |
 | C12 | Hard-coded constants: background regions over 1000 pixels are background, border regions under 50 pixels become interior, interior regions under 75 pixels are dropped, overlaps over 30% remove a cell, splits ignore paths under 5 pixels. `min_pixels_per_cell` below 75 has no effect | code; `test_geometry.py::test_regions_under_75_pixels_are_never_found` |
 | C13 | Cells touching the image edge are discarded | `test_geometry.py::test_cells_touching_the_image_edge_are_discarded` |
-| C14 | Touching cells are split where the contour is pinched (`max_dist_over_waist`), unless the cut is long compared with the minor axis (`max_split_over_minor`) | `test_geometry.py::test_touching_cells_are_split` |
+| C14 | Cells that touch are kept apart by the dark ring between them in the bright field. A single region with a neck is split only when both split parameters allow it (P04) | `test_geometry.py::test_touching_cells_are_split` |
 | C15 | Cells whose circularity cannot be computed are removed, so `fft.stat = -1` never reaches `out_all` | code |
 | C16 | Cells removed from the arrays are replaced by the last one, so `cellID` order depends on internal details: compare cells by position, not by number | code |
 | C17 | Before the threshold, the bright field is flattened in place: the best-fitting plane (linear in x and y, 10 iterations) is subtracted (`flatten_image()`). Linear illumination gradients up to ±8000 levels leave every cell unchanged. This explains Q01: the threshold statistics are those of the flattened image | `test_threshold.py::test_linear_illumination_gradients_are_removed` |
@@ -196,6 +196,18 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C60 | Segmentation and measurements are identical from 1.0 to 1.4.6 (same `out_all` except `time`) | experiment |
 | C61 | 1.5.0 accumulates the threshold in double instead of float; contours of ~6% of cells differ by 1–2 pixels from 1.4.6. Applying only that change to 1.4.6 reproduces 1.5.0 exactly | experiment; `test_reference.py::test_threshold_in_double_precision` |
 | C62 | 1.4.6 writes `con.vol` twice (57 columns); 1.5.0 writes it once (56) | code |
+
+## Parameters
+
+| ID | Effect | Evidence |
+| --- | --- | --- |
+| P01 | Before matching cells between time points, Cell-ID finds the offset that best overlaps the whole image with the previous one: a drift of the whole field (30 pixels tested) keeps every cell number | `test_parameters.py::test_drift_of_the_whole_field_is_compensated` |
+| P02 | `tracking_comparison` is the minimum overlap (intersection over union) between a cell and its previous contour, after the drift correction. For cells 25 pixels wide, 0.2 tolerates an individual displacement of 12 pixels (lost at 14), 0.5 tolerates 6 (lost at 8), 0.1 tolerates 16 | `test_parameters.py::test_tracking_comparison_is_the_minimum_overlap` |
+| P03 | `background_reject_factor` on the real crop finds 114, 118, 108, 97, 96, 83, 58 and 4 cells with 0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0 and 3.0. Cell-ID's own default is 3.0, used when the name is misspelt (B04). Synthetic cells are insensitive to it (their contrast is ideal) | `test_parameters.py::test_background_reject_factor_on_real_images`; experiment |
+| P04 | A fused region is split only if its pinch ratio (path along the contour over straight distance, 5.3 for two 22-pixel circles with a 9-pixel neck) exceeds `max_dist_over_waist` *and* the cut (12 pixels there) is shorter than `max_split_over_minor` times the minor axis of each half (23). With the usual 8 and 0.5, such doublets are never split; with 4 and 1.0 they are | `test_parameters.py::test_fused_doublets_*` |
+| P05 | `a.nucl1` to `a.nucl6` are discs of radius 2 to 7 around the nucleus (configurable with `nucleus_radius_1` to `_6`), cut by the cell contour; `a.nucl` is the 4-pixel disc | `test_parameters.py::test_default_nucleus_radii`, `test_nucleus_radii_are_configurable` |
+| P06 | `force_nucleus_in_center` places the nucleus at the cell's position (`xpos`, `ypos`) | `test_parameters.py::test_nucleus_can_be_forced_to_the_cell_centre` |
+| P07 | `min_pixels_per_cell` and `max_pixels_per_cell` compare `a.tot` (but see C12 for the hard-coded 75) | `test_parameters.py::test_size_limits_apply_to_a_tot` |
 
 ## Open questions
 
