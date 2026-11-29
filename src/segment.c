@@ -4175,7 +4175,8 @@ void background_level(int i_time){
  * @note Since Cell-ID 1.5.0 mu and sig are accumulated in double. Cell-ID
  *       <= 1.4.6 used float, which shifts the thresholds slightly (relative
  *       error ~3e-4 in sig) and changes the contour of ~6% of the cells.
- *       tests/test_threshold.sh checks this precision.
+ *       tests/test_reference.py::test_threshold_in_double_precision checks
+ *       this precision; see also B08 and C17 in docs/behavior.md.
  */
 void calculate_cut(){
 //Calculates cut for the intensity level when finding cell borders.

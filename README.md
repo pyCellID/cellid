@@ -1,6 +1,7 @@
 # cellid
 
 [![CI](https://github.com/pyCellID/cellid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pyCellID/cellid/actions/workflows/ci.yml)
+[![Documentation](https://readthedocs.org/projects/cellid/badge/?version=latest)](https://cellid.readthedocs.io/en/latest/)
 [![DOI](https://img.shields.io/badge/DOI-10.1038%2Fnmeth1008-blue.svg)](https://doi.org/10.1038/nmeth1008)
 [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1-blue.svg)](LICENSE)
 
@@ -44,8 +45,8 @@ comprobar que un cambio solo agrega documentación.
 
 ## Documentación
 
-El sitio de documentación se construye con Sphinx y se publica en Read the Docs. Tiene dos
-partes:
+El sitio de documentación está publicado en **[cellid.readthedocs.io](https://cellid.readthedocs.io)**. Se construye con
+Sphinx en cada cambio de `main`, y tiene dos partes:
 
 - **Guía de usuario**: tipos de imagen, parámetros, cómo leer los resultados y una lista de
   verificación antes de correr Cell-ID.
