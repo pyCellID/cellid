@@ -7,6 +7,7 @@ as P03 or B04 point to its entries).
 ```{toctree}
 :maxdepth: 1
 
+tutorial
 image-types
 parameters
 outputs
