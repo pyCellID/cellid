@@ -81,9 +81,11 @@ def test_sd_of_a_bright_nearly_uniform_image(run, level):
 @pytest.mark.xfail(
     strict=True,
     reason="Known bug B18 (docs/behavior.md): on a nearly saturated, uniform image the "
-    "variance comes out negative, the thresholds are NaN and Cell-ID crashes",
+    "variance comes out negative and the thresholds are NaN (on Linux, Cell-ID then crashes)",
 )
-def test_nearly_saturated_uniform_image_does_not_crash(run):
+def test_nearly_saturated_uniform_image_gives_finite_thresholds(run):
     image = near_uniform(65000)
     result = segment(run, image, synth.flat(image.shape, 1000))
+    cuts = re.search(r"BF-cut-low=(\S+), BF-cut-high=(\S+)", result.log)
     assert not result.crashed
+    assert cuts is not None and "nan" not in cuts.group(0).lower()
