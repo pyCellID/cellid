@@ -6,8 +6,9 @@ fluorescence. This site documents the Cell-ID code shared by
 [rcell2](https://github.com/darksideoftheshmoo/rcell2): how to use it, how it behaves, and
 how it is built.
 
-- **I want to process my images** → [User guide](user/index.md): choosing the image type,
-  setting the parameters, reading the results.
+- **I want to process my images** → start with the [tutorial](user/tutorial.md), then the
+  [user guide](user/index.md): choosing the image type, setting the parameters, reading
+  the results.
 - **I want to understand or change the code** → [Developer guide](developer/index.md):
   the behaviour catalogue, the test suite and the C reference.
 
