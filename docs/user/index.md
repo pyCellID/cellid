@@ -10,6 +10,7 @@ as P03 or B04 point to its entries).
 tutorial
 image-types
 parameters
+nucleus
 outputs
 checklist
 ```
