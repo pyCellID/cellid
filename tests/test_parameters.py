@@ -186,3 +186,21 @@ def test_size_limits_apply_to_a_tot(run, nucleus_scene, minimum, maximum, expect
     """The size limits compare a.tot (430-435 pixels here)."""
     _, _, bf, fl = nucleus_scene
     assert count_cells(run, bf, fl, min_pixels_per_cell=minimum, max_pixels_per_cell=maximum) == expected
+
+
+# --- size limits and magnification ------------------------------------------
+
+def test_default_size_limit_drops_cells_imaged_at_high_magnification(run):
+    """Characterization (P08): cells 60 pixels across (about 2800 pixels in
+    area, as yeast at 63x) exceed the default max_pixels_per_cell 2000 and are
+    all dropped without warning; with 8000 they are found."""
+    cells, shape = synth.grid("circle", 3, 120, size=30.0, seed=2)
+    images = {"BF.tif": synth.brightfield(shape, cells, seed=2), "FL.tif": synth.flat(shape, 1000)}
+
+    def found(**options):
+        result = run(images, ["BF.tif"], ["FL.tif"], parameters=parameters(**options))
+        assert result.returncode == 0, result.log
+        return len(outputs.read_out_all(result.out_all))
+
+    assert found() == 0
+    assert found(max_pixels_per_cell=8000) == len(cells)

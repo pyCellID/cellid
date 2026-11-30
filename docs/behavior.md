@@ -114,6 +114,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C15 | Cells whose circularity cannot be computed are removed, so `fft.stat = -1` never reaches `out_all` | code |
 | C16 | Cells removed from the arrays are replaced by the last one, so `cellID` order depends on internal details: compare cells by position, not by number | code |
 | C17 | Before the threshold, the bright field is flattened in place: the best-fitting plane (linear in x and y, 10 iterations) is subtracted (`flatten_image()`). Linear illumination gradients up to ±8000 levels leave every cell unchanged. This explains Q01: the threshold statistics are those of the flattened image | `test_threshold.py::test_linear_illumination_gradients_are_removed` |
+| C18 | In a real confocal transmission image (Zeiss LSM 800, T-PMT detector, 63×) the inside of the cells is darker than the background, with a bright halo: the opposite polarity of a bright field. With size limits for 63×, `confocal_transmission` found 7 of 11 whole cells, and 15 of its 22 objects were halos and fragments. Inverting the image found 9 of 11 (10 of 19 objects not cells); segmenting on the smoothed sum of two fluorescence channels in `decon` mode found 11 of 11 (3 of 14 not cells), but the cells were counted on those same channels, which favours that option (Q06) | experiment on a 768 × 768 crop with transmitted light and three fluorescence channels (not distributed) |
 
 ### Contours
 
@@ -209,6 +210,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | P05 | `a.nucl1` to `a.nucl6` are discs of radius 2 to 7 around the nucleus (configurable with `nucleus_radius_1` to `_6`), cut by the cell contour; `a.nucl` is the 4-pixel disc | `test_parameters.py::test_default_nucleus_radii`, `test_nucleus_radii_are_configurable` |
 | P06 | `force_nucleus_in_center` places the nucleus at the cell's position (`xpos`, `ypos`) | `test_parameters.py::test_nucleus_can_be_forced_to_the_cell_centre` |
 | P07 | `min_pixels_per_cell` and `max_pixels_per_cell` compare `a.tot` (but see C12 for the hard-coded 75) | `test_parameters.py::test_size_limits_apply_to_a_tot` |
+| P08 | The size limits depend on the magnification. Cells 60 pixels across (about 2800 pixels, like yeast at 63×) exceed the default `max_pixels_per_cell 2000` and are dropped **without warning**. On a real confocal image at 63× (77.5 nm pixels), the defaults dropped the real cells and kept only fragments (median 240 pixels); `max_pixels_per_cell 8000` and `min_pixels_per_cell 300` found cell-sized objects | `test_parameters.py::test_default_size_limit_drops_cells_imaged_at_high_magnification`; experiment on a Zeiss LSM 800 crop (not distributed) |
 
 ## Open questions
 
@@ -219,6 +221,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | Q03 | What is `align_individual_cells_boundary` meant for? | Lowers the signal of uniformly filled cells (C46) |
 | Q04 | What does `third_image vacuole_label` change, besides locating the nucleus from the third image (C55)? | The vacuole columns did not change in our experiments |
 | Q05 | Why does a last-bit rounding difference (C81) make a whole cell disappear? Some comparison in the segmentation must sit exactly on a threshold for that cell | Seen on the synthetic grid of circles (seed 3) |
+| Q06 | How to segment transmission images with dark cells and a bright halo (C18)? Candidates: inverting the image, or segmenting on fluorescence channels. A fair comparison needs the cells annotated by hand, independently of any channel used to segment | experiment of C18; the original images are kept by the lab for when this is studied |
 
 ## Proposed improvements
 
@@ -248,3 +251,5 @@ a new reference version, agreed with rcell2.
 | M19 | Add the bud's vacuole area when recombining | B17 | Only recombined cells |
 | M20 | Recompute the contour, perimeter, position and shape of merged cells, and drop (or flag explicitly) the merged buds | C91, C92 | Yes, recombined cells |
 | M21 | Square in double and check the variance is positive before taking its root; stop with an error if the thresholds are not finite | B08, B18 | Possibly, slightly |
+| M22 | Let the size limits be given in micrometres and convert them with the pixel size | P08 | No |
+| M23 | Accept cell masks made by another program (for example Cellpose) and measure and track them with Cell-ID | C18, Q06 | No (new option) |
