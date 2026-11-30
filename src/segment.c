@@ -434,6 +434,33 @@ struct point_mem *pmem_start=NULL;
 int next_block=0;
 
 /*************************************************************/
+/**
+ * @brief Finds the cells in the current bright-field image (global array c).
+ *
+ * 1. Bright field only: subtracts the illumination plane, in place
+ *    (flatten_image(), C17).
+ * 2. Thresholds with calculate_cut(): pixels above cut_high are cell interior,
+ *    below cut_low cell border, the rest background (C10). The deconvolution
+ *    type searches its threshold instead (see the user guide).
+ * 3. Cleans the classes with do_contiguous_search() and hard-coded sizes:
+ *    background regions over 1000 pixels are background, border regions under
+ *    50 become interior, interior regions under 75 are dropped (C12).
+ * 4. Traces each contour (make_boundary_list(), C20) and drops cells touching
+ *    the image edge (C13).
+ * 5. Splits pinched regions (max_d_over_s(); P04) and drops cells whose
+ *    circularity cannot be computed (FFT_ratio() <= 0, C15).
+ * 6. Fills each contour (find_interior_points()), applies
+ *    min/max_pixels_per_cell to the interior (P07), removes overlaps
+ *    (remove_overlaps()) and computes the shape statistics
+ *    (calculate_global_stats_from_interior_and_boundary()).
+ *
+ * Removed cells are replaced by the last one in the arrays, so cell numbers
+ * depend on internal details (C16).
+ *
+ * @param boundary_out Receives the array of contours (linked lists of points).
+ * @param interior_out Receives the array of interiors.
+ * @return Number of cells found.
+ */
 int find_cells(struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
@@ -1548,6 +1575,16 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
 
 
 /*********************************************************/
+/**
+ * @brief Shape statistics of every cell found.
+ *
+ * For each cell: fft.stat (FFT_ratio()), the radii at 128 angles
+ * (r_vs_theta_from_boundary()) and from them perim, the axes and the volumes
+ * (statistics_from_r_vs_theta()); the contours one pixel outside (.p1) and one,
+ * two and three pixels inside (.m1, .m2, .m3) used for the annuli; and the
+ * contours at +5 pixels and at half the minor axis used for the local
+ * background.
+ */
 void calculate_global_stats_from_interior_and_boundary(){
 
   int i,j;
@@ -1703,6 +1740,18 @@ void calculate_global_stats_from_interior_and_boundary(){
 }
 
 /*************************************************************/
+/**
+ * @brief Merges cells without a nucleus into a neighbouring cell with one
+ *        (`do_recombination`).
+ *
+ * The criteria are the recombination_* parameters: a cell has a nucleus if
+ * f.nucl / a.nucl - f.bg reaches a cut (C90); new cells after the first time
+ * point can count as buds (C93); cells under 75 pixels always do (C94). The
+ * merged bud stays in out_all with xpos = ypos = -999 - (mother's cellID)
+ * (C91).
+ *
+ * @return Number of cells merged.
+ */
 int recombination_check(int i_t0,
 			                  int n_cuts,
 			                  int *cut_type,
@@ -1987,6 +2036,21 @@ int recombination_check(int i_t0,
 }
 
 /*************************************************************/
+/**
+ * @brief Adds the measurements of one cell to another (recombination).
+ *
+ * Areas, sums of fluorescence, annuli and volumes are added; position and
+ * shape keep the values of the receiving cell, and perim becomes the sum of
+ * both perimeters (C92).
+ *
+ * @param i0   Index of the cell merged (the bud).
+ * @param i1   Index of the cell that receives it (the mother).
+ * @param i_t0 Time index.
+ * @return Status code.
+ *
+ * @bug vacuole_area of the receiving cell is added to itself instead of
+ *      adding the bud's (B17).
+ */
 int combine_cells_in_cs_array(int i0, int i1, int i_t0){
   //Take cell cs[i0] and attach it to cs[i1]. Do it all the way back
   //to i_t0. After attaching for each time, delete that cell. If the
@@ -2259,6 +2323,21 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
 
 
 /*************************************************************/
+/**
+ * @brief Nucleus (and vacuole) of every cell.
+ *
+ * The nucleus is placed at the position, inside the cell, where a small disc
+ * gathers the most fluorescence; with a third image and
+ * `third_image nuclear_label` (or vacuole_label, C55), that image is used
+ * instead (C54). Ties are resolved by scan order (C51). f.nucl is the sum
+ * within 4 pixels (a.nucl), and the discs of nucleus_radius_1 to _6 (2 to 7
+ * pixels by default) give a.nucl1 to a.nucl6 and the f.nucl and f.nucl.tag
+ * columns, cut by the contour (P05, C56). The vacuole comes from find_vacuole().
+ *
+ * @param flag  Which image to search (fluorescence, or part of a FRET image).
+ * @param flag2 0 to use the cell's geometric centre
+ *              (`force_nucleus_in_center`, P06), 1 to search the image.
+ */
 void internal_structure(int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
@@ -3233,6 +3312,9 @@ int neighboring_points(int x, int y, int v){
 }
 
 /*****************************************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls fix_spirals() (M16).
+ */
 struct point *fix_spirals(struct point *p_begin){
   //Remove cells that kind of spiral inwards a few points but removing
   //points at the end of the list.  If the penultimate point is closer to
@@ -3279,6 +3361,9 @@ struct point *fix_spirals(struct point *p_begin){
 
 
 /******************************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls clean_up_tails() (M16).
+ */
 struct point *clean_up_tails(struct point *p_begin){
 
   struct point *start;
@@ -3326,6 +3411,19 @@ struct point *clean_up_tails(struct point *p_begin){
 }
 
 /*****************************************************/
+/**
+ * @brief Lists the pixels inside a closed contour.
+ *
+ * Scans the polygon row by row, at y + 0.1, finds where each row crosses it
+ * (even-odd rule) and lists the pixels between crossings. The last contour
+ * point is joined to the first. The number of points is a.tot; because the
+ * contour runs through the centres of the background pixels around the cell,
+ * the interior includes about half of that ring (C22) and most contour pixels
+ * (C73).
+ *
+ * @param begin First point of the contour.
+ * @return Linked list of interior pixels.
+ */
 struct point *find_interior_points(struct point *begin){
   //begin points to a linked list of points.  Here we find all the
   //points interior to the polygon that's formed by connecting all the
@@ -3570,6 +3668,13 @@ int do_segments_intersect(
 }
 
 /***********************************************************/
+/**
+ * @brief Removes cells whose interiors overlap.
+ *
+ * Compares the interiors of every pair of cells. If they overlap by more than
+ * 30% (hard-coded, C12), the smaller one is removed or, when both have a
+ * similar size, the less round one (larger perimeter squared over area).
+ */
 void remove_overlaps(void){
   //Compare the interior points of the different cells, and if two cells
   //overlap too much, remove the smaller.
@@ -3909,6 +4014,17 @@ int output_individual_cells_to_file(int i_t,
 
 
 /***********************************************************/
+/**
+ * @brief Fluorescence background of the current image (f.bg).
+ *
+ * Builds the histogram of the fluorescence pixels outside the cells and takes
+ * its mode.
+ *
+ * @param i_time Time index of the image.
+ *
+ * @bug When all background pixels have the same value, the function returns
+ *      before computing and f.bg stays 0 (B03).
+ */
 void background_level(int i_time){
   //Calculate the mode of all the pixels that aren't found in the
   //interior of any cells.  Also calculate the total fluorescence in
@@ -4438,6 +4554,19 @@ void point_free(struct point *p){
 }
 
 /**********************************************************/
+/**
+ * @brief Tracking: matches the cells of a new time point with the known ones.
+ *
+ * First finds the offset that best overlaps the new cells with the previous
+ * ones, which compensates any drift of the whole field (P01). Then each new
+ * cell takes the number of the known cell it overlaps most, if the overlap
+ * (intersection over union) is at least tracking_comparison; otherwise it
+ * becomes a new cell (P02).
+ *
+ * @param i_t  Time index of the new cells.
+ * @param secs Time in seconds since the first image.
+ * @param flag Channel (flag) being added.
+ */
 void update_list_of_found_cells(int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
@@ -4943,6 +5072,20 @@ void add_cell_number_to_the_data(int i_t){
 
 /**********************************************************/
 //V1.2a All output goes to a single file (no parts)
+/**
+ * @brief Writes out_all (one table with a header, for R or Python) and, with
+ *        -t, the mask file out_all_masks.tsv.gz.
+ *
+ * @param basename   Output path and prefix (-o).
+ * @param append     "" to overwrite or "a" to append (append_output, C76).
+ * @param time_index Time index of each image.
+ * @param out_mask   Write the mask file.
+ * @return Status code.
+ *
+ * @bug The interior loop of the mask file stops before the last pixel, so each
+ *      cell lists a.tot - 1 interior pixels (B12).
+ * @bug When appending, the header is written again (B14).
+ */
 int output_cells_single_file(char *basename, char *append, int *time_index, int out_mask){
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
@@ -5359,6 +5502,15 @@ int output_cells_single_file(char *basename, char *append, int *time_index, int 
 }
 
 /**********************************************************/
+/**
+ * @brief Writes the measurements in the format of PAW (paw_output): the same
+ *        numbers as out_all, without header, split into six files (C74).
+ *
+ * @param basename   Output path and prefix (-o).
+ * @param append     "" to overwrite or "a" to append.
+ * @param time_index Time index of each image.
+ * @return Status code.
+ */
 int output_cells(char *basename, char *append, int *time_index){
 
   //basename is where file goes+beginning of output name
@@ -5651,6 +5803,17 @@ void all_free(){
 }
 
 /**********************************************************/
+/**
+ * @brief Sums of fluorescence over every cell and its annuli.
+ *
+ * For each cell, sums the fluorescence image over the interior (f.tot) and over
+ * the annuli (.p1, .m1, .m2, .m3), and computes the local background columns
+ * from the outer contours. On a flat image each sum is the value times its
+ * area (C32). With `third_image vacuole_label`, the vacuole pixels are left out
+ * of the sums.
+ *
+ * @return Status code.
+ */
 int calculate_fluorescence_with_r_info(void){
 
   int i,j;
@@ -6033,6 +6196,16 @@ void debug_test(int flag){
 }
 
 /**********************************************************/
+/**
+ * @brief Moves each cell's contour to follow the cell in the fluorescence
+ *        image (align_individual_cells).
+ *
+ * Each cell is shifted on its own, by the offset that best matches the
+ * fluorescence, without changing its shape (C44, C45). The boundary variant
+ * lowers the signal of uniformly filled cells (C46, Q03).
+ *
+ * @param flag Which alignment criterion to use (interior or boundary).
+ */
 void align_found_cells_to_fl(int flag){
 
   int i;
@@ -6453,6 +6626,9 @@ void add_cell_mask_data(struct point *p_in, int i_t, int fill_interior, int labe
 }
 
 /**********************************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls circularize_points() (M16).
+ */
 struct point *circularize_points(struct point *begin, float cut){
   //We start with the list pointed at by begin.  We calculate the value
   //of r=circumference^2/area for removing the first point and the last
@@ -6546,6 +6722,16 @@ struct point *circularize_points(struct point *begin, float cut){
 
 
 /**********************************************************/
+/**
+ * @brief Length of a contour as a closed polygon.
+ *
+ * Adds the distances between consecutive points and from the last to the
+ * first. Used internally (splitting); the perim column comes from
+ * statistics_from_r_vs_theta() instead (C30).
+ *
+ * @param begin First point of the contour.
+ * @return The length in pixels.
+ */
 float circumference_of_cell(struct point *begin){
   //Calculate circumference for linked list of points pointed at by
   //begin.
@@ -6571,6 +6757,20 @@ float circumference_of_cell(struct point *begin){
 
 
 /*****************************************************/
+/**
+ * @brief Measures how pinched a contour is.
+ *
+ * For each pair of contour points, divides the shortest path between them
+ * along the contour by their straight-line distance, considering paths longer
+ * than 5 pixels, and keeps the largest ratio. find_cells() splits the cell at
+ * those two points if the ratio exceeds max_dist_over_waist and the cut passes
+ * the max_split_over_minor check (P04).
+ *
+ * @param begin First point of the contour.
+ * @param max0  Receives the first point of the pinch.
+ * @param max1  Receives the second point of the pinch.
+ * @return The largest path-to-distance ratio.
+ */
 float max_d_over_s(struct point *begin,
 		   struct point **max0,
 		   struct point **max1){
@@ -6807,6 +7007,17 @@ void fill_cos_sin_arrays(void){
 }
 
 /***********************************************************/
+/**
+ * @brief Samples the radius of a contour at 128 angles.
+ *
+ * From the centroid of the contour (weighted by the length of each segment),
+ * casts 128 rays and stores in the global array r_vs_theta the distance to the
+ * contour. Each ray takes the first crossing found, continuing from the segment
+ * of the previous ray; a ray that misses the contour gives 0. On concave cells
+ * rays can cut the contour twice or miss it (C30).
+ *
+ * @param p First point of the contour.
+ */
 void r_vs_theta_from_boundary(struct point *p){
   //p is a linked list of boundary points. Use them to calculate
   //radius vs theta (starting at centroid).
@@ -6948,6 +7159,9 @@ struct point *boundary_from_r_vs_theta(void){
 }
 
 /***********************************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls calculate_volume_cone_old() (M16).
+ */
 float calculate_volume_cone_old(struct point *p_interior){
   //Calculate volume by stripping off pixels one at a time at
   //the boundary. Assume that every new set of interior pixels that
@@ -7396,6 +7610,21 @@ float integrate_gaussian_from_0_to_x(float x,float sigma){
 }
 
 /***********************************************************/
+/**
+ * @brief Perimeter, axes and volume from the 128 radii of r_vs_theta.
+ *
+ * The perimeter is that of the 128-vertex polygon (perim, within 2% of a circle
+ * of equal area on round cells, C30); the major and minor axes are sums of
+ * opposite radii; the volume is that of the solid of rotation.
+ *
+ * @param flag       1 to compute everything.
+ * @param circ_out   Receives the perimeter.
+ * @param major_out1 Receives the major axis.
+ * @param minor_out1 Receives the minor axis.
+ * @param major_out2 Receives the second estimate of the major axis.
+ * @param minor_out2 Receives the second estimate of the minor axis.
+ * @param vrot_out   Receives the volume of rotation.
+ */
 void statistics_from_r_vs_theta(int flag,
 				float *circ_out,
 				float *major_out1,
@@ -7683,6 +7912,9 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
 }
 
 /**********************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls neighbor_interpolation() (M16).
+ */
 void neighbor_interpolation(int ix0,int iy0,
 			    float centerx,float centery,
 			    float *array,
@@ -8004,6 +8236,9 @@ int get_median(int ix, int iy,int n,float *array,float *smallest,
 }
 
 /**********************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls get_median_deviations() (M16).
+ */
 int get_median_deviations(int ix, int iy,float y0,float *array,float *dev){
   //Get median of neighboring points to (ix,iy) of
   //absolute value of deviations from the value y0.
@@ -8184,6 +8419,18 @@ struct point *copy_cell_for_split_regions(
 // type==2          third_image   //Global Arrays float *third_image=NULL;
 // type==3          d             //Global Arrays int *d=NULL;
 // type==4          fret_labels
+/**
+ * @brief Registers an image for the segmentation and measurement functions.
+ *
+ * Copies the pointer (not the data) into the global array for its role: the
+ * bright field (c), the fluorescence (fl) or the third image.
+ *
+ * @param type     Role of the image.
+ * @param v1       Image (floats).
+ * @param v2       Label array, when used.
+ * @param xmax_in  Width.
+ * @param ymax_in  Height.
+ */
 void load_global_arrays(int type, float *v1, int *v2,int xmax_in, int ymax_in){
   // load_global_arrays() just copies the pointer
   xmax=xmax_in;

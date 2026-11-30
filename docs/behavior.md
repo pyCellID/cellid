@@ -219,7 +219,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | Q01 | *Resolved*: which step modifies the bright-field image before `calculate_cut()`? | The flattening of C17 |
 | Q02 | Where does the orientation dependence (C33) come from? | Not from B01; the scan-line polygon fill (`y + 0.1`) is a candidate |
 | Q03 | What is `align_individual_cells_boundary` meant for? | Lowers the signal of uniformly filled cells (C46) |
-| Q04 | What does `third_image vacuole_label` change, besides locating the nucleus from the third image (C55)? | The vacuole columns did not change in our experiments |
+| Q04 | What does `third_image vacuole_label` change, besides locating the nucleus from the third image (C55)? | The code of `calculate_fluorescence_with_r_info()` leaves the vacuole pixels out of the fluorescence sums; not tested yet. The vacuole columns did not change in our experiments |
 | Q05 | Why does a last-bit rounding difference (C81) make a whole cell disappear? Some comparison in the segmentation must sit exactly on a threshold for that cell | Seen on the synthetic grid of circles (seed 3) |
 | Q06 | How to segment transmission images with dark cells and a bright halo (C18)? Candidates: inverting the image, or segmenting on fluorescence channels. A fair comparison needs the cells annotated by hand, independently of any channel used to segment | experiment of C18; the original images are kept by the lab for when this is studied |
 
@@ -253,3 +253,4 @@ a new reference version, agreed with rcell2.
 | M21 | Square in double and check the variance is positive before taking its root; stop with an error if the thresholds are not finite | B08, B18 | Possibly, slightly |
 | M22 | Let the size limits be given in micrometres and convert them with the pixel size | P08 | No |
 | M23 | Accept cell masks made by another program (for example Cellpose) and measure and track them with Cell-ID | C18, Q06 | No (new option) |
+| M24 | Expose the inversion that `get_data_from_tif_file()` already implements (each value becomes max - value) as a parameter, for transmission images with dark cells (C18, Q06) | C18 | No (new option) |

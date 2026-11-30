@@ -81,6 +81,17 @@ End-copyright-notice-for-Libtiff
 //spots than light) (the inversion is c-->(max-c)).  1=yes, 0=no
 //dark==NULL means no correction, otherwise points to an image to
 //subtract from the data.
+/**
+ * @brief Reads a TIFF image into an array of floats (8 or 16 bits).
+ *
+ * @param file          Image file.
+ * @param invert        1 to invert the image (each value becomes max - value).
+ *                      No option or parameter of Cell-ID sets it today (M24).
+ * @param dark          Image to subtract, or NULL.
+ * @param xmax_address  Receives the width.
+ * @param ymax_address  Receives the height.
+ * @return The image, x varying fastest; NULL if the file cannot be read.
+ */
 float *get_data_from_tif_file(char *file,
             int invert,
             float *dark,

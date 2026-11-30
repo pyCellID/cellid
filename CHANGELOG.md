@@ -29,8 +29,8 @@ were added (checked by `make check-unchanged`).
   parameters (P), open questions (Q) and proposed improvements (M), each with its evidence.
 - Documentation site (https://cellid.readthedocs.io): user guide, developer guide, C
   reference from the Doxygen comments and the full Doxygen manual.
-- Doxygen comments for `calculate_cut()`, `make_boundary_list()` and
-  `neighboring_points()`.
+- Doxygen comments for the functions of the pipeline (39 of 103 functions), with their
+  catalogue entries and known bugs; unused functions are marked as such.
 - Tutorial (from images to a first analysis) with build instructions for Linux, macOS
   (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
 - Benchmarks of time and peak memory (`make bench`), shown on every CI run.

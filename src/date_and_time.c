@@ -117,6 +117,17 @@ unsigned int four_bytes;
 
 
 /*********************************************************************/
+/**
+ * @brief Acquisition date and time of an image.
+ *
+ * Reads MetaMorph's private tag when present; otherwise the standard TIFF
+ * DateTime tag, parsed at fixed character positions ("YYYY:MM:DD HH:MM:SS").
+ *
+ * @bug The month is read one too high, so elapsed times are wrong across the
+ *      end of a month (B10).
+ * @bug Other DateTime formats, such as MetaSeries', are read as garbage without
+ *      a warning (B11).
+ */
 int get_date_and_time(char *name, int *d, int *t,
 				float *xstage_pos, float *ystage_pos){
 
@@ -579,6 +590,15 @@ struct tag_list *read_tags(FILE *fp){
 
 
 
+/**
+ * @brief Exposure time of an image, as MetaMorph writes it.
+ *
+ * Searches the file for the text "Exposure: ". Used to pick the dark image of
+ * each fluorescence image (C04).
+ *
+ * @param name Image file.
+ * @return The exposure time, or -999 when it is not found.
+ */
 float get_exposure(char *name){
   //Look for the expression "Exposure: " in the binary file. Metamorph
   //seems to record the exposure time like that.
