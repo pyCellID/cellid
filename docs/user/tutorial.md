@@ -4,21 +4,79 @@ From images to a table of single-cell measurements, with the real images that co
 this repository: a yeast time course with **3 time points**, a **bright-field** image and
 **two fluorescence channels** (YFP and CFP) at each one. It takes about 15 minutes.
 
-You need a terminal on Linux (Ubuntu or similar). Instructions for macOS and Windows will be
-added once they are checked by the continuous integration. Every command and every number
-on this page was produced by running exactly these steps.
+It works on Linux, macOS and Windows. The build steps for each system are the ones the
+continuous integration runs on every change; every other command and number on this page
+was produced by running exactly these steps.
 
 ## 1. Build Cell-ID
 
+Cell-ID is a C program that needs a compiler, `make` and the TIFF library (libtiff).
+Follow the steps for your system; all of them end with the same check.
+
+### Linux
+
+On Ubuntu or Debian:
+
 ```bash
-sudo apt install build-essential libtiff-dev zlib1g-dev
+sudo apt install build-essential libtiff-dev zlib1g-dev git
+```
+
+On Fedora: `sudo dnf install gcc make libtiff-devel zlib-devel git`. Then:
+
+```bash
 git clone https://github.com/pyCellID/cellid.git
 cd cellid
 make
 ```
 
-`make` compiles the program `cell`. It prints some compiler warnings from the original
-code; what matters is that the file `cell` appears in the folder.
+### macOS
+
+Install Apple's command-line tools (compiler, `make` and `git`) and, from
+[Homebrew](https://brew.sh), libtiff:
+
+```bash
+xcode-select --install
+brew install libtiff
+```
+
+Homebrew keeps its libraries in its own folder, so `make` has to be told where:
+
+```bash
+git clone https://github.com/pyCellID/cellid.git
+cd cellid
+make CPPFLAGS="-I$(brew --prefix)/include" LDFLAGS="-L$(brew --prefix)/lib"
+```
+
+### Windows
+
+Two options:
+
+- **WSL (recommended).** It runs Ubuntu inside Windows. In PowerShell, run `wsl --install`,
+  restart, open the *Ubuntu* app and follow the Linux steps. Your Windows files are under
+  `/mnt/c/`.
+- **MSYS2 (native).** Install [MSYS2](https://www.msys2.org), open the **MSYS2 UCRT64**
+  terminal and run:
+
+  ```bash
+  pacman -S make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libtiff
+  git clone https://github.com/pyCellID/cellid.git
+  cd cellid
+  make
+  ```
+
+  The program is called `cell.exe`; in the MSYS2 terminal it runs as `cell` too. The
+  rest of the tutorial uses the same commands.
+
+### Check the build
+
+`make` prints some compiler warnings from the original code; what matters is that the
+program `cell` (`cell.exe` on Windows) appears in the folder. Then run the minimal test:
+
+```bash
+./tests/smoke.sh            # on Windows (MSYS2): ./tests/smoke.sh ./cell.exe
+```
+
+It must print `OK: 25 cells found`.
 
 ## 2. Prepare a working folder
 
