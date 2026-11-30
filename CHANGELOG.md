@@ -18,7 +18,8 @@ were added (checked by `make check-unchanged`).
 
 ### Added
 
-- Build with `make`; continuous integration on GitHub Actions.
+- Build with `make`, always with `-ffp-contract=off` so results are identical on every
+  platform (C81); continuous integration on GitHub Actions.
 - Test suite (pytest) that runs the `cell` executable from the outside: synthetic images
   with known ground truth, real time-course images, golden references of `out_all`,
   known bugs as `xfail` tests, and the effect of the main parameters.
@@ -30,5 +31,7 @@ were added (checked by `make check-unchanged`).
   reference from the Doxygen comments and the full Doxygen manual.
 - Doxygen comments for `calculate_cut()`, `make_boundary_list()` and
   `neighboring_points()`.
+- Tutorial (from images to a first analysis) with build instructions for Linux, macOS
+  (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
 - C exercises for learning (`ejercicios/`), formatting rules (`.clang-format`),
   `CONTRIBUTING.md`, `CITATION.cff`.

@@ -11,6 +11,22 @@ compilación, tests y CI. Es la fuente común para
 [pyCellID](https://github.com/pyCellID/pyCellID) y
 [rcell2-cellid](https://github.com/darksideoftheshmoo/rcell2-cellid).
 
+## Primeros pasos
+
+**[Tutorial: tu primer experimento](https://cellid.readthedocs.io/en/latest/user/tutorial.html)** (en inglés):
+de las imágenes a una tabla de mediciones, con imágenes reales incluidas en el repositorio.
+Explica cómo compilar en Linux, macOS y Windows, y lleva unos 15 minutos.
+
+Para compilar rápido en Linux (Ubuntu o Debian):
+
+```bash
+sudo apt install build-essential libtiff-dev zlib1g-dev
+make
+./tests/smoke.sh      # OK: 25 cells found
+```
+
+La documentación completa está en **[cellid.readthedocs.io](https://cellid.readthedocs.io)**.
+
 ## Origen
 
 `src/` es una copia de Cell-ID 1.5.0 tal como está en `rcell2-cellid`
