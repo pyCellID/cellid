@@ -39,6 +39,21 @@ Packages that use Cell-ID (pyCellID, rcell2) pin a release and move to a new one
 decide to; a new cellid release never changes their results by itself.
 
 The first release, **1.5.0**, keeps the number of the Cell-ID version it reproduces.
+Before releasing, check that `src/` still compiles to the same code as the reference
+(`rcell2-cellid`, commit `93e7f09`), file by file:
+
+```bash
+git clone https://github.com/darksideoftheshmoo/rcell2-cellid.git /tmp/rc2
+git -C /tmp/rc2 checkout 93e7f09
+for f in src/*.c; do
+  n=$(basename "$f" .c)
+  gcc -O2 -g0 -w -ffp-contract=off -c "/tmp/rc2/src/cellID/$n.c" -o "/tmp/$n.ref.o"
+  gcc -O2 -g0 -w -ffp-contract=off -c "$f" -o "/tmp/$n.new.o"
+  cmp -s "/tmp/$n.ref.o" "/tmp/$n.new.o" && echo "same     $n.c" || echo "CHANGED  $n.c"
+done
+```
+
+A major release is expected to change it; patch and minor releases are not.
 
 ## Language
 

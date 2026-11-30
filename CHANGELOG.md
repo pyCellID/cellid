@@ -14,7 +14,14 @@ Preparing the first release, **1.5.0**.
 
 **Results:** identical to Cell-ID 1.5.0 as distributed with rcell2
 (`rcell2-cellid`, commit `93e7f09`). The C code in `src/` has not changed; only comments
-were added (checked by `make check-unchanged`).
+were added. Verified on Linux x86-64 with gcc 13:
+
+- the 33 source files are the same set; the 19 headers are byte-for-byte identical, and the
+  11 `.c` files that differ in text compile to identical object code (each file compiled
+  from both trees with `-O2 -ffp-contract=off`);
+- rcell2-cellid built with its own Makefile and this repository's `cell` write
+  byte-for-byte identical `out_all` (and masks) on the three example data sets: the
+  synthetic images, the real time course and the nucleus example.
 
 ### Added
 
