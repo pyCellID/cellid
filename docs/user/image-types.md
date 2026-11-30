@@ -32,6 +32,14 @@ illumination both give the same cells (97 cells and median area 355 vs 354 on th
 test images); with an illumination gradient of ±3000 levels, bright field still finds the
 25 synthetic cells and confocal transmission finds 27 (2 false ones).
 
+### A real confocal experiment
+
+On a confocal transmission image (Zeiss LSM 800, 63×), the cells were **darker** than the
+background, with a bright halo (C18). With `confocal_transmission` and size limits for
+63× (see [Parameters](parameters.md)), Cell-ID found only part of the cells and also
+segmented halos and fragments. Check the contours (`-t` or `-l`) before trusting the
+results of such images; how to segment them better is an open question (Q06).
+
 ## MetaMorph deconvolution
 
 For images deconvolved outside Cell-ID, where cells are bright on a dark background with no

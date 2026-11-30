@@ -36,6 +36,15 @@ axis of each half. With the usual 8 and 0.5, two fused round cells are never spl
 with a deep neck; with 4 and 1.0 they are. In practice cells are kept apart by the dark
 ring between them in the bright field.
 
+## Magnification and cell size
+
+The size limits must match the size of the cells **in pixels**, which depends on the
+objective and the camera (P08). The default `max_pixels_per_cell 2000` suits yeast at
+about 40× (cells of 300–600 pixels). At 63× yeast cells cover 2000–4000 pixels: with the
+default limits Cell-ID drops every real cell **without warning**. Check the median
+`a.tot` against the expected area of a cell after every change of objective, and set
+`max_pixels_per_cell` well above it (8000 worked at 63× with 77.5 nm pixels).
+
 ## Nucleus and size
 
 - `nucleus_radius_1` … `_6`: radii of the discs measured around the nucleus (default 2 to
