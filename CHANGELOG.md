@@ -33,6 +33,9 @@ were added (checked by `make check-unchanged`).
   catalogue entries and known bugs; unused functions are marked as such.
 - Tutorial (from images to a first analysis) with build instructions for Linux, macOS
   (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
+- Nucleus example (`tests/data/nucleus`: bright field, a histone marker and two other
+  channels) with tests that validate the nucleus on real images, and a user guide page on
+  measuring the nucleus.
 - Benchmarks of time and peak memory (`make bench`), shown on every CI run.
 - C exercises for learning (`ejercicios/`), formatting rules (`.clang-format`),
   `CONTRIBUTING.md`, `CITATION.cff`.

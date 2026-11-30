@@ -47,6 +47,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B16 | An internal error path of the vacuole search calls `exit(0)`: Cell-ID would stop reporting success | `fl_dist.c`, `find_vacuole()` | documented | code reading |
 | B17 | When recombining, `vacuole_area` of the mother is added to itself instead of adding the bud's (`b1->vacuole_area += b1->vacuole_area`): it doubles | `segment.c`, `combine_cells_in_cs_array()` | xfail | `test_recombination.py::test_merged_vacuole_area_is_the_sum` |
 | B18 | On a nearly saturated, uniform bright field (65000 ± 1) the variance comes out negative and the thresholds are NaN. On Linux Cell-ID then crashes ("double free or corruption"); on macOS it carries on with corrupted memory | `segment.c`, `calculate_cut()` (B08) | xfail | `test_threshold.py::test_nearly_saturated_uniform_image_gives_finite_thresholds` |
+| B19 | The third-image list (`-g`) needs one line per fluorescence image; with fewer, Cell-ID stops with exit code 4 and the message "Couldn't open (null) file", which does not say what is wrong | `cell.c`, image lists | documented | `test_nucleus_real.py::test_third_image_list_shorter_than_the_fluorescence_list_fails` |
 
 ### B01 — Neighbour count in `neighboring_points()`
 
@@ -183,6 +184,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C56 | With a nuclear label, `f.nucl.tag1` to `f.nucl.tag6` measure the third image around the nucleus (`f.nucl.tag1` within 2 pixels); `f.nucl` keeps measuring the fluorescence image | `test_internal_structure.py::test_tag_columns_measure_the_third_image` |
 | C57 | `treat_brightfield_as_fluorescence_also` measures the bright field as one more channel, exactly as if given as a fluorescence image, once per time point and with its own flag | `test_internal_structure.py::test_bright_field_can_be_measured_as_a_channel`, `test_bright_field_channel_once_per_time_point` |
 | C58 | The vacuole is the darkest contiguous region inside the cell. On noise-free images none is found, even with a dark region; with noise, one is always reported, also in cells without a vacuole (14–55 false pixels); a dark disc of 81 pixels is reported with 85–135 | `test_internal_structure.py` (three tests) |
+| C59 | On real images with a histone marker (67 cells), the nucleus searched on the histone is within a median 0.7 pixels of the histone's own centre (91% within 3 pixels); on Ste12-YFP, 1.6 pixels; on a non-nuclear channel (Prm1-mCherry), 6.7 pixels. With the histone as third image, every channel gets exactly the histone's nucleus. Between four focal planes of the histone, the position moves 1 pixel or less in most cells | `test_nucleus_real.py`; `tests/data/nucleus` |
 
 ### Memory checks
 
@@ -254,3 +256,4 @@ a new reference version, agreed with rcell2.
 | M22 | Let the size limits be given in micrometres and convert them with the pixel size | P08 | No |
 | M23 | Accept cell masks made by another program (for example Cellpose) and measure and track them with Cell-ID | C18, Q06 | No (new option) |
 | M24 | Expose the inversion that `get_data_from_tif_file()` already implements (each value becomes max - value) as a parameter, for transmission images with dark cells (C18, Q06) | C18 | No (new option) |
+| M25 | Check that the third-image list has one line per fluorescence image, like the bright-field list, and say so when it does not | B19 | No |
