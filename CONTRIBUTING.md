@@ -133,6 +133,15 @@ report as an artifact.
 Cell-ID, and the test that ran it fails. Tests that expect a crash today check
 `result.crashed`, which also recognises sanitizer reports. The CI runs it in its own job.
 
+### Benchmarks
+
+`make bench` measures the time and the peak memory of Cell-ID on three workloads: the real
+time course, one large image (1024 × 1536) and a series of 30 time points. Each workload
+runs five times and the median time is shown. Before a change to `src/` that could affect
+speed or memory, run it on your machine before and after, and mention the result in the
+pull request. Times are only comparable on the same machine; the CI shows them on each
+run as a rough reference.
+
 ### Writing a new test
 
 1. Build the input with `synth` (or load an image from `tests/data`).

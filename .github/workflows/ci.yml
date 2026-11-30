@@ -45,6 +45,16 @@ jobs:
       - name: Formato del código nuevo
         run: make format-check
 
+      - name: Benchmarks (referencia, no fallan)
+        run: |
+          {
+            echo "## Benchmarks"
+            echo
+            echo "Tiempos de esta máquina del CI: sirven de referencia aproximada."
+            echo
+            python benchmarks/run.py --repeats 3
+          } >> "$GITHUB_STEP_SUMMARY"
+
   coverage:
     name: Cobertura del código C
     runs-on: ubuntu-24.04

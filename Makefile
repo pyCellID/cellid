@@ -4,6 +4,7 @@
 #   make test             build and run the tests (pytest)
 #   make coverage         line coverage of src/ by the tests (build-cov/coverage.html)
 #   make sanitize         the tests with AddressSanitizer and UBSan
+#   make bench            time and peak memory on three workloads
 #   make docs             build the Doxygen manual (docs/build/html/index.html)
 #   make site             build the documentation site (docs/_build/html/index.html)
 #   make check-unchanged  check that src/ compiles to the same code as main
@@ -57,6 +58,11 @@ sanitize:
 	CELLID_BIN=build-asan/cell ASAN_OPTIONS=detect_leaks=0 \
 	    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(PYTHON) -m pytest -q
 
+# Time and peak memory of Cell-ID on three workloads (benchmarks/run.py).
+# Compare results from the same machine, before and after a change.
+bench: cell
+	$(PYTHON) benchmarks/run.py
+
 docs:
 	mkdir -p docs/build
 	doxygen Doxyfile
@@ -95,4 +101,4 @@ clean:
 	rm -f cell src/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
 	rm -rf tests/salida tests/salida_golden docs/build docs/_build docs/_extra build-cov build-asan .pytest_cache
 
-.PHONY: test coverage sanitize docs site check-unchanged format-check clean ejercicio1 ejercicio2
+.PHONY: test coverage sanitize bench docs site check-unchanged format-check clean ejercicio1 ejercicio2
