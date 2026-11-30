@@ -57,6 +57,13 @@ Sphinx en cada cambio de `main`, y tiene dos partes:
 Para construirlo localmente: `pip install -r docs/requirements.txt` y `make site`
 (resultado en `docs/_build/html/index.html`). `make docs` genera solo el manual de Doxygen.
 
+## Versiones
+
+Las versiones siguen el versionado semántico aplicado a **los resultados de Cell-ID**: una
+versión que cambia las salidas por defecto es una versión mayor. La primera versión será la
+**1.5.0**, con resultados idénticos a Cell-ID 1.5.0 de rcell2. Los cambios de cada versión
+están en `CHANGELOG.md`, y la política completa en `CONTRIBUTING.md`.
+
 ## Cómo contribuir
 
 Ver `CONTRIBUTING.md`: estilo de código, documentación y tests.
