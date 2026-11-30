@@ -73,6 +73,23 @@ void flatten_image_piecewise_linear(float *,int,int,
 				    enum flatten_action_xy);
 
 /**************************************************************/
+/**
+ * @brief Removes a smooth illumination trend from an image.
+ *
+ * Fits and subtracts a trend in x, in y or in both, linear or piecewise
+ * linear. find_cells() calls it on every bright field with a linear fit in x
+ * and y, overwriting the image (C17): linear illumination gradients then leave
+ * the cells unchanged. The flat-field correction uses it to build its
+ * correction image (C41).
+ *
+ * @param b      Image (x varies fastest).
+ * @param xdim   Width.
+ * @param ydim   Height.
+ * @param overw  Overwrite @p b, or return a new correction array.
+ * @param xy     Fit in x, in y, or in both.
+ * @param lin    Linear or piecewise-linear fit.
+ * @return The corrected image or the correction array, according to @p overw.
+ */
 float *flatten_image(float *b, int xdim, int ydim,
 		     enum flatten_action_overwrite overw,
                      enum flatten_action_xy xy,

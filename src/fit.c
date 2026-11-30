@@ -79,6 +79,9 @@ double gauss_gradients(float *, int, double, double, double,
 //s=sum((y_i - gaussian(x_i))^2.  However, we're going to take x_i=i,
 //so the fitted mean and sigma should be adjusted for this by the calling
 //routine if there's some scale and offset that should be applied.
+/**
+ * @brief Not used: no function of Cell-ID calls gauss_fit() (M16).
+ */
 int gauss_fit(float *y,
 	      int n_points,
 	      float *mu_fit,
@@ -199,6 +202,9 @@ int gauss_fit(float *y,
 }
 
 /************************************************/
+/**
+ * @brief Not used: only gauss_fit() calls it, and nothing calls gauss_fit() (M16).
+ */
 double gauss_gradients(float *y, int n_points, 
 		       double mu, double sig, double scale,
 		       int which){

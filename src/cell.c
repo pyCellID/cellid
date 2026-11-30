@@ -108,6 +108,29 @@ extern char *optarg;
 extern int optind, opterr, optopt;
 int opt;
 
+/**
+ * @brief Cell-ID's main program: reads the options, the parameters and the
+ *        image lists, pairs the images, and runs the segmentation and the
+ *        measurements over every fluorescence image.
+ *
+ * Steps, in order:
+ * 1. Options (`getopt`: -p, -b, -f, -g, -o, -D, -F, -l, -i, -m, -t, -w, -z)
+ *    and parameters file. Parameter names are matched as substrings and unknown
+ *    names are ignored (B04); a missing file means all defaults (B05).
+ * 2. Image lists, dark and flat lists (B06, B07, B15, C05).
+ * 3. Pairing (C01): by list position with `bf_fl_mapping list`, otherwise by
+ *    acquisition time (get_date_and_time(), B10, B11).
+ * 4. Channel numbers (`flag`) from the first three letters of each file name
+ *    (C02, B02).
+ * 5. For each fluorescence image: load and correct it (dark, flat, alignment),
+ *    segment the bright field when it changes (find_cells()), measure
+ *    (internal_structure(), calculate_fluorescence_with_r_info(),
+ *    background_level()), track (update_list_of_found_cells()) and, if asked,
+ *    recombine (recombination_check()).
+ * 6. Write the outputs (output_cells_single_file() or output_cells()).
+ *
+ * Exit codes of clean failures are listed in C06.
+ */
 int main(int argc, char *argv[]){
 
   //The first argument should point to a file that contains a list of

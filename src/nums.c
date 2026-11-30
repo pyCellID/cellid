@@ -200,6 +200,9 @@ return;
 }
 
 /************************************************************/
+/**
+ * @brief Not used: no function of Cell-ID calls search_data_for_number() (M16).
+ */
 int search_data_for_number(int n, int *x0, int *y0,
 			    int a, int *bfi, int xmax, int ymax){
   //Search the data for the number n. Assume that the numbers are

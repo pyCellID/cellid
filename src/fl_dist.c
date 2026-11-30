@@ -681,6 +681,15 @@ void get_gauss_2d_parameters(float *array,int xmax,int ymax,
 
 
 /************************************************************/
+/**
+ * @brief Vacuole of a cell: its darkest contiguous region.
+ *
+ * Reports a region whenever there is noise, also in cells without a vacuole,
+ * and none on noise-free images (C58).
+ *
+ * @bug An internal error path calls exit(0), which would stop Cell-ID while
+ *      reporting success (B16).
+ */
 void find_vacuole(struct point *p_in,
 		  float *data,
 		  int xmax, int ymax,

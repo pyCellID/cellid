@@ -82,6 +82,20 @@ int offy_prev;
 double diff_stat(int,int,float*);
 
 /*****************************************************************/
+/**
+ * @brief Shifts an image to best match a reference image.
+ *
+ * Searches the integer offset that maximises the overlap with the reference
+ * (the bright field, or the first fluorescence image), starting at (0, 0) and
+ * moving one pixel at a time while the match improves, over the image without
+ * a 50-pixel border. Then shifts @p f in place. Exact up to about 10 pixels;
+ * large shifts can end at a wrong local optimum (C42, C43).
+ *
+ * @param f       Image to shift, in place.
+ * @param xdim_in Width.
+ * @param ydim_in Height.
+ * @param flag    Which reference to use.
+ */
 void align_image(float *f, int xdim_in, int ydim_in, int flag){
   //Compare f to f_save to find an overlap offset. Change the values
   //of f to the new offset positions.

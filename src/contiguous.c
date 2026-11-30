@@ -121,6 +121,18 @@ int check_label_cut_high(int);
 
 
 /*********************************************************/
+/**
+ * @brief Groups neighbouring pixels that meet a criterion into regions.
+ *
+ * The criterion (a threshold or a label, chosen in @p csearch) is applied to
+ * each pixel, and connected pixels are collected into lists, one per region.
+ * An explicit stack replaces recursion, which overflowed on large regions.
+ * The first pixel of each list is the region's leftmost pixel (topmost among
+ * equals), where make_boundary_list() starts (C20).
+ *
+ * @param csearch Settings of the search (image, size, criterion) and, on
+ *                return, the lists of pixels of each region.
+ */
 void do_contiguous_search(struct contiguous_search *csearch){
 
   int behavior;

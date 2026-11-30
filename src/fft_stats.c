@@ -77,6 +77,18 @@ End-copyright-notice-for-Libtiff
 int npoints=128;
 
 /**********************************************************************/
+/**
+ * @brief Circularity of a contour (fft.stat).
+ *
+ * Samples the radius of the contour against the angle around its centroid,
+ * takes its Fourier transform and returns the square root of the energy in all
+ * frequencies above 0 divided by the magnitude at frequency 0 (C31). About 0.02
+ * for circles and 0.24-0.27 for elongated or budding cells (C34).
+ *
+ * @param p0 First point of the contour.
+ * @return The ratio, or a value <= 0 when it cannot be computed; find_cells()
+ *         then removes the cell (C15).
+ */
 double FFT_ratio(struct point *p0){
   //Given a sequence of points making a polygon, calculate FFT of
   //r vs theta (centered at polygon centroid), and return ratio of the
