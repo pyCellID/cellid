@@ -33,5 +33,6 @@ were added (checked by `make check-unchanged`).
   `neighboring_points()`.
 - Tutorial (from images to a first analysis) with build instructions for Linux, macOS
   (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
+- Benchmarks of time and peak memory (`make bench`), shown on every CI run.
 - C exercises for learning (`ejercicios/`), formatting rules (`.clang-format`),
   `CONTRIBUTING.md`, `CITATION.cff`.
