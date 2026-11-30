@@ -12,6 +12,34 @@
   questions (`Q`) and proposed improvements (`M`), each with the evidence that supports it.
   Known-bug tests quote the identifier in their `xfail` reason.
 
+## Versions and releases
+
+Version numbers follow [Semantic Versioning](https://semver.org/), applied to **Cell-ID's
+results** (`out_all`, the masks and the other outputs), not to the files:
+
+| Change | Version | Examples |
+| --- | --- | --- |
+| Outputs unchanged for valid inputs | Patch (1.5.**x**) | Tests, documentation, examples, benchmarks, CI; fixing crashes (B07, B15); clear error messages (B04, B05) |
+| New features, default outputs unchanged | Minor (1.**x**.0) | Hard-coded constants turned into parameters with the current values as defaults (M07) |
+| Default outputs change | Major (**x**.0.0) | Fixing `neighboring_points()` (B01) or the threshold precision (B08) |
+
+**The golden references are the contract.** A patch or minor release must pass the
+golden tests unchanged. Only a major release regenerates them
+(`python -m pytest --update-golden`), and its changelog explains what changed in the results
+and why.
+
+Every release:
+
+1. Updates `CHANGELOG.md`, with its **Results** line (unchanged, or what changed).
+2. Is tagged `vX.Y.Z` on `main` and published as a GitHub release.
+3. Keeps `docs/behavior.md` in step: fixed bugs lose their `xfail` mark and say in which
+   version they were fixed.
+
+Packages that use Cell-ID (pyCellID, rcell2) pin a release and move to a new one when they
+decide to; a new cellid release never changes their results by itself.
+
+The first release, **1.5.0**, keeps the number of the Cell-ID version it reproduces.
+
 ## Language
 
 Code, comments and documentation in `src/` and `tests/` are in English. The exercises
