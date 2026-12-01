@@ -10,6 +10,12 @@ Function library to handle Oympus Image File (oif) files.
 #include "oif.h"
 
 
+/**
+ * @brief Not used. Reader of Olympus `.oif` files. Never called: Cell-ID
+ * cannot read these files.
+ *
+ * @ingroup legacy
+ */
 int oif_load(char *fileName, struct oifData *oif){
 
   if( (oif->file=fopen(fileName,"r"))!=NULL ){

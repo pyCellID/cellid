@@ -1,133 +1,108 @@
 # C reference
 
-Generated from the Doxygen comments by Breathe. Most functions are not documented yet:
-they are listed with their signature, and documented ones (for example `neighboring_points()`,
-`make_boundary_list()` and `calculate_cut()` in `segment.c`) show their full description.
+The functions of Cell-ID grouped by **module**: what each part of the program is
+responsible for. The grouping comes from the Doxygen comments (`@ingroup`); the code itself
+still lives in the files of Cell-ID 1.5.0, and the planned reorganization is described in
+[Contributing](contributing.md) ("Code organization").
 
 For the source code and call graphs of each function, see the full Doxygen manual.
 
-## `align_image.c`
+## Core: the pipeline
 
-Alignment of images
+Reads the configuration and runs every step, in order. Today this is `main()`.
 
 ```{eval-rst}
-.. doxygenfile:: align_image.c
+.. doxygengroup:: core
    :project: cellid
+   :content-only:
 ```
 
-## `cell.c`
+## Input and output of files
 
-Main program: options, parameters, image lists, pairing and the main loop
+TIFF images, acquisition dates and exposure times.
 
 ```{eval-rst}
-.. doxygenfile:: cell.c
+.. doxygengroup:: io
    :project: cellid
+   :content-only:
 ```
 
-## `contiguous.c`
+## Segmentation
 
-Search of contiguous regions
+Finding the cells in the bright field.
 
 ```{eval-rst}
-.. doxygenfile:: contiguous.c
+.. doxygengroup:: segmentation
    :project: cellid
+   :content-only:
 ```
 
-## `date_and_time.c`
+## Geometry
 
-Acquisition date, time and exposure from TIFF tags
+Lists of points, radii, perimeter, circularity, volumes and overlaps.
 
 ```{eval-rst}
-.. doxygenfile:: date_and_time.c
+.. doxygengroup:: geometry
    :project: cellid
+   :content-only:
 ```
 
-## `fft.c`
+## Measurements
 
-Fourier transform
+Fluorescence, nucleus, vacuole and background.
 
 ```{eval-rst}
-.. doxygenfile:: fft.c
+.. doxygengroup:: measurements
    :project: cellid
+   :content-only:
 ```
 
-## `fft_stats.c`
+## Tracking
 
-Circularity (fft.stat)
+Following cells between time points; recombination.
 
 ```{eval-rst}
-.. doxygenfile:: fft_stats.c
+.. doxygengroup:: tracking
    :project: cellid
+   :content-only:
 ```
 
-## `fit.c`
+## Corrections
 
-Gaussian fit (not used)
+Illumination, dark and flat images, alignment.
 
 ```{eval-rst}
-.. doxygenfile:: fit.c
+.. doxygengroup:: corrections
    :project: cellid
+   :content-only:
 ```
 
-## `fl_dist.c`
+## Outputs
 
-Nucleus and vacuole inside each cell
+out_all, masks, PAW, individual cells, annotated images.
 
 ```{eval-rst}
-.. doxygenfile:: fl_dist.c
+.. doxygengroup:: output
    :project: cellid
+   :content-only:
 ```
 
-## `flatten.c`
+## FRET split images
 
-Flattening of illumination (bright field and flat images)
+Images whose halves hold two channels.
 
 ```{eval-rst}
-.. doxygenfile:: flatten.c
+.. doxygengroup:: fret
    :project: cellid
+   :content-only:
 ```
 
-## `nums.c`
+## Legacy: unused code
 
-Drawing of cell numbers on the output images
-
-```{eval-rst}
-.. doxygenfile:: nums.c
-   :project: cellid
-```
-
-## `oif.c`
-
-Olympus image files
+Functions nothing calls; candidates for removal in the next major version.
 
 ```{eval-rst}
-.. doxygenfile:: oif.c
+.. doxygengroup:: legacy
    :project: cellid
-```
-
-## `segment.c`
-
-Segmentation, contours, measurements, tracking and outputs
-
-```{eval-rst}
-.. doxygenfile:: segment.c
-   :project: cellid
-```
-
-## `split_and_overlap.c`
-
-FRET split images
-
-```{eval-rst}
-.. doxygenfile:: split_and_overlap.c
-   :project: cellid
-```
-
-## `tif.c`
-
-TIFF reading and writing
-
-```{eval-rst}
-.. doxygenfile:: tif.c
-   :project: cellid
+   :content-only:
 ```

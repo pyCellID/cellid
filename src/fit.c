@@ -81,6 +81,8 @@ double gauss_gradients(float *, int, double, double, double,
 //routine if there's some scale and offset that should be applied.
 /**
  * @brief Not used: no function of Cell-ID calls gauss_fit() (M16).
+ *
+ * @ingroup legacy
  */
 int gauss_fit(float *y,
 	      int n_points,
@@ -204,6 +206,8 @@ int gauss_fit(float *y,
 /************************************************/
 /**
  * @brief Not used: only gauss_fit() calls it, and nothing calls gauss_fit() (M16).
+ *
+ * @ingroup legacy
  */
 double gauss_gradients(float *y, int n_points, 
 		       double mu, double sig, double scale,

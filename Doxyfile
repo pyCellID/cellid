@@ -5,8 +5,8 @@
 PROJECT_NAME           = "cellid"
 PROJECT_BRIEF          = "Cell-ID: cell segmentation and quantification for microscopy images"
 OUTPUT_DIRECTORY       = docs/build
-INPUT                  = README.md docs/behavior.md src
-FILE_PATTERNS          = *.c *.h
+INPUT                  = README.md docs/behavior.md docs/modules.dox src
+FILE_PATTERNS          = *.c *.h *.dox
 USE_MDFILE_AS_MAINPAGE = README.md
 OPTIMIZE_OUTPUT_FOR_C  = YES
 

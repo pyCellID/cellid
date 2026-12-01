@@ -81,6 +81,12 @@ struct complex *fft_in=NULL;
 int inverse_recursive=1;
 
 /**********************************************************************/
+/**
+ * @brief Two-dimensional Fourier transform: one-dimensional transforms along
+ * each direction (or the inverse).
+ *
+ * @ingroup geometry
+ */
 struct complex *FFT_2d(struct complex *data, int N, int inverse){
   //Do a full 2d FFT.  This involves an FFT in one direction, followed
   //by an FFT in the other.
@@ -178,6 +184,12 @@ struct complex *FFT_2d(struct complex *data, int N, int inverse){
 }
 
 /**********************************************************************/
+/**
+ * @brief Fourier transform of a one-dimensional complex array whose length is
+ * a power of 2.
+ *
+ * @ingroup geometry
+ */
 struct complex *FFT_1d(struct complex *data, int N, int inverse){
 
   //Return pointer to array of complex fourier coefficients.  Just pass
@@ -237,6 +249,12 @@ struct complex *FFT_1d(struct complex *data, int N, int inverse){
 }
 
 /**********************************************************************/
+/**
+ * @brief Recursive step of the fast Fourier transform used by FFT_1d() and
+ * FFT_2d().
+ *
+ * @ingroup geometry
+ */
 struct complex *FFT_recursive(int N, int start, int step){
   //N is the length of the arrays and must be a power of 2
   //start is location in data array that we consider the start of

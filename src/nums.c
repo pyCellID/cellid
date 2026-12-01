@@ -156,6 +156,11 @@ char nine[]={
 
 char *numbers[10]={zero,one,two,three,four,five,six,seven,eight,nine};
 
+/**
+ * @brief Draws the digits of a number into an image at a given position.
+ *
+ * @ingroup output
+ */
 void add_numbers_to_data(int n, int x, int y, int *d, int xmax, int ymax){
 
   char *p;
@@ -202,6 +207,8 @@ return;
 /************************************************************/
 /**
  * @brief Not used: no function of Cell-ID calls search_data_for_number() (M16).
+ *
+ * @ingroup legacy
  */
 int search_data_for_number(int n, int *x0, int *y0,
 			    int a, int *bfi, int xmax, int ymax){
@@ -310,6 +317,12 @@ int search_data_for_number(int n, int *x0, int *y0,
 
 
 /****************************************************/
+/**
+ * @brief Appends a number to a string, zero-padded so that all numbers up to a
+ * maximum have the same width (7 becomes 007 when the maximum is 102).
+ *
+ * @ingroup io
+ */
 void digits_to_string(char *s, int n, int max){
   //Change a number n to a string.  Do it so that all the numbers from
   //0 to max contain the same number of digits.  Ie, if max is 102, then
@@ -338,6 +351,11 @@ return;
 }
 
 /*************************************************************/
+/**
+ * @brief Formats a date as year/month/day text for the log.
+ *
+ * @ingroup io
+ */
 void date_stamp(int year, int month, int day){
   //just printf() a year/month/day format.  Do it so using
   //digits_to_string() so that say 1 appears as 01 for the month, etc.
@@ -359,6 +377,11 @@ return;
 }
 
 /*************************************************************/
+/**
+ * @brief Formats a time as hh:mm:ss text for the log.
+ *
+ * @ingroup io
+ */
 void time_stamp(int hours, int minutes, int seconds){
   //just printf() a hh:mm:ss format.  Do it so using
   //digits_to_string() so that say 1 appears as 01, etc.

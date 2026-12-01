@@ -74,6 +74,15 @@ End-copyright-notice-for-Libtiff
 float diff_stat_reg1_reg2(float,float,float,float,float,int *,
 			  float *,int,int);
 
+/**
+ * @brief Finds the two halves of a split image.
+ *
+ * Looks for a threshold that separates the two sub-images and returns an array
+ * marking each pixel as between the images (0), in the lower one (1) or in the
+ * upper one (2).
+ *
+ * @ingroup fret
+ */
 int *find_split_regions(float *fl, int xmax, int ymax){
   //Assume we have a split image. Find a cut value that divides the
   //two images. 
@@ -230,6 +239,14 @@ int *find_split_regions(float *fl, int xmax, int ymax){
 }
 
 /*****************************************************/
+/**
+ * @brief Offset that best overlaps the two halves of a split image.
+ *
+ * The offset in x and y is a linear function of x, chosen to minimise the
+ * squared differences between the halves.
+ *
+ * @ingroup fret
+ */
 void calculate_split_offset(int *split,
 			    float *fl,
 			    float *mx_out,
@@ -462,6 +479,12 @@ void calculate_split_offset(int *split,
 }
 
 /*********************************************************/
+/**
+ * @brief Squared differences between the two halves of a split image for a
+ * given offset (for calculate_split_offset()).
+ *
+ * @ingroup fret
+ */
 float diff_stat_reg1_reg2(float mx, float bx,
 			  float my, float by,
 			  float scale12, int *split,

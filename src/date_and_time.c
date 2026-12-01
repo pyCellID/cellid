@@ -127,6 +127,8 @@ unsigned int four_bytes;
  *      end of a month (B10).
  * @bug Other DateTime formats, such as MetaSeries', are read as garbage without
  *      a warning (B11).
+ *
+ * @ingroup io
  */
 int get_date_and_time(char *name, int *d, int *t,
 				float *xstage_pos, float *ystage_pos){
@@ -342,6 +344,14 @@ int get_date_and_time(char *name, int *d, int *t,
 
 
 /****************************************************/
+/**
+ * @brief Converts a Julian day number to year, month and day.
+ *
+ * Taken from MetaMorph's description of its private TIFF tags; used to print
+ * acquisition dates in the log.
+ *
+ * @ingroup io
+ */
 void JulianToYMD(unsigned int julian,
                  unsigned short *year,
 		 unsigned char *month,
@@ -382,6 +392,14 @@ return;
 }
 
 /****************************************************/
+/**
+ * @brief Converts a calendar date to a Julian day number.
+ *
+ * Handles the Gregorian calendar reform. The month passed in by
+ * get_date_and_time() is one too high (B10).
+ *
+ * @ingroup io
+ */
 unsigned long YMDtoJulian(unsigned int year,
 			  unsigned int month,
 			  unsigned int day){
@@ -413,6 +431,11 @@ unsigned long YMDtoJulian(unsigned int year,
 
 
 /*********************************************************************/
+/**
+ * @brief Converts seconds since midnight to hours, minutes and seconds.
+ *
+ * @ingroup io
+ */
 void Int_To_Hours_Minutes_Seconds(unsigned int t, 
 				  int *hours,
 				  int *minutes,
@@ -437,6 +460,15 @@ void Int_To_Hours_Minutes_Seconds(unsigned int t,
 
 
 /*****************************************************************/
+/**
+ * @brief Reads all the tags of a TIFF file.
+ *
+ * Detects the byte order of the computer and of the file, and reads every tag
+ * of the first image directory, including MetaMorph's private tags used by
+ * get_date_and_time().
+ *
+ * @ingroup io
+ */
 struct tag_list *read_tags(FILE *fp){
   //Read in all the tags from the file pointed at by fp.
 
@@ -598,6 +630,8 @@ struct tag_list *read_tags(FILE *fp){
  *
  * @param name Image file.
  * @return The exposure time, or -999 when it is not found.
+ *
+ * @ingroup io
  */
 float get_exposure(char *name){
   //Look for the expression "Exposure: " in the binary file. Metamorph

@@ -55,6 +55,51 @@ done
 
 A major release is expected to change it; patch and minor releases are not.
 
+## Code organization
+
+The C code is the one of Cell-ID 1.5.0: 14 files, one of them (`segment.c`) with more than
+7000 lines, and most functions communicating through global variables. The documentation
+already groups the functions by **module** (`@ingroup` in the Doxygen comments; one page per
+module in the manual):
+
+| Module | Responsibility |
+| --- | --- |
+| `core` | The pipeline: configuration, the loop over the images, the order of the steps |
+| `io` | TIFF images, dates and exposure times |
+| `segmentation` | Threshold, regions, contours, splitting |
+| `geometry` | Lists of points, radii, perimeter, circularity, volumes, overlaps |
+| `measurements` | Fluorescence, annuli, nucleus, vacuole, background |
+| `tracking` | Tracking between time points, recombination |
+| `corrections` | Illumination, dark and flat images, alignment |
+| `output` | out_all, masks, PAW, individual cells, annotated images |
+| `fret` | Split images |
+| `legacy` | Unused code |
+
+**Plan.** After the 1.5.0 release, and once rcell2 takes its C code from this repository,
+the code will be reorganized along these modules: one file (and header) per module, `core`
+being the only one that knows the order of the steps, and the other modules receiving their
+data as arguments instead of global variables. The aims are code that can be read and
+tested module by module, and functions that pyCellID can call from Python one by one (for
+example, the segmentation alone). It is done one module at a time, each in its own pull
+request; the test suite must pass unchanged, since moving code must not change results (a
+minor version, 1.6.0).
+
+New functions go to their module from the start, with a Doxygen comment and its `@ingroup`.
+
+## Deprecation policy
+
+Removing a feature never surprises anyone:
+
+1. **It is announced** in a minor or patch release: the changelog lists it under
+   *Deprecated*, its Doxygen comment gets `@deprecated` (the manual lists them on their own
+   page) and, when possible, Cell-ID prints a warning when it is used.
+2. **It is removed** only in the next major release, never before.
+
+Code that nothing calls (module `legacy`) can be removed in the next major release without
+a warning, since no input can reach it. In 1.5.0 nothing is deprecated yet: the candidates
+(for example the PAW output, or pairing by acquisition time as the default) are decided
+before the release.
+
 ## Language
 
 Code, comments and documentation in `src/` and `tests/` are in English. The exercises

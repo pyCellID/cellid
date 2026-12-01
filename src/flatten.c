@@ -89,6 +89,8 @@ void flatten_image_piecewise_linear(float *,int,int,
  * @param xy     Fit in x, in y, or in both.
  * @param lin    Linear or piecewise-linear fit.
  * @return The corrected image or the correction array, according to @p overw.
+ *
+ * @ingroup corrections
  */
 float *flatten_image(float *b, int xdim, int ydim,
 		     enum flatten_action_overwrite overw,
@@ -145,6 +147,12 @@ float *flatten_image(float *b, int xdim, int ydim,
 
 
 /**************************************************************/
+/**
+ * @brief Subtracts a linear trend in x and/or y from an image, in place (used
+ * for bright fields, C17).
+ *
+ * @ingroup corrections
+ */
 void flatten_image_linear(float *b, int xdim, int ydim,
 			  enum flatten_action_xy xy){
   //Take input image b(xdim,ydim) and flatten based on linear
@@ -195,6 +203,12 @@ void flatten_image_linear(float *b, int xdim, int ydim,
 }
 
 /**************************************************************/
+/**
+ * @brief Subtracts a piecewise-linear trend: a separate slope in each region
+ * of the image.
+ *
+ * @ingroup corrections
+ */
 void flatten_image_piecewise_linear(float *b, int xdim, int ydim,
 				    enum flatten_action_xy xy){
 
@@ -307,6 +321,12 @@ void flatten_image_piecewise_linear(float *b, int xdim, int ydim,
 }
 
 /**************************************************************/
+/**
+ * @brief Slope of the projection of a region of the image onto the x or y
+ * axis.
+ *
+ * @ingroup corrections
+ */
 float get_slope(float *b, int xdim, int ydim,
 		int i0, int i1, int j0, int j1,
 		int flag){

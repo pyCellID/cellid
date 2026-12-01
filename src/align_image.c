@@ -95,6 +95,8 @@ double diff_stat(int,int,float*);
  * @param xdim_in Width.
  * @param ydim_in Height.
  * @param flag    Which reference to use.
+ *
+ * @ingroup corrections
  */
 void align_image(float *f, int xdim_in, int ydim_in, int flag){
   //Compare f to f_save to find an overlap offset. Change the values
@@ -257,6 +259,12 @@ double diff_stat(int offx,int offy, float *f1){
 
 
 /**********************************************************************/
+/**
+ * @brief Match between an image and the reference for a given offset (minus
+ * the reference weighted by the image); align_image() minimises it.
+ *
+ * @ingroup corrections
+ */
 double diff_stat(int offx,int offy, float *f1){
   //Calculate a statistic to look to see if should move images
   //by overall offset. (Comparing fluorescence images f1 and f2

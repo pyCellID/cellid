@@ -93,6 +93,15 @@ int label_cur=0;
 #define max_label 30000
 
 /****************************************************************/
+/**
+ * @brief Centre of the disc of given radius with the most fluorescence per
+ * pixel inside a cell.
+ *
+ * Pixels outside the cell are not counted. Used by internal_structure() to
+ * place the nucleus (C50, C51).
+ *
+ * @ingroup measurements
+ */
 void maximum_pixels_within_fixed_radius(float *array,
 					int xmax, 
 					int ymax,
@@ -337,6 +346,11 @@ void maximum_pixels_within_fixed_radius(float *array,
 }
 
 /************************************************************/
+/**
+ * @brief Not used. Never called.
+ *
+ * @ingroup legacy
+ */
 void maximum_contiguous_pixels(float *array,
 			       int xmax, 
 			       int ymax,
@@ -499,6 +513,11 @@ void maximum_contiguous_pixels(float *array,
 
 
 /************************************************************/
+/**
+ * @brief Not used. Never called.
+ *
+ * @ingroup legacy
+ */
 void get_gauss_2d_parameters(float *array,int xmax,int ymax,
 			     float back,
                              struct point *p_in,
@@ -689,6 +708,8 @@ void get_gauss_2d_parameters(float *array,int xmax,int ymax,
  *
  * @bug An internal error path calls exit(0), which would stop Cell-ID while
  *      reporting success (B16).
+ *
+ * @ingroup measurements
  */
 void find_vacuole(struct point *p_in,
 		  float *data,

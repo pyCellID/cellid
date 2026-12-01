@@ -132,6 +132,8 @@ int check_label_cut_high(int);
  *
  * @param csearch Settings of the search (image, size, criterion) and, on
  *                return, the lists of pixels of each region.
+ *
+ * @ingroup segmentation
  */
 void do_contiguous_search(struct contiguous_search *csearch){
 
@@ -273,6 +275,12 @@ void do_contiguous_search(struct contiguous_search *csearch){
 }
 
 /*************************************************************/
+/**
+ * @brief Advances the marker that tells visited pixels apart in successive
+ * region searches.
+ *
+ * @ingroup segmentation
+ */
 void update_cur_history_value(){
   cur_history_value++;
   if(cur_history_value>max_history_value){
@@ -282,6 +290,16 @@ void update_cur_history_value(){
 }
 
 /*************************************************************/
+/**
+ * @brief Collects one region of connected pixels, starting from a pixel,
+ * without recursion.
+ *
+ * The pixels that belong are those for which the check function returns true.
+ * An explicit stack replaces the recursion of earlier versions, which
+ * overflowed on large regions.
+ *
+ * @ingroup segmentation
+ */
 void make_contiguous_list(int istart, int jstart, int (*check)(int)){
   //Do the contiguous search in a non-recursive manner.
   //Start search at (istart,jstart).
@@ -388,6 +406,12 @@ void make_contiguous_list(int istart, int jstart, int (*check)(int)){
 }
   
 /*************************************************************/
+/**
+ * @brief Criterion for make_contiguous_list(): true if the pixel is below the
+ * lower threshold.
+ *
+ * @ingroup segmentation
+ */
   int check_cut_low(int u){
   if(c_array[u]>=cut_low){
     return 1;  //If this point fails the criterion
@@ -396,6 +420,12 @@ void make_contiguous_list(int istart, int jstart, int (*check)(int)){
   return 0;
 }
 /*************************************************************/
+/**
+ * @brief Criterion for make_contiguous_list(): true if the pixel is above the
+ * upper threshold.
+ *
+ * @ingroup segmentation
+ */
 int check_cut_high(int u){
   if(c_array[u]<=cut_high){
     return 1;  //If this point fails the criterion
@@ -403,6 +433,12 @@ int check_cut_high(int u){
   return 0;
 }
 /*************************************************************/
+/**
+ * @brief Criterion for make_contiguous_list(): true if the pixel lies between
+ * the two thresholds.
+ *
+ * @ingroup segmentation
+ */
 int check_cut_between(int u){
   if((c_array[u]>=cut_high)||(c_array[u]<=cut_low)){
     return 1;  //If this point fails the criterion
@@ -410,6 +446,12 @@ int check_cut_between(int u){
   return 0;
 }
 /*************************************************************/
+/**
+ * @brief Criterion for make_contiguous_list(): true if the pixel has the label
+ * being searched.
+ *
+ * @ingroup segmentation
+ */
 int check_label(int u){
   if (d_array[u]!=label_value){
     return 1;  //If this point fails the criterion
@@ -417,6 +459,12 @@ int check_label(int u){
   return 0;
 }
 /*************************************************************/
+/**
+ * @brief Criterion for make_contiguous_list(): true if the pixel has the label
+ * being searched and is below the lower threshold.
+ *
+ * @ingroup segmentation
+ */
 int check_label_cut_low(int u){
   if((d_array[u]!=label_value)||(c_array[u]>=cut_low)){
     return 1;  //If this point fails the criterion
@@ -424,6 +472,12 @@ int check_label_cut_low(int u){
   return 0;
 }
 /*************************************************************/
+/**
+ * @brief Criterion for make_contiguous_list(): true if the pixel has the label
+ * being searched and is above the upper threshold.
+ *
+ * @ingroup segmentation
+ */
 int check_label_cut_high(int u){
   if((d_array[u]!=label_value)||(c_array[u]<=cut_high)){
     return 1;  //If this point fails the criterion

@@ -36,8 +36,11 @@ were added. Verified on Linux x86-64 with gcc 13:
   parameters (P), open questions (Q) and proposed improvements (M), each with its evidence.
 - Documentation site (https://cellid.readthedocs.io): user guide, developer guide, C
   reference from the Doxygen comments and the full Doxygen manual.
-- Doxygen comments for the functions of the pipeline (39 of 103 functions), with their
-  catalogue entries and known bugs; unused functions are marked as such.
+- Doxygen comments for all 103 functions, grouped by module (core, io, segmentation,
+  geometry, measurements, tracking, corrections, output, fret, legacy); the C reference of
+  the documentation follows those modules. 20 functions that nothing calls are listed under
+  `legacy`.
+- Code organization plan and deprecation policy (`CONTRIBUTING.md`).
 - Tutorial (from images to a first analysis) with build instructions for Linux, macOS
   (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
 - Nucleus example (`tests/data/nucleus`: bright field, a histone marker and two other

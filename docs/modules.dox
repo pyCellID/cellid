@@ -1,0 +1,57 @@
+/**
+ * @defgroup core Core: the pipeline
+ * @brief Reads the configuration and runs every step, in order, over the images.
+ *
+ * Today this is main() in cell.c. In the planned reorganization (see
+ * CONTRIBUTING.md, "Code organization") it is the only module that knows the
+ * order of the steps; the other modules do one thing each.
+ */
+
+/**
+ * @defgroup io Input and output of files
+ * @brief Reading and writing TIFF images, acquisition dates and exposure times.
+ */
+
+/**
+ * @defgroup segmentation Segmentation
+ * @brief Finding the cells in the bright field: threshold, regions, contours, splitting.
+ */
+
+/**
+ * @defgroup geometry Geometry
+ * @brief Lists of points, radii, perimeter, circularity, volumes and overlaps.
+ */
+
+/**
+ * @defgroup measurements Measurements
+ * @brief Fluorescence of each cell and its annuli, nucleus, vacuole and background.
+ */
+
+/**
+ * @defgroup tracking Tracking
+ * @brief Following cells between time points, and recombining buds with their mothers.
+ */
+
+/**
+ * @defgroup corrections Corrections
+ * @brief Flattening of the illumination, dark and flat images, and alignment.
+ */
+
+/**
+ * @defgroup output Outputs
+ * @brief out_all, the masks, the PAW format, individual cells and annotated images.
+ */
+
+/**
+ * @defgroup fret FRET split images
+ * @brief Images whose top and bottom halves hold two channels.
+ */
+
+/**
+ * @defgroup legacy Legacy: unused code
+ * @brief Functions that nothing calls, directly or through other unused code.
+ *
+ * They are kept so that the code stays identical to Cell-ID 1.5.0. Candidates
+ * for removal in the next major version (M16), following the deprecation
+ * policy of CONTRIBUTING.md.
+ */
