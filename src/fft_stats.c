@@ -88,6 +88,8 @@ int npoints=128;
  * @param p0 First point of the contour.
  * @return The ratio, or a value <= 0 when it cannot be computed; find_cells()
  *         then removes the cell (C15).
+ *
+ * @ingroup geometry
  */
 double FFT_ratio(struct point *p0){
   //Given a sequence of points making a polygon, calculate FFT of
@@ -136,6 +138,12 @@ double FFT_ratio(struct point *p0){
 }
 
 /**********************************************************************/
+/**
+ * @brief Radius against angle around the centroid of a contour, and its
+ * Fourier transform (for FFT_ratio()).
+ *
+ * @ingroup geometry
+ */
 struct complex *FFT_of_r_vs_theta(struct point *p){
   //Take a list of (x,y) points as a polygon.  Using the centroid, calculate
   //r vs theta and then calculate FFT.

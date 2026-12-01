@@ -130,6 +130,8 @@ int opt;
  * 6. Write the outputs (output_cells_single_file() or output_cells()).
  *
  * Exit codes of clean failures are listed in C06.
+ *
+ * @ingroup core
  */
 int main(int argc, char *argv[]){
 

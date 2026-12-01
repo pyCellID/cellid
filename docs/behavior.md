@@ -102,6 +102,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C05 | Image paths cannot contain spaces: the lists are read word by word, so the first word cannot be opened (exit code 4) | `test_robustness.py::test_paths_with_spaces_are_split` |
 | C06 | Clean failures have their own exit codes: 3 lists of different length, 4 image that cannot be opened (missing, not a TIFF), 6 images of different size, 7 output that cannot be written | `test_robustness.py`, `test_inputs.py` |
 | C07 | Empty image lists are not an error: `out_all` has only the header | `test_robustness.py::test_empty_lists_give_an_empty_table` |
+| C08 | Cell-ID contains a reader of Olympus `.oif` files (`oif_load()`), but nothing calls it: Cell-ID cannot read those files | code: no caller |
 
 ### Segmentation (`find_cells()`)
 
@@ -224,6 +225,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | Q04 | What does `third_image vacuole_label` change, besides locating the nucleus from the third image (C55)? | The code of `calculate_fluorescence_with_r_info()` leaves the vacuole pixels out of the fluorescence sums; not tested yet. The vacuole columns did not change in our experiments |
 | Q05 | Why does a last-bit rounding difference (C81) make a whole cell disappear? Some comparison in the segmentation must sit exactly on a threshold for that cell | Seen on the synthetic grid of circles (seed 3) |
 | Q06 | How to segment transmission images with dark cells and a bright halo (C18)? Candidates: inverting the image, or segmenting on fluorescence channels. A fair comparison needs the cells annotated by hand, independently of any channel used to segment | experiment of C18; the original images are kept by the lab for when this is studied |
+| Q07 | How must a FRET split image look for `fret bf_bottom_and_top` (and the top/bottom-only modes)? A first synthetic split image (two halves with the same cells and a dark band between them, as described by Bush et al. 2012) gave no cells in `bf_bottom_and_top` mode, and NaN thresholds and a crash in the other two | experiment; the functions of module `fret` are now documented |
 
 ## Proposed improvements
 

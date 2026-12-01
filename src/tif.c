@@ -91,6 +91,8 @@ End-copyright-notice-for-Libtiff
  * @param xmax_address  Receives the width.
  * @param ymax_address  Receives the height.
  * @return The image, x varying fastest; NULL if the file cannot be read.
+ *
+ * @ingroup io
  */
 float *get_data_from_tif_file(char *file,
             int invert,
@@ -247,6 +249,15 @@ float *get_data_from_tif_file(char *file,
 }
 
 /******************************************************/
+/**
+ * @brief Writes an image to a TIFF file, optionally with contours or labels
+ * drawn on it.
+ *
+ * Used for the annotated images (`.out.tif`), whose format depends on the mask
+ * options -l, -i, -m and -w (C70-C72).
+ *
+ * @ingroup io
+ */
 int output_data_to_tif_file(char *file,
                             float *output_data,
                             int xmax_data,

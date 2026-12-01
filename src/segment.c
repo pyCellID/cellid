@@ -122,6 +122,11 @@ int *work_array=NULL;
 
 void sort_list_by_fl(struct point *);
 
+/**
+ * @brief Not used. Only declared: its definition is inside commented-out code.
+ *
+ * @ingroup legacy
+ */
 void check_mem(void);
 
 int total_overlap_of_all_cells(int,int);
@@ -460,6 +465,8 @@ int next_block=0;
  * @param boundary_out Receives the array of contours (linked lists of points).
  * @param interior_out Receives the array of interiors.
  * @return Number of cells found.
+ *
+ * @ingroup segmentation
  */
 int find_cells(struct point ***boundary_out,struct point ***interior_out){
 
@@ -1584,6 +1591,8 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
  * two and three pixels inside (.m1, .m2, .m3) used for the annuli; and the
  * contours at +5 pixels and at half the minor axis used for the local
  * background.
+ *
+ * @ingroup geometry
  */
 void calculate_global_stats_from_interior_and_boundary(){
 
@@ -1751,6 +1760,8 @@ void calculate_global_stats_from_interior_and_boundary(){
  * (C91).
  *
  * @return Number of cells merged.
+ *
+ * @ingroup tracking
  */
 int recombination_check(int i_t0,
 			                  int n_cuts,
@@ -2050,6 +2061,8 @@ int recombination_check(int i_t0,
  *
  * @bug vacuole_area of the receiving cell is added to itself instead of
  *      adding the bud's (B17).
+ *
+ * @ingroup tracking
  */
 int combine_cells_in_cs_array(int i0, int i1, int i_t0){
   //Take cell cs[i0] and attach it to cs[i1]. Do it all the way back
@@ -2337,6 +2350,8 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
  * @param flag  Which image to search (fluorescence, or part of a FRET image).
  * @param flag2 0 to use the cell's geometric centre
  *              (`force_nucleus_in_center`, P06), 1 to search the image.
+ *
+ * @ingroup measurements
  */
 void internal_structure(int flag,int flag2){
   //Search through the found cells and within
@@ -2808,6 +2823,12 @@ void internal_structure(int flag,int flag2){
 
 
 /*************************************************************/
+/**
+ * @brief Compares, pixel by pixel, the cells found with the same pixels of the
+ * previous fluorescence image.
+ *
+ * @ingroup tracking
+ */
 void next_prev_fl_comparison(){
   //Collect information by comparing
   //pixel-by-pixel the found cells and the same
@@ -3029,6 +3050,12 @@ void next_prev_fl_comparison(){
 }
 
 /*************************************************************/
+/**
+ * @brief Statistic comparing the current and the previous fluorescence image
+ * for a given offset.
+ *
+ * @ingroup tracking
+ */
 float diff_fl_prev(int offx, int offy){
   //Calculate a statistic to look to see if should move images
   //by overall offset. (Comparing two fluorescent images for this
@@ -3083,6 +3110,8 @@ float diff_fl_prev(int offx, int offy){
  * @param y  Row of a pixel inside the cell.
  * @param v  Label of the cell in the global label array d.
  * @return   Linked list of boundary points, or NULL if no boundary was found.
+ *
+ * @ingroup segmentation
  */
 struct point *make_boundary_list(int x, int y, int v){
 
@@ -3265,6 +3294,8 @@ struct point *make_boundary_list(int x, int y, int v){
  *      Kept because it is the reference behaviour: fixing it changes the
  *      contour of most cells. Entry B01 of docs/behavior.md; see also
  *      ejercicios/01_vecinos.
+ *
+ * @ingroup segmentation
  */
 int neighboring_points(int x, int y, int v){
   //Count how many of the 8 neighboring points are equal to v.  If we leave
@@ -3314,6 +3345,8 @@ int neighboring_points(int x, int y, int v){
 /*****************************************************************/
 /**
  * @brief Not used: no function of Cell-ID calls fix_spirals() (M16).
+ *
+ * @ingroup legacy
  */
 struct point *fix_spirals(struct point *p_begin){
   //Remove cells that kind of spiral inwards a few points but removing
@@ -3363,6 +3396,8 @@ struct point *fix_spirals(struct point *p_begin){
 /******************************************************/
 /**
  * @brief Not used: no function of Cell-ID calls clean_up_tails() (M16).
+ *
+ * @ingroup legacy
  */
 struct point *clean_up_tails(struct point *p_begin){
 
@@ -3423,6 +3458,8 @@ struct point *clean_up_tails(struct point *p_begin){
  *
  * @param begin First point of the contour.
  * @return Linked list of interior pixels.
+ *
+ * @ingroup segmentation
  */
 struct point *find_interior_points(struct point *begin){
   //begin points to a linked list of points.  Here we find all the
@@ -3566,6 +3603,13 @@ struct point *find_interior_points(struct point *begin){
 }
 
 /*********************************************/
+/**
+ * @brief Tells whether two segments cross, and where.
+ *
+ * Used to find where each of the 128 rays crosses the contour (C30).
+ *
+ * @ingroup geometry
+ */
 int do_segments_intersect(
 			  float a1x, float a1y,
 			  float b1x, float b1y,
@@ -3674,6 +3718,8 @@ int do_segments_intersect(
  * Compares the interiors of every pair of cells. If they overlap by more than
  * 30% (hard-coded, C12), the smaller one is removed or, when both have a
  * similar size, the less round one (larger perimeter squared over area).
+ *
+ * @ingroup segmentation
  */
 void remove_overlaps(void){
   //Compare the interior points of the different cells, and if two cells
@@ -3788,6 +3834,12 @@ void remove_overlaps(void){
 }
 
 /***********************************************************/
+/**
+ * @brief Changes the value that marks pixels in the overlap array, so that it
+ * is never 0.
+ *
+ * @ingroup geometry
+ */
 void update_overlap_value(void){
 
   int u;
@@ -3811,6 +3863,12 @@ void update_overlap_value(void){
 }
 
 /***********************************************************/
+/**
+ * @brief Marks the pixels of a list in the overlap array, to compare it later
+ * with another list.
+ *
+ * @ingroup geometry
+ */
 void fill_overlap_array_with_point_list(struct point *begin){
 
   int u;
@@ -3834,6 +3892,12 @@ void fill_overlap_array_with_point_list(struct point *begin){
 }
 
 /***********************************************************/
+/**
+ * @brief Like fill_overlap_array_with_point_list(), with the list shifted by
+ * an offset.
+ *
+ * @ingroup geometry
+ */
 void fill_overlap_array_with_point_list_offset(struct point *begin,
 					       int offx,
   					       int offy){
@@ -3859,6 +3923,12 @@ void fill_overlap_array_with_point_list_offset(struct point *begin,
 }
 
 /***********************************************************/
+/**
+ * @brief Number of pixels a list shares with the list marked in the overlap
+ * array, with an optional offset.
+ *
+ * @ingroup geometry
+ */
 int overlap(struct point *begin, int offset_i, int offset_j){
   //Calculate the intersection of two linked lists of points.
   //The first point should already have been written into the over[] array
@@ -3890,6 +3960,11 @@ int overlap(struct point *begin, int offset_i, int offset_j){
   return n;
 }
 /***********************************************************/
+/**
+ * @brief Writes a cropped image of every cell (output_individual_cells, C75).
+ *
+ * @ingroup output
+ */
 int output_individual_cells_to_file(int i_t,
 				    char *basefile,
 				    float *input_data,
@@ -4024,6 +4099,8 @@ int output_individual_cells_to_file(int i_t,
  *
  * @bug When all background pixels have the same value, the function returns
  *      before computing and f.bg stays 0 (B03).
+ *
+ * @ingroup measurements
  */
 void background_level(int i_time){
   //Calculate the mode of all the pixels that aren't found in the
@@ -4291,8 +4368,10 @@ void background_level(int i_time){
  * @note Since Cell-ID 1.5.0 mu and sig are accumulated in double. Cell-ID
  *       <= 1.4.6 used float, which shifts the thresholds slightly (relative
  *       error ~3e-4 in sig) and changes the contour of ~6% of the cells.
- *       tests/test_reference.py::test_threshold_in_double_precision checks
+ *       the test test_threshold_in_double_precision (tests/test_reference.py) checks
  *       this precision; see also B08 and C17 in docs/behavior.md.
+ *
+ * @ingroup segmentation
  */
 void calculate_cut(){
 //Calculates cut for the intensity level when finding cell borders.
@@ -4453,6 +4532,11 @@ void check_mem(void){
 */
 
 /**********************************************************/
+/**
+ * @brief Allocates one point of a contour or interior list.
+ *
+ * @ingroup geometry
+ */
 struct point *point_malloc(void){
   //My own allocation system to keep things fast since I think I call
   //malloc a lot otherwise.
@@ -4515,6 +4599,11 @@ struct point *point_malloc(void){
 }
 
 /**********************************************************/
+/**
+ * @brief Frees a whole linked list of points.
+ *
+ * @ingroup geometry
+ */
 void point_list_free(struct point *p_in){
 
   struct point *p;
@@ -4528,6 +4617,11 @@ void point_list_free(struct point *p_in){
   return;
 }
 /**********************************************************/
+/**
+ * @brief Frees one point of a list.
+ *
+ * @ingroup geometry
+ */
 void point_free(struct point *p){
 
   struct point_mem *ptmp;
@@ -4566,6 +4660,8 @@ void point_free(struct point *p){
  * @param i_t  Time index of the new cells.
  * @param secs Time in seconds since the first image.
  * @param flag Channel (flag) being added.
+ *
+ * @ingroup tracking
  */
 void update_list_of_found_cells(int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
@@ -4990,6 +5086,12 @@ void update_list_of_found_cells(int i_t, int secs, int flag){
   return;
 }
 /**********************************************************/
+/**
+ * @brief Frees the contours and interiors of known cells from earlier time
+ * points, keeping the latest.
+ *
+ * @ingroup tracking
+ */
 void free_pixels_from_earlier_time_points(){
   //Go through all the known cells and free interior[] and boundary[]
   //points from the cs[]... array. Keep the latest points but free
@@ -5012,6 +5114,12 @@ void free_pixels_from_earlier_time_points(){
   return;
 }
 /**********************************************************/
+/**
+ * @brief Total overlap between the new cells and the known ones for a given
+ * offset (to find the drift of the field, P01).
+ *
+ * @ingroup tracking
+ */
 int total_overlap_of_all_cells(int offset_i, int offset_j){
 
   int total;
@@ -5028,6 +5136,12 @@ int total_overlap_of_all_cells(int offset_i, int offset_j){
 }
 
 /**********************************************************/
+/**
+ * @brief Draws the number of every cell found at a time point on the annotated
+ * image.
+ *
+ * @ingroup output
+ */
 void add_cell_number_to_the_data(int i_t){
   //Loop over the list of known cells and add to the data a number label
   //based on the cells location in the known list.  Only do those cells
@@ -5085,6 +5199,8 @@ void add_cell_number_to_the_data(int i_t){
  * @bug The interior loop of the mask file stops before the last pixel, so each
  *      cell lists a.tot - 1 interior pixels (B12).
  * @bug When appending, the header is written again (B14).
+ *
+ * @ingroup output
  */
 int output_cells_single_file(char *basename, char *append, int *time_index, int out_mask){
   //basename is where file goes+beginning of output name
@@ -5510,6 +5626,8 @@ int output_cells_single_file(char *basename, char *append, int *time_index, int 
  * @param append     "" to overwrite or "a" to append.
  * @param time_index Time index of each image.
  * @return Status code.
+ *
+ * @ingroup output
  */
 int output_cells(char *basename, char *append, int *time_index){
 
@@ -5790,6 +5908,11 @@ int output_cells(char *basename, char *append, int *time_index){
 }
 
 /**********************************************************/
+/**
+ * @brief Not used. Never called: memory is freed when the program ends.
+ *
+ * @ingroup legacy
+ */
 void all_free(){
   //Free all the memory that we've allocated
 
@@ -5813,6 +5936,8 @@ void all_free(){
  * of the sums.
  *
  * @return Status code.
+ *
+ * @ingroup measurements
  */
 int calculate_fluorescence_with_r_info(void){
 
@@ -6144,6 +6269,11 @@ return 1;
 }
 
 /**********************************************************/
+/**
+ * @brief Not used. Never called.
+ *
+ * @ingroup legacy
+ */
 int get_data_from_text_file(char *file){
   //f is location to write the data
 
@@ -6183,6 +6313,11 @@ return 1;
 }
 
 /**********************************************************/
+/**
+ * @brief Not used. Never called.
+ *
+ * @ingroup legacy
+ */
 void debug_test(int flag){
 
   printf("Here_debug: %i\n",flag);fflush(stdout);
@@ -6205,6 +6340,8 @@ void debug_test(int flag){
  * lowers the signal of uniformly filled cells (C46, Q03).
  *
  * @param flag Which alignment criterion to use (interior or boundary).
+ *
+ * @ingroup corrections
  */
 void align_found_cells_to_fl(int flag){
 
@@ -6314,6 +6451,11 @@ void align_found_cells_to_fl(int flag){
 }
 
 /****************************************************/
+/**
+ * @brief Shifts every point of a list by an offset, in place.
+ *
+ * @ingroup geometry
+ */
 void point_list_adjust(struct point *p_in,int offx,int offy){
 
   struct point *ptmp;
@@ -6328,6 +6470,12 @@ void point_list_adjust(struct point *p_in,int offx,int offy){
 }
 
 /****************************************************/
+/**
+ * @brief Best offset for one cell's contour in the fluorescence image,
+ * searched in one-pixel steps (align_individual_cells).
+ *
+ * @ingroup corrections
+ */
 void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
 
   //Just look left and right, minimum one pixels steps
@@ -6459,6 +6607,11 @@ void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
   return;
 }
 /****************************************************/
+/**
+ * @brief Draws contours into the annotated image (one cell, or all of them).
+ *
+ * @ingroup output
+ */
 void add_boundary_points_to_data(struct point *p_in){
 
   struct point *p1;
@@ -6518,6 +6671,12 @@ void add_boundary_points_to_data(struct point *p_in){
 }
 
 /****************************************************/
+/**
+ * @brief Draws a list of points (a contour or an interior) with one intensity;
+ * helper of add_cell_mask_data().
+ *
+ * @ingroup output
+ */
 void add_points_to_data(struct point *p_start, int cell_id){
 	// mask_mod: this is a helper function for "add_boundary_and_interior_points_to_data".
 	// It is called with a p_start pointer as argument, which points to the first
@@ -6569,6 +6728,12 @@ void add_points_to_data(struct point *p_start, int cell_id){
 	}
 }
 /****************************************************/
+/**
+ * @brief Draws contours and, optionally, interiors with intensity 65535 -
+ * cellID - 1, for the mask options -l, -i and -w (C70, C71).
+ *
+ * @ingroup output
+ */
 void add_cell_mask_data(struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
 	// mask_mod: this is a modification of the "add_boundary_points_to_data" function.
 	// Instead of simply adding the boundaries with a flat intensity value, this
@@ -6628,6 +6793,8 @@ void add_cell_mask_data(struct point *p_in, int i_t, int fill_interior, int labe
 /**********************************************************/
 /**
  * @brief Not used: no function of Cell-ID calls circularize_points() (M16).
+ *
+ * @ingroup legacy
  */
 struct point *circularize_points(struct point *begin, float cut){
   //We start with the list pointed at by begin.  We calculate the value
@@ -6731,6 +6898,8 @@ struct point *circularize_points(struct point *begin, float cut){
  *
  * @param begin First point of the contour.
  * @return The length in pixels.
+ *
+ * @ingroup geometry
  */
 float circumference_of_cell(struct point *begin){
   //Calculate circumference for linked list of points pointed at by
@@ -6770,6 +6939,8 @@ float circumference_of_cell(struct point *begin){
  * @param max0  Receives the first point of the pinch.
  * @param max1  Receives the second point of the pinch.
  * @return The largest path-to-distance ratio.
+ *
+ * @ingroup segmentation
  */
 float max_d_over_s(struct point *begin,
 		   struct point **max0,
@@ -6869,6 +7040,11 @@ float max_d_over_s(struct point *begin,
 
 
 /*****************************************************/
+/**
+ * @brief Not used. Only called by circularize_points(), which nothing calls.
+ *
+ * @ingroup legacy
+ */
 float area_of_cell(struct point *begin){
   //begin points to a linked list of points.  Here we find all the
   //points interior to the polygon that's formed by connecting all the
@@ -6987,6 +7163,11 @@ float area_of_cell(struct point *begin){
 }
 
 /************************************************************/
+/**
+ * @brief Tabulates the cosines and sines of the 128 angles used for the radii.
+ *
+ * @ingroup geometry
+ */
 void fill_cos_sin_arrays(void){
 
   int i;
@@ -7017,6 +7198,8 @@ void fill_cos_sin_arrays(void){
  * rays can cut the contour twice or miss it (C30).
  *
  * @param p First point of the contour.
+ *
+ * @ingroup geometry
  */
 void r_vs_theta_from_boundary(struct point *p){
   //p is a linked list of boundary points. Use them to calculate
@@ -7124,6 +7307,14 @@ void r_vs_theta_from_boundary(struct point *p){
 
 
 /***********************************************************/
+/**
+ * @brief Builds a contour from the 128 radii in r_vs_theta.
+ *
+ * Used to draw the contours of the annuli (one pixel outside, one to three
+ * inside) and of the local background.
+ *
+ * @ingroup geometry
+ */
 struct point *boundary_from_r_vs_theta(void){
 
   struct point *p;
@@ -7161,6 +7352,8 @@ struct point *boundary_from_r_vs_theta(void){
 /***********************************************************/
 /**
  * @brief Not used: no function of Cell-ID calls calculate_volume_cone_old() (M16).
+ *
+ * @ingroup legacy
  */
 float calculate_volume_cone_old(struct point *p_interior){
   //Calculate volume by stripping off pixels one at a time at
@@ -7339,6 +7532,12 @@ float calculate_volume_cone_old(struct point *p_interior){
 }
 
 /***********************************************************/
+/**
+ * @brief Volume and surface of a cell from the distance of each interior pixel
+ * to the contour (con.vol, sphere.vol, a.surf).
+ *
+ * @ingroup geometry
+ */
 int calculate_volume(struct point *p_interior,
 		     struct point *p_boundary,
 		     float *v_sphere_out,
@@ -7552,6 +7751,12 @@ int calculate_volume(struct point *p_interior,
 }
 
 /***********************************************************/
+/**
+ * @brief Integral of a Gaussian from 0 to x, from a table; used by
+ * calculate_volume().
+ *
+ * @ingroup geometry
+ */
 float integrate_gaussian_from_0_to_x(float x,float sigma){
   //Return integral of gaussian from 0 to x. (It's
   //the integral of (1/sqrt(2*pi)/sigma*exp(-x**2/2.0/sigma**2) from 0 to x.)
@@ -7624,6 +7829,8 @@ float integrate_gaussian_from_0_to_x(float x,float sigma){
  * @param major_out2 Receives the second estimate of the major axis.
  * @param minor_out2 Receives the second estimate of the minor axis.
  * @param vrot_out   Receives the volume of rotation.
+ *
+ * @ingroup geometry
  */
 void statistics_from_r_vs_theta(int flag,
 				float *circ_out,
@@ -7749,6 +7956,11 @@ void statistics_from_r_vs_theta(int flag,
 }
 
 /**********************************************/
+/**
+ * @brief Not used. Only calls itself; nothing else calls it.
+ *
+ * @ingroup legacy
+ */
 int mark_distance_from_boundary(struct point *p_int, int nmax){
 
   //Fill the over[] array so that all the points contained in
@@ -7914,6 +8126,8 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
 /**********************************************/
 /**
  * @brief Not used: no function of Cell-ID calls neighbor_interpolation() (M16).
+ *
+ * @ingroup legacy
  */
 void neighbor_interpolation(int ix0,int iy0,
 			    float centerx,float centery,
@@ -8164,6 +8378,12 @@ void neighbor_interpolation(int ix0,int iy0,
 }
 
 /**********************************************/
+/**
+ * @brief Not used. Only called by get_median_deviations(), which nothing
+ * calls.
+ *
+ * @ingroup legacy
+ */
 int get_median(int ix, int iy,int n,float *array,float *smallest,
 		 float *largest, float *median){
   //Get median of neighboring points to (ix,iy). Include the
@@ -8238,6 +8458,8 @@ int get_median(int ix, int iy,int n,float *array,float *smallest,
 /**********************************************/
 /**
  * @brief Not used: no function of Cell-ID calls get_median_deviations() (M16).
+ *
+ * @ingroup legacy
  */
 int get_median_deviations(int ix, int iy,float y0,float *array,float *dev){
   //Get median of neighboring points to (ix,iy) of
@@ -8311,6 +8533,11 @@ int get_median_deviations(int ix, int iy,float y0,float *array,float *dev){
 
 
 /***********************************************************/
+/**
+ * @brief Not used. Never called.
+ *
+ * @ingroup legacy
+ */
 void sort_list_by_fl(struct point *pin){
   //Sort the list based on the value of fl[][]
   //(So assuming that fl[][] has valid data, etc.)
@@ -8351,6 +8578,12 @@ void sort_list_by_fl(struct point *pin){
 
 
 /**************************************************************/
+/**
+ * @brief Copies a contour from one half of a split image to the other, using
+ * the offset of calculate_split_offset().
+ *
+ * @ingroup fret
+ */
 struct point *copy_cell_for_split_regions(
 					  struct point *p_in,
 					  int flag){
@@ -8430,6 +8663,8 @@ struct point *copy_cell_for_split_regions(
  * @param v2       Label array, when used.
  * @param xmax_in  Width.
  * @param ymax_in  Height.
+ *
+ * @ingroup core
  */
 void load_global_arrays(int type, float *v1, int *v2,int xmax_in, int ymax_in){
   // load_global_arrays() just copies the pointer
