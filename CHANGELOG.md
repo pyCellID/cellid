@@ -10,7 +10,12 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-Preparing the first release, **1.5.0**.
+Nothing yet.
+
+## [1.5.0] - 2026-11-30
+
+First release of cellid: the C code of Cell-ID 1.5.0, with a build, a test suite, a
+behaviour catalogue and documentation.
 
 **Results:** identical to Cell-ID 1.5.0 as distributed with rcell2
 (`rcell2-cellid`, commit `93e7f09`). The C code in `src/` has not changed; only comments
@@ -41,6 +46,27 @@ were added. Verified on Linux x86-64 with gcc 13:
   the documentation follows those modules. 20 functions that nothing calls are listed under
   `legacy`.
 - Code organization plan and deprecation policy (`CONTRIBUTING.md`).
+
+### Known issues
+
+- The 20 known bugs are listed in `docs/behavior.md` (B01-B20), each with its test or
+  evidence; none is fixed in this release, so results stay identical to rcell2's.
+- **B20** is the only memory error the sanitizers report: the region search overflows its
+  stack in `metamorph_deconvolution` mode.
+
+### Not covered by the tests
+
+- **FRET split images** (module `fret`): no example images; a first synthetic attempt did
+  not give cells (Q07).
+- **Olympus `.oif` files**: Cell-ID contains a reader, but nothing calls it (C08).
+- **Unused code** (module `legacy`, 20 functions): it cannot be executed.
+- Open questions Q02 to Q07 in `docs/behavior.md`.
+
+The suite has 128 tests: 112 pass and 16 are expected failures (known bugs).
+
+### Deprecated
+
+- Nothing.
 - Tutorial (from images to a first analysis) with build instructions for Linux, macOS
   (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
 - Nucleus example (`tests/data/nucleus`: bright field, a histone marker and two other
@@ -49,3 +75,6 @@ were added. Verified on Linux x86-64 with gcc 13:
 - Benchmarks of time and peak memory (`make bench`), shown on every CI run.
 - C exercises for learning (`ejercicios/`), formatting rules (`.clang-format`),
   `CONTRIBUTING.md`, `CITATION.cff`.
+
+[Unreleased]: https://github.com/pyCellID/cellid/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/pyCellID/cellid/releases/tag/v1.5.0

@@ -76,7 +76,7 @@ Para construirlo localmente: `pip install -r docs/requirements.txt` y `make site
 ## Versiones
 
 Las versiones siguen el versionado semántico aplicado a **los resultados de Cell-ID**: una
-versión que cambia las salidas por defecto es una versión mayor. La primera versión será la
+versión que cambia las salidas por defecto es una versión mayor. La versión actual es la
 **1.5.0**, con resultados idénticos a Cell-ID 1.5.0 de rcell2. Los cambios de cada versión
 están en `CHANGELOG.md`, y la política completa en `CONTRIBUTING.md`.
 

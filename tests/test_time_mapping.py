@@ -113,3 +113,17 @@ def test_non_standard_datetime_is_read_or_reported(run, scene):
     fl_times = ("20191021 18:10:05.000", "20191021 18:20:05.000")
     result, table = run_two_time_points(run, scene, bf_times, fl_times, stamp=with_datetime_text)
     assert sorted(table["time"].unique()) == [0, 600] or result.returncode != 0
+
+
+def test_z_option_writes_the_time_of_the_first_image(run, scene):
+    """-z writes time_of_t0.txt: the acquisition time of the first fluorescence
+    image in seconds since midnight (here 10:00:05), or 0 when pairing by list."""
+    shape, bf = scene
+    fl = synth.flat(shape, 1000)
+    t1 = D(2026, 11, 27, 10, 0)
+    images = {"BF_t1.tif": stamped(bf, t1), "YFP_t1.tif": stamped(fl, t1 + dt.timedelta(seconds=5))}
+    by_time = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], parameters=TIME_PARAMETERS,
+                  extra_args=("-z",))
+    by_list = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], extra_args=("-z",))
+    assert (by_time.workdir / "time_of_t0.txt").read_text().strip() == str(10 * 3600 + 5)
+    assert (by_list.workdir / "time_of_t0.txt").read_text().strip() == "0"

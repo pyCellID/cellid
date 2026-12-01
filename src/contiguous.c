@@ -298,6 +298,10 @@ void update_cur_history_value(){
  * An explicit stack replaces the recursion of earlier versions, which
  * overflowed on large regions.
  *
+ * @bug The stack has one place per pixel, but a pixel can be pushed more
+ *      than once before it is visited: on large regions (metamorph_deconvolution
+ *      mode) it overflows (B20).
+ *
  * @ingroup segmentation
  */
 void make_contiguous_list(int istart, int jstart, int (*check)(int)){

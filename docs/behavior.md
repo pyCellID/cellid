@@ -48,6 +48,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B17 | When recombining, `vacuole_area` of the mother is added to itself instead of adding the bud's (`b1->vacuole_area += b1->vacuole_area`): it doubles | `segment.c`, `combine_cells_in_cs_array()` | xfail | `test_recombination.py::test_merged_vacuole_area_is_the_sum` |
 | B18 | On a nearly saturated, uniform bright field (65000 ± 1) the variance comes out negative and the thresholds are NaN. On Linux Cell-ID then crashes ("double free or corruption"); on macOS it carries on with corrupted memory | `segment.c`, `calculate_cut()` (B08) | xfail | `test_threshold.py::test_nearly_saturated_uniform_image_gives_finite_thresholds` |
 | B19 | The third-image list (`-g`) needs one line per fluorescence image; with fewer, Cell-ID stops with exit code 4 and the message "Couldn't open (null) file", which does not say what is wrong | `cell.c`, image lists | documented | `test_nucleus_real.py::test_third_image_list_shorter_than_the_fluorescence_list_fails` |
+| B20 | The explicit stack of the region search (`make_contiguous_list()`) has one place per pixel, but a pixel can be pushed more than once before it is visited. In `metamorph_deconvolution` mode, where the background is searched as one large region, AddressSanitizer reports a write past the end of the stack. Ordinary builds run without crashing, with memory silently overwritten | `contiguous.c`, `make_contiguous_list()` | xfail under the sanitizers | `test_image_types.py::test_deconvolution_type_finds_bright_cells_on_a_dark_background` (`make sanitize`) |
 
 ### B01 — Neighbour count in `neighboring_points()`
 
@@ -103,6 +104,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C06 | Clean failures have their own exit codes: 3 lists of different length, 4 image that cannot be opened (missing, not a TIFF), 6 images of different size, 7 output that cannot be written | `test_robustness.py`, `test_inputs.py` |
 | C07 | Empty image lists are not an error: `out_all` has only the header | `test_robustness.py::test_empty_lists_give_an_empty_table` |
 | C08 | Cell-ID contains a reader of Olympus `.oif` files (`oif_load()`), but nothing calls it: Cell-ID cannot read those files | code: no caller |
+| C09 | `-z` writes `time_of_t0.txt` with the acquisition time of the first fluorescence image, in seconds since midnight, or 0 when pairing by list | `test_time_mapping.py::test_z_option_writes_the_time_of_the_first_image` |
 
 ### Segmentation (`find_cells()`)
 
@@ -117,6 +119,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C16 | Cells removed from the arrays are replaced by the last one, so `cellID` order depends on internal details: compare cells by position, not by number | code |
 | C17 | Before the threshold, the bright field is flattened in place: the best-fitting plane (linear in x and y, 10 iterations) is subtracted (`flatten_image()`). Linear illumination gradients up to ±8000 levels leave every cell unchanged. This explains Q01: the threshold statistics are those of the flattened image | `test_threshold.py::test_linear_illumination_gradients_are_removed` |
 | C18 | In a real confocal transmission image (Zeiss LSM 800, T-PMT detector, 63×) the inside of the cells is darker than the background, with a bright halo: the opposite polarity of a bright field. With size limits for 63×, `confocal_transmission` found 7 of 11 whole cells, and 15 of its 22 objects were halos and fragments. Inverting the image found 9 of 11 (10 of 19 objects not cells); segmenting on the smoothed sum of two fluorescence channels in `decon` mode found 11 of 11 (3 of 14 not cells), but the cells were counted on those same channels, which favours that option (Q06) | experiment on a 768 × 768 crop with transmitted light and three fluorescence channels (not distributed) |
+| C19 | `confocal_transmission` is the bright-field algorithm without the flattening: with even illumination both find the same cells; with a gradient of ±8000 levels bright field finds the 25 synthetic cells and confocal transmission 22. `metamorph_deconvolution` finds bright cells on a dark background (25 of 25 synthetic cells) | `test_image_types.py` |
 
 ### Contours
 
@@ -192,7 +195,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | ID | Behaviour | Evidence |
 | --- | --- | --- |
 | C81 | **Results depend on fused multiply-add (FMA) instructions.** Compilers may fuse `a * b + c` into one instruction that rounds once instead of twice (clang does by default on ARM, such as Apple Silicon Macs, and any compiler with `-march` flags that enable FMA). The last-bit differences change the result: one of 16 synthetic cells is lost, and 13 tests fail. `cellid` always compiles with `-ffp-contract=off` (`FP_FLAGS` in the `Makefile`), which reproduces the reference results on every platform. Programs that compile Cell-ID without that flag on such machines (probably rcell2 on Apple Silicon) can give different results | experiment: clang and gcc with `-march=haswell` on Linux reproduce exactly the 13 failures of the macOS CI job; `-ffp-contract=off` removes them |
-| C80 | The whole test suite runs without any AddressSanitizer or UndefinedBehaviorSanitizer report: the code paths it exercises have no detected memory errors (memory leaks are not checked) | `make sanitize` (CI job "Tests con sanitizers") |
+| C80 | The test suite runs without any AddressSanitizer or UndefinedBehaviorSanitizer report except in `metamorph_deconvolution` mode (B20): the other code paths it exercises have no detected memory errors (memory leaks are not checked) | `make sanitize` (CI job "Tests con sanitizers") |
 
 ### Differences between versions
 
@@ -214,6 +217,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | P06 | `force_nucleus_in_center` places the nucleus at the cell's position (`xpos`, `ypos`) | `test_parameters.py::test_nucleus_can_be_forced_to_the_cell_centre` |
 | P07 | `min_pixels_per_cell` and `max_pixels_per_cell` compare `a.tot` (but see C12 for the hard-coded 75) | `test_parameters.py::test_size_limits_apply_to_a_tot` |
 | P08 | The size limits depend on the magnification. Cells 60 pixels across (about 2800 pixels, like yeast at 63×) exceed the default `max_pixels_per_cell 2000` and are dropped **without warning**. On a real confocal image at 63× (77.5 nm pixels), the defaults dropped the real cells and kept only fragments (median 240 pixels); `max_pixels_per_cell 8000` and `min_pixels_per_cell 300` found cell-sized objects | `test_parameters.py::test_default_size_limit_drops_cells_imaged_at_high_magnification`; experiment on a Zeiss LSM 800 crop (not distributed) |
+| P09 | `recombination_is_a_cell_fl_per_a <flag> <cut>` leaves out of the recombination the cells whose `f.tot / a.tot - f.bg` is below the cut: with buds at about 860, a cut of 800 merges them and 900 does not | `test_recombination.py::test_dim_cells_are_left_out_of_recombination` |
 
 ## Open questions
 
@@ -259,3 +263,4 @@ a new reference version, agreed with rcell2.
 | M23 | Accept cell masks made by another program (for example Cellpose) and measure and track them with Cell-ID | C18, Q06 | No (new option) |
 | M24 | Expose the inversion that `get_data_from_tif_file()` already implements (each value becomes max - value) as a parameter, for transmission images with dark cells (C18, Q06) | C18 | No (new option) |
 | M25 | Check that the third-image list has one line per fluorescence image, like the bright-field list, and say so when it does not | B19 | No |
+| M26 | Size the stack of the region search for the worst case, or mark pixels as visited when they are pushed | B20 | Should not |

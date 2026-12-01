@@ -30,10 +30,24 @@ and why.
 
 Every release:
 
-1. Updates `CHANGELOG.md`, with its **Results** line (unchanged, or what changed).
-2. Is tagged `vX.Y.Z` on `main` and published as a GitHub release.
+1. Updates `CHANGELOG.md`: moves *Unreleased* to the new version with its date, with its
+   **Results** line (unchanged, or what changed), and what is deprecated.
+2. Updates the version number in `docs/conf.py`, `Doxyfile` and `CITATION.cff`
+   (`version`, `date-released`).
 3. Keeps `docs/behavior.md` in step: fixed bugs lose their `xfail` mark and say in which
    version they were fixed.
+4. Is merged with the CI green on Linux, macOS and Windows.
+5. Is tagged on `main` and published as a GitHub release, with the notes from the
+   changelog:
+
+   ```bash
+   git checkout main && git pull
+   git tag -a v1.5.0 -m "cellid 1.5.0"
+   git push origin v1.5.0
+   ```
+
+6. On Read the Docs, the version (`v1.5.0`) is activated, so its documentation stays
+   available as published; `stable` follows the latest release and `latest` follows `main`.
 
 Packages that use Cell-ID (pyCellID, rcell2) pin a release and move to a new one when they
 decide to; a new cellid release never changes their results by itself.
