@@ -125,3 +125,13 @@ def test_cells_that_appear_later_are_merged(run, mothers_and_buds):
     assert len(merged_buds) == len(mothers)
     first_ids = set(table.loc[table["t.frame"] == 0, "cellID"])
     assert set(second.loc[second["xpos"] >= 0, "cellID"]) == first_ids
+
+
+@pytest.mark.parametrize("cut, merged", [("0 800", 3), ("0 900", 0)])
+def test_dim_cells_are_left_out_of_recombination(run, mothers_and_buds, cut, merged):
+    """recombination_is_a_cell_fl_per_a <flag> <cut>: a cell is taken into account
+    only if f.tot / a.tot - f.bg reaches the cut (about 860 for these buds and
+    1020 for their mothers). Above the buds' value, they are not merged."""
+    after = measure(run, mothers_and_buds, recombination_fl_per_a_nucleus=NUCLEUS_CUT,
+                    recombination_is_a_cell_fl_per_a=cut)
+    assert (after["xpos"] < 0).sum() == merged

@@ -10,6 +10,8 @@ from pathlib import Path
 DOCS = Path(__file__).parent
 
 project = "cellid"
+version = "1.5"
+release = "1.5.0"
 author = "pyCellID developers"
 copyright = "Cell-ID: Andrew Gordon and contributors (LGPL-2.1); docs: pyCellID developers"
 

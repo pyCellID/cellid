@@ -4,6 +4,8 @@ message: >-
   (preferred citation below) and, if relevant, this repository.
 title: "cellid: Cell-ID source code with build, tests and CI"
 type: software
+version: "1.5.0"
+date-released: "2026-11-30"
 license: LGPL-2.1-only
 repository-code: "https://github.com/pyCellID/cellid"
 authors:
