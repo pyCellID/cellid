@@ -12,7 +12,7 @@ differ from the previous release for the same inputs and parameters.
 
 Nothing yet.
 
-## [1.5.0] - 2026-11-30
+## [1.5.0] - 2026-12-01
 
 First release of cellid: the C code of Cell-ID 1.5.0, with a build, a test suite, a
 behaviour catalogue and documentation.
