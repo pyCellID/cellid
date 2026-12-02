@@ -126,3 +126,11 @@ Para la versión 1.4 y el paquete Rcell original:
 > Bush A, Chernomoretz A, Yu R, Gordon A, Colman-Lerner A. Using Cell-ID 1.4 with R for
 > microscope-based cytometry. *Current Protocols in Molecular Biology* 100:14.18.1-14.18.26
 > (2012). https://doi.org/10.1002/0471142727.mb1418s100
+
+### Autores de este repositorio
+
+Andrew Gordon (código original de Cell-ID), Nicolás Agustín Méndez, Alan Bush, Germán
+Beldorati Stark y Andreas Constantinou (Cell-ID 1.5.0 en rcell2), y José A. Clemente
+(`cellid`). Alejandro Colman-Lerner dirige el proyecto. Para citar una versión de este
+repositorio, ver `CITATION.cff`; los criterios de autoría y el uso de herramientas de IA en
+su desarrollo están en `CONTRIBUTING.md`.
