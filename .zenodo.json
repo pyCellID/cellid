@@ -1,0 +1,66 @@
+{
+  "title": "cellid: Cell-ID source code with build, tests and CI",
+  "upload_type": "software",
+  "version": "1.5.0",
+  "publication_date": "2026-12-02",
+  "description": "The C code of Cell-ID 1.5.0, the program for segmenting, tracking and measuring cells in microscopy images, as distributed with rcell2, with a build, a test suite, a behaviour catalogue and documentation. Results are identical to Cell-ID 1.5.0 of rcell2. If you use this software, please cite the original Cell-ID article (Gordon et al., Nature Methods 2007, doi:10.1038/nmeth1008).",
+  "creators": [
+    {
+      "name": "Gordon, Andrew"
+    },
+    {
+      "name": "Méndez, Nicolás Agustín"
+    },
+    {
+      "name": "Bush, Alan"
+    },
+    {
+      "name": "Beldorati Stark, Germán"
+    },
+    {
+      "name": "Constantinou, Andreas"
+    },
+    {
+      "name": "Clemente, José A."
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Colman-Lerner, Alejandro",
+      "type": "ProjectLeader"
+    }
+  ],
+  "license": "lgpl-2.1-only",
+  "access_right": "open",
+  "keywords": [
+    "microscopy",
+    "cytometry",
+    "image segmentation",
+    "cell tracking",
+    "single-cell",
+    "yeast"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://doi.org/10.1038/nmeth1008",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "https://doi.org/10.1002/0471142727.mb1418s100",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "https://doi.org/10.1002/cpz1.726",
+      "relation": "isDocumentedBy",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "https://github.com/darksideoftheshmoo/rcell2-cellid",
+      "relation": "isDerivedFrom",
+      "resource_type": "software"
+    }
+  ],
+  "language": "eng"
+}

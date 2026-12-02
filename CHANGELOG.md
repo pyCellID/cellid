@@ -12,7 +12,7 @@ differ from the previous release for the same inputs and parameters.
 
 Nothing yet.
 
-## [1.5.0] - 2026-12-01
+## [1.5.0] - 2026-12-02
 
 First release of cellid: the C code of Cell-ID 1.5.0, with a build, a test suite, a
 behaviour catalogue and documentation.
@@ -45,7 +45,8 @@ were added. Verified on Linux x86-64 with gcc 13:
   geometry, measurements, tracking, corrections, output, fret, legacy); the C reference of
   the documentation follows those modules. 20 functions that nothing calls are listed under
   `legacy`.
-- Code organization plan and deprecation policy (`CONTRIBUTING.md`).
+- Code organization plan, deprecation policy and authorship policy (`CONTRIBUTING.md`);
+  authors and contributors in `CITATION.cff` and `.zenodo.json`.
 
 ### Known issues
 

@@ -5,11 +5,22 @@ message: >-
 title: "cellid: Cell-ID source code with build, tests and CI"
 type: software
 version: "1.5.0"
-date-released: "2026-12-01"
+date-released: "2026-12-02"
 license: LGPL-2.1-only
 repository-code: "https://github.com/pyCellID/cellid"
 authors:
-  - name: "pyCellID developers"
+  - family-names: "Gordon"
+    given-names: "Andrew"
+  - family-names: "Méndez"
+    given-names: "Nicolás Agustín"
+  - family-names: "Bush"
+    given-names: "Alan"
+  - family-names: "Beldorati Stark"
+    given-names: "Germán"
+  - family-names: "Constantinou"
+    given-names: "Andreas"
+  - family-names: "Clemente"
+    given-names: "José A."
 preferred-citation:
   type: article
   title: "Single-cell quantification of molecules and rates using open-source microscope-based cytometry"

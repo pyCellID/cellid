@@ -32,8 +32,9 @@ Every release:
 
 1. Updates `CHANGELOG.md`: moves *Unreleased* to the new version with its date, with its
    **Results** line (unchanged, or what changed), and what is deprecated.
-2. Updates the version number in `docs/conf.py`, `Doxyfile` and `CITATION.cff`
-   (`version`, `date-released`).
+2. Updates the version number in `docs/conf.py`, `Doxyfile`, `CITATION.cff`
+   (`version`, `date-released`) and `.zenodo.json` (`version`, `publication_date`), and
+   the authors in both files if they changed.
 3. Keeps `docs/behavior.md` in step: fixed bugs lose their `xfail` mark and say in which
    version they were fixed.
 4. Is merged with the CI green on Linux, macOS and Windows.
@@ -113,6 +114,31 @@ Code that nothing calls (module `legacy`) can be removed in the next major relea
 a warning, since no input can reach it. In 1.5.0 nothing is deprecated yet: the candidates
 (for example the PAW output, or pairing by acquisition time as the default) are decided
 before the release.
+
+## Authorship
+
+The authors of cellid follow the Research Software Alliance's guidance on research
+software authorship (2026) and the FORCE11 software citation principles (2016):
+
+- **Authors** made a substantial contribution to the software itself: its conception, its
+  code, documentation, tests or build, its maintenance, or its sustainability (direction,
+  funding). As a derivative of Cell-ID, cellid keeps the authors of the code it comes from:
+  Andrew Gordon (Cell-ID) and the authors declared by rcell2.cellid.
+- **Contributors** helped without reaching that threshold, or in a role such as leading the
+  project; Zenodo lists them with their role.
+- **Articles are cited, not added as authors**: co-authors of papers about Cell-ID who did
+  not work on the code are credited through the references of `CITATION.cff`.
+- **Everyone listed agreed to be listed.** A new author is added after a substantial
+  contribution, with their agreement, in the next release.
+
+Authors are listed in `CITATION.cff` and, with the contributors, in `.zenodo.json`, which
+Zenodo reads instead of `CITATION.cff` when it archives a release: **keep both in step**.
+
+### Use of AI tools
+
+Part of the build, tests and documentation of cellid was written with the assistance of an
+AI tool (Claude, by Anthropic), reviewed and applied by the maintainers. AI tools are not
+authors.
 
 ## Language
 
