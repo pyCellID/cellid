@@ -16,6 +16,10 @@ Each point avoids a pitfall found by the test suite.
 - To measure the nucleus with a nuclear marker, give a third-image list (`-g`) with one
   line per fluorescence image (B19) and `third_image nuclear_label`; do not combine it with
   `force_nucleus_in_center`, which is then ignored (B24).
+- Align only if the contours drawn on a fluorescence `.out.tif` miss the cells, and then use
+  `align_fl_to_bf`. Avoid `align_fl_to_first` in time courses (P17) and
+  `align_individual_cells`, which moves cells that did not move and breaks tracking (B25,
+  C48). See [Parameters](parameters.md#alignment).
 - Ask for `-l` explicitly if you need encoded masks (B13).
 - Treat any exit code other than 0 as an error (C06).
 - After the run, drop recombined buds (`xpos < 0`) and check `out_bf_fl_mapping`.

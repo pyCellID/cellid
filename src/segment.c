@@ -6338,9 +6338,12 @@ void debug_test(int flag){
  * @brief Moves each cell's contour to follow the cell in the fluorescence
  *        image (align_individual_cells).
  *
- * Each cell is shifted on its own, by the offset that best matches the
- * fluorescence, without changing its shape (C44, C45). The boundary variant
- * lowers the signal of uniformly filled cells (C46, Q03).
+ * Each cell is shifted on its own, up to 10 pixels in x and y, to where it
+ * gathers the most fluorescence, without changing its shape (C44, C45). It
+ * also moves cells that did not move: dim cells are pulled towards bright
+ * neighbours (C48). The boundary variant lowers the signal of uniformly
+ * filled cells (C46, Q03). The shifts stay applied until the call with
+ * flag 1, after tracking, so tracking sees the moved contours (B25).
  *
  * @param flag Which alignment criterion to use (interior or boundary).
  *
