@@ -18,9 +18,13 @@ differ from the previous release for the same inputs and parameters.
   10.5281/zenodo.24765092 for 1.5.0; badge in the README and `doi` in `CITATION.cff`.
 - Parameter reference for the eight basic parameters (user guide), with examples on the test
   images, and tests of how `parameters.txt` is read (B21-B23, P10-P12).
+- Parameter reference for the nucleus parameters (radii, `force_nucleus_in_center`,
+  `third_image`), verified on the nucleus example (P13, P14, B24); Q04 resolved (C55).
 
 ### Fixed
 
+- Catalogue and code comments: `f.nucl` is the disc of `nucleus_radius_3` (not a fixed
+  4 pixels), and `third_image vacuole_label` does not leave the vacuole out of the sums.
 - The C reference lists the four functions that use `struct complex` with their signatures;
   the documentation site builds without warnings.
 - The deconvolution test no longer fails on systems where B20 makes Cell-ID abort; it is an

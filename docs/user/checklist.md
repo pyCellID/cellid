@@ -14,7 +14,8 @@ Each point avoids a pitfall found by the test suite.
 - Avoid spaces in paths (C05), paths over 500 characters (B15) and lists over 1000
   images (B07).
 - To measure the nucleus with a nuclear marker, give a third-image list (`-g`) with one
-  line per fluorescence image (B19).
+  line per fluorescence image (B19) and `third_image nuclear_label`; do not combine it with
+  `force_nucleus_in_center`, which is then ignored (B24).
 - Ask for `-l` explicitly if you need encoded masks (B13).
 - Treat any exit code other than 0 as an error (C06).
 - After the run, drop recombined buds (`xpos < 0`) and check `out_bf_fl_mapping`.
