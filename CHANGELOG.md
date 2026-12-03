@@ -21,6 +21,8 @@ differ from the previous release for the same inputs and parameters.
 
 ### Fixed
 
+- The C reference lists the four functions that use `struct complex` with their signatures;
+  the documentation site builds without warnings.
 - The deconvolution test no longer fails on systems where B20 makes Cell-ID abort; it is an
   expected failure there.
 - Changelog of 1.5.0: four items of *Added* had been listed under *Deprecated*.
