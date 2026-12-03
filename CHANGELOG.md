@@ -10,7 +10,16 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-Nothing yet.
+**Results:** unchanged (documentation only).
+
+### Added
+
+- DOI of the software on Zenodo: 10.5281/zenodo.24765091 for all versions,
+  10.5281/zenodo.24765092 for 1.5.0; badge in the README and `doi` in `CITATION.cff`.
+
+### Fixed
+
+- Changelog of 1.5.0: four items of *Added* had been listed under *Deprecated*.
 
 ## [1.5.0] - 2026-12-02
 
@@ -47,6 +56,14 @@ were added. Verified on Linux x86-64 with gcc 13:
   `legacy`.
 - Code organization plan, deprecation policy and authorship policy (`CONTRIBUTING.md`);
   authors and contributors in `CITATION.cff` and `.zenodo.json`.
+- Tutorial (from images to a first analysis) with build instructions for Linux, macOS
+  (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
+- Nucleus example (`tests/data/nucleus`: bright field, a histone marker and two other
+  channels) with tests that validate the nucleus on real images, and a user guide page on
+  measuring the nucleus.
+- Benchmarks of time and peak memory (`make bench`), shown on every CI run.
+- C exercises for learning (`ejercicios/`), formatting rules (`.clang-format`),
+  `CONTRIBUTING.md`, `CITATION.cff`.
 
 ### Known issues
 
@@ -68,14 +85,6 @@ The suite has 128 tests: 112 pass and 16 are expected failures (known bugs).
 ### Deprecated
 
 - Nothing.
-- Tutorial (from images to a first analysis) with build instructions for Linux, macOS
-  (Homebrew) and Windows (WSL or MSYS2); CI jobs on macOS and Windows.
-- Nucleus example (`tests/data/nucleus`: bright field, a histone marker and two other
-  channels) with tests that validate the nucleus on real images, and a user guide page on
-  measuring the nucleus.
-- Benchmarks of time and peak memory (`make bench`), shown on every CI run.
-- C exercises for learning (`ejercicios/`), formatting rules (`.clang-format`),
-  `CONTRIBUTING.md`, `CITATION.cff`.
 
 [Unreleased]: https://github.com/pyCellID/cellid/compare/v1.5.0...HEAD
 [1.5.0]: https://github.com/pyCellID/cellid/releases/tag/v1.5.0

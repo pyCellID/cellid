@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/pyCellID/cellid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pyCellID/cellid/actions/workflows/ci.yml)
 [![Documentation](https://readthedocs.org/projects/cellid/badge/?version=latest)](https://cellid.readthedocs.io/en/latest/)
-[![DOI](https://img.shields.io/badge/DOI-10.1038%2Fnmeth1008-blue.svg)](https://doi.org/10.1038/nmeth1008)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24765091.svg)](https://doi.org/10.5281/zenodo.24765091)
+[![Paper](https://img.shields.io/badge/paper-10.1038%2Fnmeth1008-blue.svg)](https://doi.org/10.1038/nmeth1008)
 [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1-blue.svg)](LICENSE)
 
 Código fuente de **Cell-ID**, el programa de segmentación y cuantificación de células
@@ -131,6 +132,9 @@ Para la versión 1.4 y el paquete Rcell original:
 
 Andrew Gordon (código original de Cell-ID), Nicolás Agustín Méndez, Alan Bush, Germán
 Beldorati Stark y Andreas Constantinou (Cell-ID 1.5.0 en rcell2), y José A. Clemente
-(`cellid`). Alejandro Colman-Lerner dirige el proyecto. Para citar una versión de este
-repositorio, ver `CITATION.cff`; los criterios de autoría y el uso de herramientas de IA en
+(`cellid`). Alejandro Colman-Lerner dirige el proyecto. Para citar este repositorio, usá su DOI
+([10.5281/zenodo.24765091](https://doi.org/10.5281/zenodo.24765091), que apunta siempre a la
+última versión; cada versión tiene además el suyo, por ejemplo
+[10.5281/zenodo.24765092](https://doi.org/10.5281/zenodo.24765092) para la 1.5.0) o
+`CITATION.cff`; los criterios de autoría y el uso de herramientas de IA en
 su desarrollo están en `CONTRIBUTING.md`.
