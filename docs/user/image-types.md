@@ -42,6 +42,10 @@ results of such images; how to segment them better is an open question (Q06).
 
 ## MetaMorph deconvolution
 
+**Warning.** In this mode the search of regions writes past the end of an internal array
+(B20). Depending on the system, Cell-ID aborts ("double free or corruption") or runs with
+corrupted memory. Until it is fixed, do not rely on results of this mode.
+
 For images deconvolved outside Cell-ID, where cells are bright on a dark background with no
 ring. Instead of mean ± factor × SD, Cell-ID tries increasing thresholds (from 0.5 in steps
 of 10) and counts small (< 20 pixels) and normal (150–1000 pixels) background regions; it

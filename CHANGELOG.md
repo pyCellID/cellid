@@ -10,15 +10,19 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-**Results:** unchanged (documentation only).
+**Results:** unchanged (documentation and tests only).
 
 ### Added
 
 - DOI of the software on Zenodo: 10.5281/zenodo.24765091 for all versions,
   10.5281/zenodo.24765092 for 1.5.0; badge in the README and `doi` in `CITATION.cff`.
+- Parameter reference for the eight basic parameters (user guide), with examples on the test
+  images, and tests of how `parameters.txt` is read (B21-B23, P10-P12).
 
 ### Fixed
 
+- The deconvolution test no longer fails on systems where B20 makes Cell-ID abort; it is an
+  expected failure there.
 - Changelog of 1.5.0: four items of *Added* had been listed under *Deprecated*.
 
 ## [1.5.0] - 2026-12-02
