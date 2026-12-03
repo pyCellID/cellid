@@ -3,7 +3,8 @@
 Cell-ID reads its settings from `parameters.txt`. It accepts 31 parameters; a typical run
 uses eight, the **basic parameters**. The others control the nucleus or switch on optional
 features (alignment, recombination, extra outputs), and are off unless written. This page
-describes the basic parameters and those of [the nucleus](#the-nucleus).
+describes the basic parameters, those of [the nucleus](#the-nucleus) and those of
+[alignment](#alignment).
 
 Every statement here comes from reading the code and checking it with the test suite; the
 codes in brackets (P03, B04…) point to the [behaviour catalogue](../developer/behavior.md),
@@ -317,12 +318,113 @@ discs on the third image (C54, C56).
 **Evidence.** `test_nucleus_real.py` (third image tests),
 `test_internal_structure.py::test_third_image_locates_the_nucleus`.
 
+## Alignment
+
+Cell-ID finds the cells in the bright field and measures them in each fluorescence image.
+If a fluorescence image is shifted with respect to the bright field, the contours fall
+partly beside the cells and the measurements mix cell and background. The alignment
+switches move the fluorescence to compensate. They never change the contours or the shape
+columns, only where the fluorescence is read (C45). All four are off unless written.
+
+| Parameter | What it does | Advice |
+| --- | --- | --- |
+| [`align_fl_to_bf`](#align-fl-to-bf) | Shifts each fluorescence image to match the bright field of its time point | Use it when a channel is shifted |
+| [`align_fl_to_first`](#align-fl-to-first) | Shifts each fluorescence image to match the first fluorescence image | Rarely; prefer `align_fl_to_bf` |
+| [`align_individual_cells`](#align-individual-cells-and-align-individual-cells-boundary) | Moves each cell's contour on its own | Not recommended |
+| [`align_individual_cells_boundary`](#align-individual-cells-and-align-individual-cells-boundary) | The same, matching the contour | Not recommended |
+
+**Do you need it?** Look at the `.out.tif` of a fluorescence image: Cell-ID draws there the
+contours it measured. If they sit on the cells, no alignment is needed. In the example time
+course, the whole-image shifts found are of 0 to 2 pixels.
+
+### `align_fl_to_bf`
+
+**What it does.** For each fluorescence image, Cell-ID searches the shift, in whole pixels,
+that best matches the bright field of the same time point, and moves the image by it. The
+log reports every shift found: *"Offset for new fluorescence image=(1,-1)"*. Every
+fluorescence image is aligned, although the log announces *"Will align first FL files to
+brightfield"* (P15).
+
+**How it searches.** From no shift, it moves one pixel at a time while the match improves,
+ignoring a 50-pixel border. A large shift can end at a wrong offset: in the tests, 20
+pixels with cells 56 pixels apart (C43). The strip at the edge left without data keeps its original
+pixels.
+
+**What to expect.** On the example images, shifted on purpose (C47):
+
+| Shift applied | (3, −2) | (6, 4) | (−8, 0) | (12, 0) |
+| --- | --- | --- | --- | --- |
+| Found on YFP | (3, −2) | (6, 4) | (−8, 0) | (12, 0) |
+| Found on CFP | (4, −3) | (7, 3) | (−7, −1) | (13, −1) |
+
+CFP always ends one pixel further in x and one pixel back in y: it finds (1, −1) also
+without any shift. That may be a real offset of that channel or a bias of comparing with the
+bright field; these images cannot tell.
+
+**Combinations.** It excludes `align_fl_to_first`: if both are written, the last line wins
+(P16).
+
+**Evidence.** `test_alignment.py::test_fluorescence_is_realigned_to_the_bright_field`,
+`test_every_fluorescence_image_is_aligned_to_its_bright_field`,
+`test_real_images_are_realigned`, `test_the_last_alignment_line_wins`.
+
+### `align_fl_to_first`
+
+**What it does.** The first fluorescence image of the run is the reference: every later
+image, of any channel and any time point, is shifted to match it. The first image is not
+moved, so the log reports one shift fewer than there are images.
+
+**Why it is rarely right.** The cells are found again in every bright field. If the stage
+drifted between time points, the bright field and the fluorescence moved together and the
+cells are found where they are; `align_fl_to_first` then moves the fluorescence back to
+where the first image was, away from the cells (P17). In the test, a 5-pixel drift changes
+`f.tot` by more than 5% in 28% of the cells; without alignment, or with `align_fl_to_bf`,
+no cell changes that much. It also compares different channels with each other (CFP with
+the first YFP image).
+
+**When to use it.** Only if the bright field stays still and the fluorescence images move,
+and the channels look alike. Otherwise use `align_fl_to_bf`.
+
+**Evidence.** `test_alignment.py::test_later_images_are_aligned_to_the_first`,
+`test_align_fl_to_first_undoes_a_stage_drift`, `test_real_images_are_realigned`.
+
+### `align_individual_cells` and `align_individual_cells_boundary`
+
+**What they do.** Meant for cells that moved between the bright-field and the fluorescence
+image. Each cell's contour is moved on its own, up to 10 pixels in x and in y, to where it
+gathers the most fluorescence. The `_boundary` variant judges by the fluorescence along the
+contour instead of inside it; writing it alone is enough (P16). No column reports the
+shifts: the contours drawn on the fluorescence `.out.tif` are the moved ones, while
+`out_all` keeps the position and shape found in the bright field.
+
+![Contours moved by align_individual_cells on an image where nothing moved](images/param-alignment-individual.png)
+
+**What to expect.** When cells did move, by up to 2 pixels, each is followed exactly
+(C44). When nothing moved, contours move anyway (C48), as in the figure:
+
+- On YFP, where a few cells are much brighter than the rest, 44% of the contours move by
+  5 pixels or more, 27% to the 10-pixel limit: dim cells are pulled towards bright
+  neighbours. `f.tot` rises by more than 10% in one cell in nine, by up to 86%.
+- On CFP, more even between cells, `f.tot` changes by less than 10%.
+- The `_boundary` variant changes `f.tot` by more than 10% in a quarter of the YFP cells
+  and 44% of the CFP cells, and measures about 12% less on uniformly filled cells (C46).
+
+**Cell numbers.** **Cells lose their number in time courses** (B25): tracking compares the
+moved contours. With the same images at two time points, 13% of the cells get a new number
+(8% with `_boundary`); without alignment, none does.
+
+**Advice.** Do not use them. If cells really move between the two images, check the
+contours on the fluorescence `.out.tif`, and do not rely on the cell numbers.
+
+**Evidence.** `test_alignment.py::test_each_cell_is_realigned_individually`,
+`test_individual_alignment_moves_cells_that_did_not_move`,
+`test_individual_alignment_keeps_cell_numbers` (B25),
+`test_the_boundary_variant_switches_on_individual_alignment`.
+
 ## The other parameters
 
 They switch on optional features and are documented as they are verified:
 
-- **Alignment**: `align_fl_to_bf`, `align_fl_to_first`, `align_individual_cells`,
-  `align_individual_cells_boundary`.
 - **Recombination of buds**: `do_recombination`, `recombination_fl_per_a_nucleus`,
   `recombination_is_a_cell_fl_per_a`, `recombination_all_new_cells` (C90–C95, P09).
 - **Outputs and others**: `paw_output`, `output_individual_cells`, `append_output`,

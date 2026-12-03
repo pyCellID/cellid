@@ -20,6 +20,9 @@ differ from the previous release for the same inputs and parameters.
   images, and tests of how `parameters.txt` is read (B21-B23, P10-P12).
 - Parameter reference for the nucleus parameters (radii, `force_nucleus_in_center`,
   `third_image`), verified on the nucleus example (P13, P14, B24); Q04 resolved (C55).
+- Parameter reference for the alignment parameters, verified on the real time course
+  (C47, C48, P15-P17, B25): `align_individual_cells` moves contours of cells that did not
+  move and makes cells lose their number.
 
 ### Fixed
 

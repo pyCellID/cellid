@@ -53,6 +53,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B22 | A parameter value that cannot be read is not reported: `background_reject_factor=1.25` (with `=`) leaves it at 0, and a line without a value takes the number of the previous parameter line | `cell.c`, reading `parameters.txt` | xfail | `test_parameter_file.py::test_unreadable_values_are_reported` |
 | B23 | An `image_type` with none of the known words (`bright`, `confocal`, `decon`, `hex`) is ignored without a message and bright field is used; when `image_type` is missing, its text buffer is read uninitialized | `cell.c`, image type | xfail | `test_parameter_file.py::test_unknown_image_type_is_reported` |
 | B24 | With a third image (`-g`), `force_nucleus_in_center` is ignored without a message: the nucleus is searched in the third image | `cell.c`, call to `internal_structure()` | xfail | `test_nucleus_real.py::test_force_nucleus_in_center_applies_with_a_third_image` |
+| B25 | With `align_individual_cells` (or `_boundary`), cells are tracked with their moved contours: with the same images at two time points, 13% of the real cells get a new number (8% with `_boundary`); on the real time course, a quarter to a third of the cells change number | `cell.c`, `update_list_of_found_cells()` called between `align_found_cells_to_fl(0)` and `(1)` | xfail | `test_alignment.py::test_individual_alignment_keeps_cell_numbers` |
 
 ### B01 — Neighbour count in `neighboring_points()`
 
@@ -155,6 +156,8 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C44 | `align_individual_cells` recovers cells moved up to 2 pixels each | `test_alignment.py::test_each_cell_is_realigned_individually` |
 | C45 | No alignment mode changes contours or shapes | `test_alignment.py::test_alignment_never_changes_the_geometry` |
 | C46 | `align_individual_cells_boundary` measures ~12% less fluorescence on uniformly fluorescent cells (probably meant for membrane signals) | experiment (see Q03) |
+| C47 | On real images shifted on purpose by up to 12 pixels, `align_fl_to_first` finds the shift exactly; `align_fl_to_bf` too on YFP, while on CFP it ends at the shift plus (1, −1), the offset it also finds without any shift | `test_alignment.py::test_real_images_are_realigned` |
+| C48 | `align_individual_cells` moves each contour, up to 10 pixels, to where it gathers the most fluorescence, also when nothing moved. On the real YFP image, 44% of the contours move 5 pixels or more and 27% reach the limit: dim cells are pulled towards bright neighbours, and `f.tot` rises by more than 10% in one cell in nine (up to 86%). On CFP, more even, `f.tot` changes by less than 10%. The `_boundary` variant changes `f.tot` by more than 10% in 26% (YFP) and 44% (CFP) of the cells. The moved contours are drawn on the fluorescence `.out.tif`; no column reports the shifts | `test_alignment.py::test_individual_alignment_moves_cells_that_did_not_move`; experiment (shifts, with a copy of Cell-ID that prints them) |
 
 ### Recombination
 
@@ -227,6 +230,9 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | P12 | `bf_fl_mapping` is `list` if its value contains "list" and `time` if it contains "time" (`lista` means `list`); any other value prints a message and uses `time` | `test_parameter_file.py::test_mapping_accepts_any_value_containing_list_or_time`, `test_invalid_mapping_falls_back_to_time` |
 | P13 | The nucleus position is searched with the disc of `nucleus_radius_1` (2 pixels by default); the other radii only change what is measured around it. On real images with a histone marker, distance to the histone's centre (median, and share within 3 pixels): radius 1, 0.99 px (91%); 2, 0.71 px (91%); 3, 0.53 px (91%); 4, 0.64 px (88%); 5, 1.42 px (72%) | `test_nucleus_real.py::test_the_nucleus_is_searched_with_the_first_radius`; experiment on `tests/data/nucleus` |
 | P14 | `third_image` must contain "nuclear" (`nuclear_label`) or "vacuole" (`vacuole_label`); with a third-image list and any other value, Cell-ID prints "Unknown third image type, ignoring third images." and works as without a third image | `test_nucleus_real.py::test_unknown_third_image_type_is_ignored_with_a_message` |
+| P15 | `align_fl_to_bf` aligns every fluorescence image to the bright field of its time point (one "Offset for new fluorescence image" line per image), although the log says "Will align first FL files to brightfield." | `test_alignment.py::test_every_fluorescence_image_is_aligned_to_its_bright_field` |
+| P16 | `align_fl_to_bf` and `align_fl_to_first` exclude each other: the last line written wins. `align_individual_cells_boundary` alone switches individual alignment on | `test_alignment.py::test_the_last_alignment_line_wins`, `test_the_boundary_variant_switches_on_individual_alignment` |
+| P17 | `align_fl_to_first` aligns every image to the first fluorescence image, also across time points: after a stage drift (bright field and fluorescence moved 5 pixels together), it moves the fluorescence back and `f.tot` changes by more than 5% in 28% of the cells, against none without alignment or with `align_fl_to_bf` | `test_alignment.py::test_align_fl_to_first_undoes_a_stage_drift` |
 
 ## Open questions
 
@@ -234,7 +240,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | --- | --- | --- |
 | Q01 | *Resolved*: which step modifies the bright-field image before `calculate_cut()`? | The flattening of C17 |
 | Q02 | Where does the orientation dependence (C33) come from? | Not from B01; the scan-line polygon fill (`y + 0.1`) is a candidate |
-| Q03 | What is `align_individual_cells_boundary` meant for? | Lowers the signal of uniformly filled cells (C46) |
+| Q03 | What is `align_individual_cells_boundary` meant for? | Lowers the signal of uniformly filled cells (C46); on real images it moves contours even more than `align_individual_cells` (C48) |
 | Q04 | *Resolved* (C55): what does `third_image vacuole_label` change? | It places the nucleus on a masked copy of the third image; nothing is excluded from the sums |
 | Q05 | Why does a last-bit rounding difference (C81) make a whole cell disappear? Some comparison in the segmentation must sit exactly on a threshold for that cell | Seen on the synthetic grid of circles (seed 3) |
 | Q06 | How to segment transmission images with dark cells and a bright halo (C18)? Candidates: inverting the image, or segmenting on fluorescence channels. A fair comparison needs the cells annotated by hand, independently of any channel used to segment | experiment of C18; the original images are kept by the lab for when this is studied |
@@ -275,3 +281,4 @@ a new reference version, agreed with rcell2.
 | M26 | Size the stack of the region search for the worst case, or mark pixels as visited when they are pushed | B20 | Should not |
 | M27 | Read `parameters.txt` strictly: report unknown names, unreadable values, unknown words and non-decimal integers, and stop | B04, B21, B22, B23 | No, for valid files |
 | M28 | Apply `force_nucleus_in_center` also with a third image, or report that it is ignored; remove `third_image vacuole_label` or finish it (its exclusion code is disabled) | B24, C55 | Only with those options |
+| M29 | Track cells with their bright-field contours when `align_individual_cells` is on (reset the offsets before `update_list_of_found_cells()`), report the per-cell shifts, and fix the log message of `align_fl_to_bf` | B25, C48, P15 | Only with those options |

@@ -792,6 +792,8 @@ int main(int argc, char *argv[]){
   if(align_fl==1){
     printf("    Will align all FL files to first FL file.\n");
   }else if (align_fl==2){
+    //Every FL file is aligned to the bright field of its time point, not
+    //only the first one (P15, docs/behavior.md).
     printf("    Will align first FL files to brightfield.\n");
   }
 
@@ -1849,6 +1851,9 @@ int main(int argc, char *argv[]){
 
     //Add the cells from the latest file to the list of known cells using time
     //index i, and also the number of seconds since the first image
+    //Note (B25, docs/behavior.md): with align_individual_cells the contours
+    //are still moved here (they are reset after the outputs, below), so
+    //tracking compares the moved contours and cells can lose their number.
     dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
     update_list_of_found_cells(i,dt,flag[i]);
 
