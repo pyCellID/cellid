@@ -8,6 +8,14 @@ version: "1.5.0"
 date-released: "2026-12-02"
 license: LGPL-2.1-only
 repository-code: "https://github.com/pyCellID/cellid"
+doi: "10.5281/zenodo.24765091"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24765091"
+    description: "All versions of cellid (resolves to the latest)"
+  - type: doi
+    value: "10.5281/zenodo.24765092"
+    description: "cellid 1.5.0"
 authors:
   - family-names: "Gordon"
     given-names: "Andrew"
