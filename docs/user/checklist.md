@@ -4,8 +4,10 @@ Each point avoids a pitfall found by the test suite.
 
 - Use `bf_fl_mapping list`: pairing by acquisition time misreads the dates of most images
   (B10, B11).
-- Check every parameter name in `parameters.txt`: misspelt names are ignored silently
-  (B04), and a missing file means all defaults (B05).
+- Write all eight basic parameters in `parameters.txt`, as `name value`, with whole numbers
+  as plain decimals, and check the "Using parameters:" block of the log: misspelt names,
+  unreadable values and unknown words are ignored silently (B04, B21-B23), and a missing
+  file means all of Cell-ID's own values (B05, P10). See [Parameters](parameters.md).
 - Give fluorescence images distinct three-letter prefixes per channel (C02), and flat
   images the prefix of their channel (C03).
 - Pass dark and flat images as **lists** (`-D dark.txt`), never an image (B06).

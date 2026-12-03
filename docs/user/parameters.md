@@ -1,55 +1,242 @@
 # Parameters
 
-What the main parameters do, measured with the test suite (entries P01–P07).
+Cell-ID reads its settings from `parameters.txt`. It accepts 31 parameters; a typical run
+uses eight, the **basic parameters** described on this page. The others switch on optional
+features (nucleus, alignment, recombination, extra outputs) and are off unless written.
 
-## Tracking between time points
+Every statement here comes from reading the code and checking it with the test suite; the
+codes in brackets (P03, B04…) point to the [behaviour catalogue](../developer/behavior.md),
+where the evidence is.
 
-- **Drift of the whole field is compensated** (P01): before matching cells, Cell-ID finds
-  the offset that best overlaps each image with the previous one. A drift of 30 pixels
-  keeps every cell number.
-- **`tracking_comparison`** (P02) is the minimum overlap (intersection over union) between
-  a cell and its previous contour, after that correction. For cells 25 pixels wide:
+## At a glance
 
-  | `tracking_comparison` | A cell keeps its number if it moves up to |
-  | --- | --- |
-  | 0.1 | 16 pixels |
-  | 0.2 | 12 pixels |
-  | 0.5 | 6 pixels |
+| Parameter | What it controls | Value in the tutorial | Cell-ID's value if missing |
+| --- | --- | --- | --- |
+| [`background_reject_factor`](#background-reject-factor) | How much contrast makes a pixel cell or border | 0.75 | **3.0** |
+| [`min_pixels_per_cell`](#min-pixels-per-cell-and-max-pixels-per-cell) | Smallest cell kept, in pixels | 75 | 75 |
+| [`max_pixels_per_cell`](#min-pixels-per-cell-and-max-pixels-per-cell) | Largest cell kept, in pixels | 2000 | **1500** |
+| [`max_dist_over_waist`](#max-dist-over-waist-and-max-split-over-minor) | How pinched a region must be to split it | 8 | **6** |
+| [`max_split_over_minor`](#max-dist-over-waist-and-max-split-over-minor) | How short the cut must be to split it | 0.5 | 0.5 |
+| [`tracking_comparison`](#tracking-comparison) | How far a cell may move and keep its number | 0.2 | 0.2 |
+| [`image_type`](#image-type) | What kind of image is segmented | `brightfield` | bright field |
+| [`bf_fl_mapping`](#bf-fl-mapping) | How images are paired | `list` | by acquisition time |
+
+The tutorial values are those of rcell2. **Write all eight**: three of Cell-ID's own values
+differ, and its `background_reject_factor` of 3.0 finds almost no cells (P10).
+
+## How `parameters.txt` is read
+
+One parameter per line: its name, a space, its value. Switches are just the name.
+
+```text
+background_reject_factor 0.75
+max_pixels_per_cell 2000
+image_type brightfield
+bf_fl_mapping list
+```
+
+What Cell-ID does with that text (P11, P12, B04, B21–B23):
+
+- **Names are searched inside the line.** `my_max_pixels_per_cell 3000` is read as
+  `max_pixels_per_cell`. A misspelt name is ignored without a message, and the parameter
+  keeps Cell-ID's own value (B04).
+- **Text after the value is ignored**, so a note can follow it:
+  `background_reject_factor 0.75 # lower for dim cells`. Lines starting with `#` are
+  comments.
+- **If a parameter is repeated, the last line wins.**
+- **A value that cannot be read is not reported.** `background_reject_factor=0.75` (with
+  `=`) leaves it at **0**, and a line without a value takes the number of the previous
+  parameter line (B22).
+- **Whole numbers must be plain decimals.** The pixel limits are read as C integers:
+  `075` is read as 61 (octal), `8e3` as 8 and `2000.7` as 2000 (B21).
+- **Words are searched inside the value too**: `bf_fl_mapping lista` means `list` (P12), and
+  an `image_type` with no known word means bright field, without a message (B23).
+
+**Check what Cell-ID read.** Its log lists the values it will use:
+
+```text
+Using parameters:
+    max_dist_over_minor_axis=5.000000e-01
+    max_dist_over_waist=8.000000e+00
+    background_reject_factor=7.500000e-01
+    max_pixels_per_cell=2000
+    min_pixels_per_cell=75
+    I_over_U_for_match (tracking_comparison parameter)=2.000000e-01
+```
+
+and, above them, the image type: *"Searching brightfield image for cells."* If a value is not
+what you wrote, look for one of the pitfalls above.
 
 ## `background_reject_factor`
 
-Sets both thresholds (P03). On the first frame of the real test images:
+**What it does.** Cell-ID finds cells by contrast in the bright field: a pixel brighter than
+the image mean by more than `background_reject_factor` standard deviations is cell
+interior, one darker by more than that is cell border, and the rest is background. Lower
+values accept fainter contrast; higher values keep only the most contrasted cells. The
+mean and the standard deviation are computed after the illumination is flattened (C17).
 
-| Factor | 0.1 | 0.25 | 0.5 | **0.75** | 1.0 | 1.5 | 2.0 | 3.0 |
+**When to change it.** Lower it if dim or poorly focused cells are missed; raise it if
+background patches or irregular blobs appear as cells.
+
+![The same field with three values of background_reject_factor](images/param-background-reject-factor.png)
+
+**What to expect** (P03), on the first time point of the example images:
+
+| Value | 0.1 | 0.25 | 0.5 | **0.75** | 1.0 | 1.5 | 2.0 | 3.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cells | 114 | 118 | 108 | **97** | 96 | 83 | 58 | 4 |
+| Objects found | 114 | 118 | 108 | **97** | 96 | 83 | 58 | 4 |
 
-Cell-ID's own default is 3.0, used when the parameter name is misspelt (B04): a typo in
-`parameters.txt` leaves almost no cells.
+At 0.5 some neighbouring cells merge into irregular blobs; at 2.0 a third of the cells are
+lost. Synthetic images, whose contrast is ideal, hardly react to it: tune it on your own
+images.
 
-## Splitting fused cells
+**How to write it.** A decimal number, usually between 0.5 and 1.5.
 
-A region with a neck is split only if **both** conditions hold (P04): the ratio between the
-path along the contour and the straight distance across the neck exceeds
-`max_dist_over_waist`, and the cut is shorter than `max_split_over_minor` times the minor
-axis of each half. With the usual 8 and 0.5, two fused round cells are never split, even
-with a deep neck; with 4 and 1.0 they are. In practice cells are kept apart by the dark
-ring between them in the bright field.
+**Combinations.** Not used by `image_type metamorph_deconvolution`, which searches its own
+threshold.
 
-## Magnification and cell size
+**Evidence.** `test_parameters.py::test_background_reject_factor_on_real_images`,
+`test_parameter_file.py`.
 
-The size limits must match the size of the cells **in pixels**, which depends on the
-objective and the camera (P08). The default `max_pixels_per_cell 2000` suits yeast at
-about 40× (cells of 300–600 pixels). At 63× yeast cells cover 2000–4000 pixels: with the
-default limits Cell-ID drops every real cell **without warning**. Check the median
-`a.tot` against the expected area of a cell after every change of objective, and set
-`max_pixels_per_cell` well above it (8000 worked at 63× with 77.5 nm pixels).
+## `min_pixels_per_cell` and `max_pixels_per_cell`
 
-## Nucleus and size
+**What they do.** After the contours are drawn, cells whose area (`a.tot`, in pixels) is
+outside these limits are dropped (P07).
 
-- `nucleus_radius_1` … `_6`: radii of the discs measured around the nucleus (default 2 to
-  7 pixels), cut by the cell contour; `a.nucl` is always the 4-pixel disc (P05).
-- `force_nucleus_in_center`: puts the nucleus at the cell position instead of searching
-  for the brightest spot (P06).
-- `min_pixels_per_cell`, `max_pixels_per_cell`: compared with `a.tot`; regions under 75
-  pixels are always dropped, whatever the minimum (C12, P07).
+**When to change them.** Whenever the magnification or the camera changes: the limits are
+in pixels, not micrometres (P08).
+
+![Cells dropped by max_pixels_per_cell 400, and the areas of all cells](images/param-size-limits.png)
+
+**What to expect.** On the example images (yeast, 60× oil objective, camera binning 1×1)
+cells measure 100–900 pixels, median 355. With `max_pixels_per_cell 400`, 34 of 97 cells
+are dropped. At 63× on a confocal, yeast cells covered 2000–4000 pixels: with the usual
+`max_pixels_per_cell 2000`, **every real cell was dropped without a warning**, and only
+fragments were left (P08). After changing the objective, compare the median `a.tot` with
+the expected area of a cell.
+
+**How to write them.** Whole numbers, as plain decimals (`2000`, not `2e3` or `02000`, B21).
+
+**Combinations.** Regions under 75 pixels are dropped earlier, whatever
+`min_pixels_per_cell` says: lowering it below 75 has no effect (C12).
+
+**Evidence.** `test_parameters.py::test_size_limits_apply_to_a_tot`,
+`test_default_size_limit_drops_cells_imaged_at_high_magnification`,
+`test_geometry.py::test_regions_under_75_pixels_are_never_found`.
+
+## `max_dist_over_waist` and `max_split_over_minor`
+
+**What they do.** They decide whether a region that looks like two cells joined by a neck
+is split in two. Both conditions must hold (P04):
+
+- **`max_dist_over_waist`**: the way around the contour between the two sides of the neck,
+  divided by the straight distance across it, must be larger than this value: the neck must
+  be pronounced.
+- **`max_split_over_minor`**: the cut must be shorter than this value times the minor axis
+  of each half: the neck must be narrow compared with the cells.
+
+**When to change them.** Only if touching cells are being counted as one. In bright field,
+cells are usually kept apart by the dark ring between them, before any splitting.
+
+![Two fused cells with the usual and with permissive split parameters](images/param-split.png)
+
+**What to expect.** Two round cells of 22 pixels fused with a neck of 9 pixels: with the
+usual 8 and 0.5 they stay as one cell; with 4 and 1.0 they are split. The neck ratio there
+is 5.3 and the cut is 0.52 times the minor axis, so changing only one of the two values is
+not enough.
+
+**How to write them.** Decimal numbers.
+
+**Combinations.** `max_dist_over_waist_t0` and `max_split_over_minor_t0` replace them for
+the first image only; Cell-ID reads and reports them, but their effect has not been
+measured yet.
+
+**Evidence.** `test_parameters.py::test_fused_doublets_*`,
+`test_geometry.py::test_touching_cells_are_split`.
+
+## `tracking_comparison`
+
+**What it does.** When a new time point is processed, Cell-ID first finds the offset that
+best overlaps the whole image with the previous one, which compensates any drift of the
+field (P01). Then each new cell takes the number of the previous cell it overlaps most, if
+the overlap (intersection over union of their areas) is at least `tracking_comparison`;
+otherwise it becomes a new cell (P02).
+
+**When to change it.** Raise it if different cells are given the same number; lower it if
+cells that moved get a new number.
+
+![Overlap of a cell with its previous contour against how far it moved](images/param-tracking.png)
+
+**What to expect.** For cells 25 pixels wide, moving on their own (not with the field):
+
+| `tracking_comparison` | A cell keeps its number if it moves up to |
+| --- | --- |
+| 0.1 | 16 pixels |
+| 0.2 | 12 pixels |
+| 0.5 | 6 pixels |
+
+The distance scales with the size of the cells. A drift of the whole field does not count:
+30 pixels kept every number.
+
+**How to write it.** A decimal number between 0 and 1.
+
+**Evidence.** `test_parameters.py::test_drift_of_the_whole_field_is_compensated`,
+`test_tracking_comparison_is_the_minimum_overlap`.
+
+## `image_type`
+
+**What it does.** Tells Cell-ID what kind of image it segments (the images of the `-b`
+list). It looks for a word in the value:
+
+| The value contains | Type |
+| --- | --- |
+| `bright` | Bright field |
+| `confocal` | Confocal transmission: bright field without flattening the illumination |
+| `decon` | Deconvolved image, bright cells on a dark background: the threshold is searched automatically. **Unsafe today**: a memory error can make Cell-ID abort or corrupt its results (B20) |
+| `hex` | Objects on a hexagonal grid (not for cells; not tested) |
+
+Any other value means bright field, **without a message** (B23): check that the log says
+*"Searching … image for cells"* with the type you wanted.
+
+![An illumination gradient segmented as bright field and as confocal transmission](images/param-image-type.png)
+
+**What to expect.** With a strong illumination gradient, bright field (which subtracts the
+gradient first) finds the 25 synthetic cells; confocal transmission finds 22 of them plus
+false objects on the dark side (C19). On a real confocal transmission image, where cells are
+darker than the background, Cell-ID found only part of them (C18). Details on each type:
+[Image types](image-types.md).
+
+**Evidence.** `test_image_types.py`, `test_parameter_file.py`.
+
+## `bf_fl_mapping`
+
+**What it does.** Decides which bright-field image goes with each fluorescence image.
+
+- **`list`**: line *n* of the bright-field list goes with line *n* of the fluorescence list.
+  Both lists must have the same number of lines (otherwise Cell-ID stops with exit code 3).
+  The `time` column of `out_all` is then 0.
+- **`time`** (what Cell-ID does if the parameter is missing): fluorescence images are sorted by
+  acquisition time and each one is paired with the closest bright field.
+
+**Which to use.** **`list`**. Pairing by time reads the acquisition date from the image
+files, and fails silently with most images: the month is read one too high (B10), and
+other date formats, such as MetaSeries', are read as garbage (B11) (C01).
+
+**How to write it.** `list` or `time`. Any value containing one of those words is accepted
+(`lista` means `list`); any other value prints a message and uses `time` (P12).
+
+**Evidence.** `test_time_mapping.py`, `test_parameter_file.py`,
+`test_inputs.py::test_lists_of_different_length_are_rejected`.
+
+## The other parameters
+
+They switch on optional features and are documented as they are verified:
+
+- **Nucleus**: `nucleus_radius_1` … `_6`, `force_nucleus_in_center`, `third_image`. See
+  [Measuring the nucleus](nucleus.md) (P05, P06).
+- **Alignment**: `align_fl_to_bf`, `align_fl_to_first`, `align_individual_cells`,
+  `align_individual_cells_boundary`.
+- **Recombination of buds**: `do_recombination`, `recombination_fl_per_a_nucleus`,
+  `recombination_is_a_cell_fl_per_a`, `recombination_all_new_cells` (C90–C95, P09).
+- **Outputs and others**: `paw_output`, `output_individual_cells`, `append_output`,
+  `treat_brightfield_as_fluorescence_also`, `fret`.

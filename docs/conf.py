@@ -37,6 +37,8 @@ html_theme_options = {"navigation_depth": 3}
 # Doxygen documents a C program written over 20 years: tolerate what Breathe
 # cannot cross-reference instead of failing the build.
 nitpicky = False
-# Breathe cannot parse a few legacy declarations (C99 `complex`, braced
-# initialisers); they are listed without a signature.
+# Cell-ID names a structure `complex` (struct complex), which Sphinx treats as a
+# C keyword by default: drop it from the list so those functions are parsed.
+c_extra_keywords = ["alignas", "alignof", "bool", "imaginary", "noreturn",
+                    "static_assert", "thread_local"]
 suppress_warnings = ["c.duplicate_declaration", "duplicate_declaration.c"]

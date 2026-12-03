@@ -108,7 +108,8 @@ is not enriched.
 ## Things to keep in mind
 
 - **Choose the radius for your magnification.** The discs are in pixels: 4 pixels fits a
-  yeast nucleus at about 40×. At other magnifications, adjust `nucleus_radius_1` … `_6`
+  yeast nucleus in the example images, where cells cover about 350 pixels. At other
+  magnifications, adjust `nucleus_radius_1` … `_6`
   (P05).
 - **The focal plane matters little.** Between four planes of the histone, the nucleus
   moved by 1 pixel or less in most cells, and by more than 3 in 6–11% of them.
