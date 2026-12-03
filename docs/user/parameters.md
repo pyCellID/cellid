@@ -1,8 +1,9 @@
 # Parameters
 
 Cell-ID reads its settings from `parameters.txt`. It accepts 31 parameters; a typical run
-uses eight, the **basic parameters** described on this page. The others switch on optional
-features (nucleus, alignment, recombination, extra outputs) and are off unless written.
+uses eight, the **basic parameters**. The others control the nucleus or switch on optional
+features (alignment, recombination, extra outputs), and are off unless written. This page
+describes the basic parameters and those of [the nucleus](#the-nucleus).
 
 Every statement here comes from reading the code and checking it with the test suite; the
 codes in brackets (P03, B04…) point to the [behaviour catalogue](../developer/behavior.md),
@@ -228,12 +229,98 @@ other date formats, such as MetaSeries', are read as garbage (B11) (C01).
 **Evidence.** `test_time_mapping.py`, `test_parameter_file.py`,
 `test_inputs.py::test_lists_of_different_length_are_rejected`.
 
+## The nucleus
+
+Cell-ID places a nucleus in every cell and measures the fluorescence in discs around it.
+Four kinds of parameters control it; the step by step, with a nuclear marker, is in
+[Measuring the nucleus](nucleus.md).
+
+| Parameter | What it controls | Default |
+| --- | --- | --- |
+| [`nucleus_radius_1`](#nucleus-radius-1-to-nucleus-radius-6) | Disc used to **search** the nucleus, and first measured disc | 2 |
+| [`nucleus_radius_2` … `_6`](#nucleus-radius-1-to-nucleus-radius-6) | Other measured discs | 3, 4, 5, 6, 7 |
+| [`force_nucleus_in_center`](#force-nucleus-in-center) | Skip the search: use the centre of the cell | off |
+| [`third_image`](#third-image) | Search the nucleus in a separate image (a nuclear marker) | none |
+
+### `nucleus_radius_1` to `nucleus_radius_6`
+
+**What they do.** Six radii, in pixels. In each cell, the nucleus is placed where the disc of
+**`nucleus_radius_1`** gathers the most fluorescence (P13). Around that position, each radius
+gives a disc measured as `f.nucl1` … `f.nucl6` (fluorescence) and `a.nucl1` … `a.nucl6`
+(area); only the part inside the cell is counted. The columns `f.nucl` and `a.nucl` repeat
+the **third** disc (P05).
+
+![The six discs around the nucleus of one cell](images/param-nucleus-discs.png)
+
+**When to change them.** When the nucleus is much larger or smaller than about 4 pixels of
+radius, for example at another magnification: set the discs to cover the nucleus and a
+margin around it, and `nucleus_radius_1` to about the radius of the nucleus.
+
+**What to expect.** On the example with a histone marker (cells of about 350 pixels), the
+distance between the nucleus found on the histone and the histone's own centre depends on
+the search radius (P13):
+
+| `nucleus_radius_1` | 1 | **2** | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Median distance (pixels) | 0.99 | **0.71** | 0.53 | 0.64 | 1.42 |
+| Cells within 3 pixels | 91% | **91%** | 91% | 88% | 72% |
+
+A search disc much larger than the nucleus places it worse. Changing the other radii never
+moves the nucleus.
+
+**How to write them.** Whole numbers, as plain decimals (B21). A radius of **0** means the
+whole cell: that disc then measures `f.tot` and `a.tot`. Cell-ID reports the radii it uses
+in its log: *"Using nucleus radii 2 3 4 5 6 7 px."*
+
+**Evidence.** `test_nucleus_real.py::test_the_nucleus_is_searched_with_the_first_radius`,
+`test_f_nucl_is_the_disc_of_the_third_radius`, `test_a_radius_of_zero_is_the_whole_cell`,
+`test_parameters.py::test_nucleus_radii_are_configurable`.
+
+### `force_nucleus_in_center`
+
+**What it does.** A switch: instead of searching, the nucleus is placed at the centre of the
+cell (`xpos`, `ypos`), and the discs are measured around it (P06).
+
+**When to use it.** Only when no channel marks the nucleus and you still want a fixed
+central region measured. When a channel or a marker does show the nucleus, searching is
+better: in the example, the centre misses the nucleus of many cells (middle panel below).
+
+**Combinations.** **It is ignored, without a message, when there is a third image** (B24):
+the nucleus is then searched in the third image.
+
+**Evidence.** `test_parameters.py::test_nucleus_can_be_forced_to_the_cell_centre`,
+`test_nucleus_real.py::test_force_nucleus_in_center_applies_with_a_third_image`.
+
+### `third_image`
+
+**What it does.** With a third list of images (`-g`, one line per fluorescence image), the
+nucleus is searched in those images instead of in each fluorescence image, and every
+channel is measured at that same position. `f.nucl.tag1` … `f.nucl.tag6` then measure the
+discs on the third image (C54, C56).
+
+![Three ways of placing the nucleus, on Ste12-YFP](images/param-nucleus-placement.png)
+
+**How to write it.**
+
+- **`nuclear_label`**: the third image marks the nucleus (a histone, a nuclear pore protein).
+  This is the useful mode.
+- **`vacuole_label`**: an experimental mode. The third image is masked where the
+  fluorescence is high and used to place the nucleus; the vacuole is **not** left out of the
+  measurements, because that code is disabled (C55). Not recommended.
+- Any other value, with a `-g` list, prints *"Unknown third image type, ignoring third
+  images."* and the third images are not used (P14). Only "nuclear" or "vacuole" inside the
+  value matters.
+
+**Combinations.** The `-g` list must have one line per fluorescence image (B19), and
+`force_nucleus_in_center` stops working (B24).
+
+**Evidence.** `test_nucleus_real.py` (third image tests),
+`test_internal_structure.py::test_third_image_locates_the_nucleus`.
+
 ## The other parameters
 
 They switch on optional features and are documented as they are verified:
 
-- **Nucleus**: `nucleus_radius_1` … `_6`, `force_nucleus_in_center`, `third_image`. See
-  [Measuring the nucleus](nucleus.md) (P05, P06).
 - **Alignment**: `align_fl_to_bf`, `align_fl_to_first`, `align_individual_cells`,
   `align_individual_cells_boundary`.
 - **Recombination of buds**: `do_recombination`, `recombination_fl_per_a_nucleus`,

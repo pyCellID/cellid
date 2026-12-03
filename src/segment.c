@@ -2339,17 +2339,19 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
 /**
  * @brief Nucleus (and vacuole) of every cell.
  *
- * The nucleus is placed at the position, inside the cell, where a small disc
- * gathers the most fluorescence; with a third image and
- * `third_image nuclear_label` (or vacuole_label, C55), that image is used
- * instead (C54). Ties are resolved by scan order (C51). f.nucl is the sum
- * within 4 pixels (a.nucl), and the discs of nucleus_radius_1 to _6 (2 to 7
- * pixels by default) give a.nucl1 to a.nucl6 and the f.nucl and f.nucl.tag
- * columns, cut by the contour (P05, C56). The vacuole comes from find_vacuole().
+ * The nucleus is placed at the position, inside the cell, where the disc of
+ * radius nucleus_radius_1 gathers the most fluorescence (P13); with a third
+ * image and `third_image nuclear_label`, that image is searched instead (C54),
+ * and with `vacuole_label`, a masked copy of it (C55). Ties are resolved by
+ * scan order (C51). Around that position, the discs of nucleus_radius_1 to _6
+ * (2 to 7 pixels by default; 0 means the whole cell) give a.nucl1 to a.nucl6
+ * and the f.nucl and f.nucl.tag columns, cut by the contour; f.nucl and a.nucl
+ * repeat the third disc (P05, C56). The vacuole comes from find_vacuole().
  *
  * @param flag  Which image to search (fluorescence, or part of a FRET image).
  * @param flag2 0 to use the cell's geometric centre
- *              (`force_nucleus_in_center`, P06), 1 to search the image.
+ *              (`force_nucleus_in_center`, P06), 1 to search the image. With a
+ *              third image, main() always passes 1 (B24).
  *
  * @ingroup measurements
  */
@@ -5932,8 +5934,9 @@ void all_free(){
  * For each cell, sums the fluorescence image over the interior (f.tot) and over
  * the annuli (.p1, .m1, .m2, .m3), and computes the local background columns
  * from the outer contours. On a flat image each sum is the value times its
- * area (C32). With `third_image vacuole_label`, the vacuole pixels are left out
- * of the sums.
+ * area (C32). The code that would leave the vacuole pixels of a
+ * `third_image vacuole_label` out of the sums is disabled (`if (0==1)`), so
+ * every pixel of the cell is summed (C55).
  *
  * @return Status code.
  *

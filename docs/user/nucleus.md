@@ -7,14 +7,15 @@ marks the nucleus, Ste12-YFP is mostly nuclear, Prm1-mCherry is not).
 
 ## How Cell-ID finds the nucleus
 
-In each cell, Cell-ID places the nucleus where a small disc gathers the most fluorescence,
-and writes its position in `xpos.nucl` and `ypos.nucl`. Around that position it sums the
-fluorescence in discs of growing radius:
+In each cell, Cell-ID places the nucleus where the disc of radius `nucleus_radius_1` (2
+pixels by default) gathers the most fluorescence, and writes its position in `xpos.nucl`
+and `ypos.nucl`. Around that position it sums the fluorescence in discs of growing radius
+([Parameters](parameters.md#the-nucleus)):
 
 | Columns | Meaning |
 | --- | --- |
-| `f.nucl`, `a.nucl` | Fluorescence and area of the disc of radius 4 pixels |
-| `f.nucl1` … `f.nucl6`, `a.nucl1` … `a.nucl6` | Discs of radius 2 to 7 pixels (configurable with `nucleus_radius_1` … `_6`), cut by the cell contour |
+| `f.nucl1` … `f.nucl6`, `a.nucl1` … `a.nucl6` | Discs of radius `nucleus_radius_1` … `_6` (2 to 7 pixels by default), cut by the cell contour |
+| `f.nucl`, `a.nucl` | The same as the third disc (`nucleus_radius_3`, 4 pixels by default) |
 | `f.nucl.tag1` … `f.nucl.tag6` | The same discs measured on the third image, when there is one |
 
 By default the nucleus is searched in **each fluorescence image separately**. That works
