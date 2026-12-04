@@ -28,6 +28,10 @@ differ from the previous release for the same inputs and parameters.
   `recombination_fl_per_a_nucleus` changes the result.
 - Parameter reference for the outputs and the other parameters (C99, P20-P22, B27, B28),
   which completes the reference of the 31 parameters.
+- User guide: "How Cell-ID runs" (options, steps with their log lines, exit codes) and,
+  in "Reading the results", every output file, `out_bf_fl_mapping` and the column groups
+  of `out_all`. B29: an annotated image that cannot be written crashes Cell-ID, which
+  makes recombination crash with images in a folder.
 
 ### Fixed
 

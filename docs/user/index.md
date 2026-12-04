@@ -8,6 +8,7 @@ as P03 or B04 point to its entries).
 :maxdepth: 1
 
 tutorial
+running
 image-types
 parameters
 nucleus

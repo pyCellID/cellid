@@ -433,6 +433,12 @@ A bud is often segmented as a cell of its own. Recombination merges it back into
 mother: a cell judged **without a nucleus** is added to a touching cell **with** one. It is
 off unless `do_recombination` is written, and it needs at least one criterion.
 
+**Warning.** After merging, Cell-ID writes the contours to `COMBINE_` followed by the
+bright-field path, in the current folder. When the lists name images with a folder
+(`images/BF.tif`, as in the tutorial, or an absolute path), that file cannot be opened and
+**Cell-ID crashes** (B29). Until it is fixed, recombination works only when Cell-ID runs in
+the folder of the images and the lists give bare file names.
+
 | Parameter | What it does |
 | --- | --- |
 | [`do_recombination`](#do-recombination) | Switches recombination on |

@@ -107,3 +107,45 @@ def test_more_than_1000_images_do_not_crash(run, tiny):
     bf, fl = tiny
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"] * 1001, ["FL.tif"] * 1001)
     assert not result.crashed
+
+
+def test_missing_image_lists_stop_with_exit_code_7(run, images, cell_binary):
+    """C06: without -b or -f, Cell-ID stops with exit code 7 and
+    "Couldnt open file (null)."."""
+    import subprocess
+
+    bf, fl = images
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"])
+    for missing in ("-b", "-f"):
+        args = {"-p": "parameters.txt", "-b": "bf.txt", "-f": "fl.txt", "-o": "again/out"}
+        del args[missing]
+        rerun = subprocess.run([str(cell_binary)] + [x for pair in args.items() for x in pair],
+                               cwd=result.workdir, capture_output=True, text=True)
+        assert rerun.returncode == 7
+        assert "Couldnt open file (null)." in rerun.stdout
+
+
+def test_without_o_the_outputs_are_called_output(run, images, cell_binary):
+    """Without -o, the tables are Output_all and Output_bf_fl_mapping in the
+    current folder."""
+    import subprocess
+
+    bf, fl = images
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"])
+    rerun = subprocess.run([str(cell_binary), "-p", "parameters.txt", "-b", "bf.txt", "-f", "fl.txt"],
+                           cwd=result.workdir, capture_output=True, text=True)
+    assert rerun.returncode == 0
+    assert (result.workdir / "Output_all").exists() and (result.workdir / "Output_bf_fl_mapping").exists()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B29 (docs/behavior.md): output_data_to_tif_file() does not check "
+    "TIFFOpen(), so an annotated image that cannot be written crashes Cell-ID",
+)
+def test_annotated_image_that_cannot_be_written_is_reported(run, images):
+    """A folder in the place of FL.tif.out.tif: Cell-ID cannot write it."""
+    bf, fl = images
+    result = run({"BF.tif": bf, "FL.tif": fl, "FL.tif.out.tif/placeholder": b""}, ["BF.tif"], ["FL.tif"])
+    assert "TIFFOpen: FL.tif.out.tif" in result.log
+    assert not result.crashed

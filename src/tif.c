@@ -356,6 +356,9 @@ int output_data_to_tif_file(char *file,
   }
 
   tif=TIFFOpen(file,"w");
+  //Note (B29, docs/behavior.md): tif is not checked; when the file cannot
+  //be written, the TIFFSetField() calls below crash with a segmentation
+  //fault.
 
   //Set some headers that need to be set
   TIFFSetField(tif,TIFFTAG_IMAGEWIDTH, image_width);

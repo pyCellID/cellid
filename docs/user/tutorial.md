@@ -154,10 +154,12 @@ What each parameter does is described in [Parameters](parameters.md).
 echo $?
 ```
 
-(Use the path where you cloned `cellid`.) `-o results/out` is the prefix of the output
-files; `-l` writes the contours into the annotated images and `-t` writes them to a mask
-file. The run takes a few seconds, and `echo $?` must print **0**: any other number means
-something went wrong, and the end of `results/log.txt` says what.
+(Use the path where you cloned `cellid`.) The options name the parameters (`-p`), the two
+lists (`-b`, `-f`) and the prefix of the output files (`-o results/out`, so the tables go to
+`results/`); `-l` encodes each cell's number in the annotated bright-field images and `-t`
+writes the pixels of every cell to a mask file. The log is printed to the screen, so we
+save it. The run takes a few seconds, and `echo $?` must print **0**: any other number
+means something went wrong, and the end of `results/log.txt` says what.
 
 ## 6. Check what happened
 
@@ -181,7 +183,8 @@ File images/CFP_Position01_time03.tif is given flag number 1
 ```
 
 The image type and the parameters are the ones we asked for, and each channel kept its own
-number in every time point: YFP is flag 0 and CFP is flag 1.
+number in every time point: YFP is flag 0 and CFP is flag 1. [How Cell-ID runs](running.md)
+explains the rest of the log, step by step.
 
 ## 7. Look at the results
 
@@ -194,8 +197,9 @@ number in every time point: YFP is flag 0 and CFP is flag 1.
 | `out_all_masks.tsv.gz` | The contour and interior pixels of every cell (from `-t`) |
 | `log.txt` | Everything Cell-ID reported |
 
-and next to each bright-field image there is an annotated copy, `….tif.out.tif`, with the
-contours and cell numbers drawn on it. This is what Cell-ID found in the first time point:
+and next to each input image there is an annotated copy, `….tif.out.tif`, with the
+contours drawn on it (with `-l`, the bright-field copies also encode each cell's number).
+Running Cell-ID again replaces them. This is what Cell-ID found in the first time point:
 
 ![Bright field and the contours found by Cell-ID](images/tutorial-contours.png)
 
@@ -256,6 +260,7 @@ because the images were paired by list.
 
 ## Where to go next
 
+- [How Cell-ID runs](running.md): every option, every step and what it writes.
 - [Image types](image-types.md): bright field, confocal transmission or deconvolved images.
 - [Parameters](parameters.md): how many cells are found and how far each one can move.
 - [Reading the results](outputs.md): what each kind of column means, and its traps.
