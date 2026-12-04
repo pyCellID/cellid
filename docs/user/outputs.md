@@ -34,22 +34,69 @@ Use it to name the channels in `out_all`, as in step 8 of the [tutorial](tutoria
 ## `out_all`
 
 One row per cell, per time point and per fluorescence channel (`flag`), with 56 columns.
-The cell keeps its `cellID` through the time points while it is tracked. The columns, by
-group:
+Areas are in pixels, volumes in cubic pixels and fluorescence in the units of the image:
+multiply by the pixel size (or its square or cube) to get microns. Sums are raw: **subtract
+the background yourself**, for example `f.tot - f.bg * a.tot`.
 
-| Group | Columns |
+### Which cell, when, which channel
+
+| Column | Meaning |
 | --- | --- |
-| Which cell, when, which channel | `cellID`, `t.frame`, `time`, `flag` |
-| Position and shape, from the bright field | `xpos`, `ypos`, `a.tot`, `num.pix`, `fft.stat`, `perim`, `maj.axis`, `min.axis` |
-| Fluorescence of the whole cell | `f.tot` (sum over the cell), `f.tot.p1` and `a.tot.p1` (contour 1 pixel wider), `f.tot.m1` to `f.tot.m3` and `a.tot.m1` to `a.tot.m3` (1 to 3 pixels narrower) |
-| Background | `f.bg` (of the image, outside the cells), `f.local.bg`, `a.local.bg`, `a.local`, `f.local2.bg`, `a.local2.bg`, `a.local2` (around each cell) |
-| Nucleus | `xpos.nucl`, `ypos.nucl`, `f.nucl`, `a.nucl`, `f.nucl1` to `f.nucl6`, `a.nucl1` to `a.nucl6`, `f.nucl.tag1` to `f.nucl.tag6` ([Measuring the nucleus](nucleus.md)) |
-| Vacuole | `a.vacuole`, `f.vacuole` |
-| Volume and surface estimates, from the shape | `rot.vol`, `con.vol`, `sphere.vol`, `a.surf` |
+| `cellID` | The cell's number, kept through the time points while it is tracked |
+| `t.frame` | The time point, from 0 |
+| `time` | Seconds since the first image when pairing by time; 0 with `bf_fl_mapping list` (C01) |
+| `flag` | The channel ([`out_bf_fl_mapping`](#out-bf-fl-mapping) says which) |
 
-Sums are in the units of the image; areas, in pixels. Shape columns are the same in the
-rows of every channel of a cell; fluorescence columns differ. Things to know before
-analysing it:
+### Position and shape, from the bright field
+
+The same in the rows of every channel of a cell.
+
+| Column | Meaning |
+| --- | --- |
+| `xpos`, `ypos` | The centre of the cell's pixels, rounded to a whole pixel; `-999 - (mother's cellID)` for merged buds (C91) |
+| `num.pix` | Pixels inside the contour; the size limits (`min_pixels_per_cell`, `max_pixels_per_cell`) apply to it |
+| `a.tot` | Pixels summed in `f.tot`: the same as `num.pix`, since cells touching the edge are discarded (C38, C13). It includes about half of the dark ring (C22) |
+| `perim` | Perimeter, within 2% on circles (C30) |
+| `maj.axis`, `min.axis` | Length and width: whole diameters, not radii (C35) |
+| `fft.stat` | Irregularity of the contour: about 0.02 for circles, 0.24–0.27 for elongated or budding cells (C31, C34) |
+| `rot.vol` | Volume, taking the cell as a solid of revolution: within 7% of a prolate spheroid on 2:1 ellipses, 5–12% low on circles (C36). **The best estimate for elongated cells** |
+| `con.vol` | Volume from the distance of each pixel to the contour: within 3% of a sphere on circles, 20–40% high on 2:1 ellipses (C36) |
+| `sphere.vol` | Volume from overlapping spheres: 1–8% high on circles, 8–25% high on 2:1 ellipses (C36) |
+| `a.surf` | Surface, within about 11% of a sphere's on circles (C36) |
+
+### Fluorescence of the cell
+
+| Column | Meaning |
+| --- | --- |
+| `f.tot` | Sum of the fluorescence over the `a.tot` pixels |
+| `f.tot.p1`, `a.tot.p1` | The same with the contour moved 1 pixel outwards |
+| `f.tot.m1` … `f.tot.m3`, `a.tot.m1` … `a.tot.m3` | The same with the contour moved 1, 2 and 3 pixels inwards, away from the dark ring (C32) |
+
+### Background
+
+| Column | Meaning |
+| --- | --- |
+| `f.bg` | The most frequent value of the pixels outside every cell: one value per image, the same for all its cells. 0 when the background is perfectly uniform (B03) |
+| `f.local.bg` | Mean fluorescence on a line 5 pixels outside the contour, leaving out pixels of other cells (C37) |
+| `a.local`, `a.local.bg` | Pixels of that line, and those used for `f.local.bg` |
+| `f.local2.bg`, `a.local2`, `a.local2.bg` | The same on a line half the minor axis outside the contour |
+
+On the real YFP image, `f.local.bg` is a median 12 units above `f.bg`: the background next
+to the cells is a little brighter than the rest.
+
+### Nucleus and vacuole
+
+| Column | Meaning |
+| --- | --- |
+| `xpos.nucl`, `ypos.nucl` | Where the nucleus was placed |
+| `f.nucl`, `a.nucl` | Fluorescence and area of the disc of `nucleus_radius_3` around it |
+| `f.nucl1` … `f.nucl6`, `a.nucl1` … `a.nucl6` | The six discs, `nucleus_radius_1` to `_6` |
+| `f.nucl.tag1` … `f.nucl.tag6` | The same discs on the third image, when there is one |
+| `a.vacuole`, `f.vacuole` | The darkest region inside the cell; always found on noisy images, also without a vacuole (C58) |
+
+[Measuring the nucleus](nucleus.md) explains how the nucleus is placed and measured.
+
+### Things to know before analysing it
 
 - **Recombined buds stay in the table** (C91): with `do_recombination`, a bud merged into
   its mother keeps its row, marked by `xpos = ypos = -999 - (mother's cellID)`. Drop rows

@@ -32,6 +32,8 @@ differ from the previous release for the same inputs and parameters.
   in "Reading the results", every output file, `out_bf_fl_mapping` and the column groups
   of `out_all`. B29: an annotated image that cannot be written crashes Cell-ID, which
   makes recombination crash with images in a folder.
+- Column reference of `out_all` in "Reading the results", with the shape, volume and
+  local-background columns verified on synthetic cells of known size (C35-C38).
 
 ### Fixed
 
