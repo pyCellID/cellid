@@ -33,3 +33,6 @@ build-asan/
 # Sphinx site
 docs/_build/
 docs/_extra/
+
+# Compiled translations (Sphinx builds them from the .po files)
+docs/locale/**/*.mo

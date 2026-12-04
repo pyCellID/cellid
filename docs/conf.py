@@ -5,6 +5,7 @@ The C reference comes from Doxygen's XML (run `doxygen Doxyfile` first, or
 too, under /doxygen/.
 """
 
+import os
 from pathlib import Path
 
 DOCS = Path(__file__).parent
@@ -29,6 +30,15 @@ breathe_domain_by_extension = {"c": "c", "h": "c"}
 
 # The full Doxygen manual, copied to _extra/doxygen by `make site` or Read the Docs
 html_extra_path = ["_extra"] if (DOCS / "_extra").exists() else []
+
+# Translations: the user guide also in Spanish (docs/locale/es, see
+# `make translations`). Read the Docs builds it as a translation project
+# and tells the language in READTHEDOCS_LANGUAGE; `make site-es` passes
+# `-D language=es`.
+language = os.environ.get("READTHEDOCS_LANGUAGE", "en")
+locale_dirs = ["locale"]
+gettext_compact = False
+gettext_location = False
 
 html_theme = "sphinx_rtd_theme"
 html_title = "cellid"

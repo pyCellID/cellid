@@ -1,0 +1,35 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) Cell-ID: Andrew Gordon and contributors (LGPL-2.1); docs:
+# pyCellID developers
+# This file is distributed under the same license as the cellid package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: cellid 1.5\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-04 01:30-0300\n"
+"PO-Revision-Date: 2026-12-04 01:25-0300\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: es\n"
+"Language-Team: es <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "User guide"
+msgstr "Guía de usuario"
+
+msgid ""
+"How to get reliable results from Cell-ID. Every statement here is backed "
+"by a test or an experiment recorded in the [behaviour "
+"catalogue](../developer/behavior.md) (codes such as P03 or B04 point to "
+"its entries)."
+msgstr ""
+"Cómo obtener resultados confiables con Cell-ID. Cada afirmación de esta "
+"guía está respaldada por un test o un experimento registrado en el "
+"[catálogo de comportamiento](../developer/behavior.md) (en inglés); los "
+"códigos como P03 o B04 remiten a sus entradas."
+

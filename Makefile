@@ -7,6 +7,8 @@
 #   make bench            time and peak memory on three workloads
 #   make docs             build the Doxygen manual (docs/build/html/index.html)
 #   make site             build the documentation site (docs/_build/html/index.html)
+#   make translations     update the Spanish translation files (docs/locale/es)
+#   make site-es          build the Spanish site (docs/_build/html-es/index.html)
 #   make check-unchanged  check that src/ compiles to the same code as main
 #   make format-check     check the formatting of new code (clang-format)
 #   make clean            remove build outputs
@@ -76,6 +78,30 @@ site: docs
 	$(PYTHON) -m sphinx -b html docs docs/_build/html
 	@echo "Site: docs/_build/html/index.html"
 
+# Spanish translation of the home page and the user guide. After changing
+# the English pages, `make translations` updates the .po files: new or
+# changed paragraphs appear with an empty or "fuzzy" msgstr and stay in
+# English until translated. Babel comes with Sphinx.
+POT = docs/_build/gettext
+translations: docs
+	$(PYTHON) -m sphinx -q -b gettext docs $(POT)
+	@for pot in $(POT)/index.pot $(POT)/user/*.pot; do \
+	  po=docs/locale/es/LC_MESSAGES/$${pot#$(POT)/}; po=$${po%.pot}.po; \
+	  mkdir -p $$(dirname $$po); \
+	  if [ -f $$po ]; then \
+	    $(PYTHON) -m babel.messages.frontend -q update --ignore-obsolete --previous -l es -i $$pot -o $$po; \
+	  else \
+	    $(PYTHON) -m babel.messages.frontend -q init -l es -i $$pot -o $$po; \
+	  fi; \
+	done
+	@echo "Translations: docs/locale/es/LC_MESSAGES"
+
+site-es: docs
+	rm -rf docs/_extra && mkdir -p docs/_extra
+	cp -r docs/build/html docs/_extra/doxygen
+	$(PYTHON) -m sphinx -b html -D language=es docs docs/_build/html-es
+	@echo "Site: docs/_build/html-es/index.html"
+
 check-unchanged:
 	./tests/check_code_unchanged.sh $(BASE)
 
@@ -101,4 +127,4 @@ clean:
 	rm -f cell src/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
 	rm -rf tests/salida tests/salida_golden docs/build docs/_build docs/_extra build-cov build-asan .pytest_cache
 
-.PHONY: test coverage sanitize bench docs site check-unchanged format-check clean ejercicio1 ejercicio2
+.PHONY: test coverage sanitize bench docs site translations site-es check-unchanged format-check clean ejercicio1 ejercicio2
