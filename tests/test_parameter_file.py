@@ -7,8 +7,9 @@ tests write parameters.txt by hand and compare that echo with what was written.
 import re
 
 import pytest
+import tifffile
 
-from cellid_testing import synth
+from cellid_testing import outputs, synth
 
 ECHO = {
     "max_split_over_minor": "max_dist_over_minor_axis",
@@ -72,6 +73,25 @@ def test_first_time_point_variants_are_read(run, images):
     _, log = read(run, images, "max_split_over_minor_t0 0.9\nmax_dist_over_waist_t0 3\n")
     assert "For first image: max_dist_over_waist=3.000000e+00" in log
     assert "For first image: max_dist_over_minor_axis=9.000000e-01" in log
+
+
+@pytest.mark.parametrize("line, first", [("max_dist_over_waist_t0 100", 87), ("max_split_over_minor_t0 0.1", 87),
+                                         ("max_dist_over_waist_t0 3", 100)])
+def test_first_time_point_variants_apply_to_the_first_image_only(run, data_dir, line, first):
+    """C99: on the real image (97 cells with the tutorial values), the _t0
+    variants change the splitting of the first bright field only; the same
+    image at the second time point gives the usual 97 cells."""
+    bf = tifffile.imread(data_dir / "real" / "BF_Position01_time01.tif")
+    fl = tifffile.imread(data_dir / "real" / "YFP_Position01_time01.tif")
+    text = ("max_split_over_minor 0.5\nmax_dist_over_waist 8\nmax_pixels_per_cell 2000\n"
+            "min_pixels_per_cell 75\nbackground_reject_factor 0.75\ntracking_comparison 0.2\n"
+            f"image_type brightfield\nbf_fl_mapping list\n{line}\n")
+    result = run({"BF_t1.tif": bf, "BF_t2.tif": bf.copy(), "FL_t1.tif": fl, "FL_t2.tif": fl.copy()},
+                 ["BF_t1.tif", "BF_t2.tif"], ["FL_t1.tif", "FL_t2.tif"], write_parameters_file=False,
+                 text_files={"parameters.txt": text})
+    assert result.returncode == 0, result.log
+    counts = outputs.read_out_all(result.out_all).groupby("t.frame").size()
+    assert list(counts) == [first, 97]
 
 
 @pytest.mark.parametrize("value, mode", [("list", "list"), ("lista", "list"), ("by_time", "time")])

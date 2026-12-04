@@ -26,6 +26,8 @@ differ from the previous release for the same inputs and parameters.
 - Parameter reference for the recombination parameters, verified on the nucleus example
   (C96-C98, P18, P19, B26): the order of `recombination_all_new_cells` and
   `recombination_fl_per_a_nucleus` changes the result.
+- Parameter reference for the outputs and the other parameters (C99, P20-P22, B27, B28),
+  which completes the reference of the 31 parameters.
 
 ### Fixed
 

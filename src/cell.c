@@ -640,6 +640,7 @@ int main(int argc, char *argv[]){
               n_recomb_cuts--;
             }
           }else if(strstr(line,"append_output")!=NULL){
+            //Without a number, itmp keeps the last whole number read (P20).
             sscanf(line,"%s %i",line2,&itmp);
             overall_id_offset=itmp;
           }else if(strstr(line,"nucleus_radius_1")!=NULL){
@@ -697,6 +698,9 @@ int main(int argc, char *argv[]){
     return 0;
   }
 
+  //Note (B28, docs/behavior.md): cells/ is created in the current folder and
+  //the images are written to "cells/" + the image path, so nothing is
+  //written when the lists name images with a folder.
   if(output_individual_cells==1){
       system("mkdir -p cells");
   }
@@ -848,6 +852,7 @@ int main(int argc, char *argv[]){
   }else{
       printf("    Append_output was requested with ID offset of %i.\n",overall_id_offset);
       printf("    Minimum offset is 0.\n");
+      //Exits with status 0 and no output (B27, docs/behavior.md).
       exit(0);
     }
 

@@ -154,3 +154,80 @@ def test_append_output_keeps_a_single_header(run, scene):
     rerun(result)
     lines = result.out_all.read_text().splitlines()
     assert sum(line.lstrip().startswith("cellID") for line in lines) == 1
+
+
+# --- Parameter reference: how the output parameters are read and what they
+# --- write (docs/user/parameters.md, "Outputs and others").
+
+
+def first_id(run, scene, parameters):
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"], parameters=parameters)
+    assert result.returncode == 0, result.log
+    return outputs.read_out_all(result.out_all)["cellID"].min()
+
+
+def test_append_output_offsets_the_cell_numbers(run, scene):
+    """append_output <n> adds n to every cellID (P20)."""
+    assert first_id(run, scene, dict(runner.DEFAULT_PARAMETERS, append_output=1000)) == 1000
+    assert first_id(run, scene, dict(runner.DEFAULT_PARAMETERS, append_output=0)) == 0
+
+
+def test_append_output_without_a_number_takes_the_last_number_read(run, scene):
+    """P20: written alone, append_output takes the last whole number read
+    before it (here min_pixels_per_cell 75); as the first line, 0."""
+    assert first_id(run, scene, dict(runner.DEFAULT_PARAMETERS, append_output=True)) == 75
+    assert first_id(run, scene, dict({"append_output": True}, **runner.DEFAULT_PARAMETERS)) == 0
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B27 (docs/behavior.md): a negative append_output offset stops Cell-ID "
+    "with exit status 0 and no output",
+)
+def test_a_negative_append_offset_is_reported_as_an_error(run, scene):
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, append_output=-5))
+    assert "Minimum offset is 0." in result.log
+    assert not result.out_all.exists()
+    assert result.returncode != 0
+
+
+def test_append_output_only_appends_out_all(run, scene):
+    """P21: out_all is appended; out_bf_fl_mapping and the -t masks are
+    rewritten and describe only the last run."""
+    result, table = segment(run, scene, "-t", append_output=0)
+    parameters = result.workdir / "parameters.txt"
+    parameters.write_text(parameters.read_text().replace("append_output 0", "append_output 1000"))
+    subprocess.run([str(result.binary), "-p", "parameters.txt", "-b", "bf.txt", "-f", "fl.txt",
+                    "-o", "out", "-t"], cwd=result.workdir, capture_output=True, check=True)
+    assert len(result.out_all.read_text().splitlines()) == 2 * (len(table) + 1)
+    assert len(outputs.read_mapping(result.mapping)) == 1
+    masks = outputs.read_masks(result.masks)
+    assert masks["cellID"].min() == 1000
+
+
+def test_paw_output_replaces_the_r_table(run, scene):
+    """C74: with paw_output, out_all has no header and five more parts are
+    written; the table read by R or Python is no longer there."""
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, paw_output=True))
+    assert result.returncode == 0, result.log
+    names = sorted(p.name for p in result.workdir.glob("out_all*"))
+    assert names == ["out_all"] + [f"out_all_part{i}" for i in range(2, 7)]
+    assert not result.out_all.read_text().lstrip().startswith("cellID")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B28 (docs/behavior.md): output_individual_cells writes to cells/ + the "
+    "image path, so nothing is written when the path has a directory",
+)
+def test_individual_cell_images_with_image_paths(run, scene):
+    bf, fl = scene
+    result = run({"images/BF.tif": bf, "images/FL.tif": fl}, ["images/BF.tif"], ["images/FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, output_individual_cells=True))
+    assert result.returncode == 0, result.log
+    assert list((result.workdir / "cells").rglob("*.tif"))
