@@ -1,0 +1,212 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) Cell-ID: Andrew Gordon and contributors (LGPL-2.1); docs:
+# pyCellID developers
+# This file is distributed under the same license as the cellid package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: cellid 1.5\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-04 01:30-0300\n"
+"PO-Revision-Date: 2026-12-04 01:25-0300\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: es\n"
+"Language-Team: es <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Image types"
+msgstr "Tipos de imagen"
+
+msgid ""
+"The `image_type` parameter says which kind of image is used **to find the"
+" cells** (the images in the `-b` list). Cell-ID looks for a word inside "
+"the value:"
+msgstr ""
+"El parámetro `image_type` indica qué tipo de imagen se usa **para "
+"encontrar las células** (las imágenes de la lista `-b`). Cell-ID busca "
+"una palabra dentro del valor:"
+
+msgid "The value contains"
+msgstr "El valor contiene"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Meant for"
+msgstr "Pensado para"
+
+msgid "`bright`"
+msgstr "`bright`"
+
+msgid "Bright field (default)"
+msgstr "Campo claro (por defecto)"
+
+msgid "Slightly defocused bright field"
+msgstr "Campo claro ligeramente desenfocado"
+
+msgid "`confocal`"
+msgstr "`confocal`"
+
+msgid "Confocal transmission"
+msgstr "Transmisión confocal"
+
+msgid "Transmitted-light image taken on a confocal"
+msgstr "Imagen de luz transmitida tomada en un confocal"
+
+msgid "`decon`"
+msgstr "`decon`"
+
+msgid "MetaMorph deconvolution"
+msgstr "Deconvolución de MetaMorph"
+
+msgid "Deconvolved image, bright cells on a dark background"
+msgstr "Imagen deconvolucionada, células claras sobre fondo oscuro"
+
+msgid "`hex`"
+msgstr "`hex`"
+
+msgid "Hexagonal grid"
+msgstr "Grilla hexagonal"
+
+msgid "Objects on a regular grid (not cells)"
+msgstr "Objetos en una grilla regular (no células)"
+
+msgid ""
+"If the value contains none of these words, **Cell-ID uses bright field "
+"without warning**. Check the log for *\"Searching … image for cells\"*."
+msgstr ""
+"Si el valor no contiene ninguna de estas palabras, **Cell-ID usa campo "
+"claro sin aviso**. Conviene buscar en el log *\"Searching … image for "
+"cells\"*."
+
+msgid "What changes"
+msgstr "Qué cambia"
+
+msgid "Step"
+msgstr "Paso"
+
+msgid "Bright field"
+msgstr "Campo claro"
+
+msgid "Deconvolution"
+msgstr "Deconvolución"
+
+msgid "Flattening (subtract the illumination plane, C17)"
+msgstr "Aplanado (restar el plano de iluminación, C17)"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "**No**"
+msgstr "**No**"
+
+msgid "No"
+msgstr "No"
+
+msgid "Threshold"
+msgstr "Umbral"
+
+msgid "mean ± factor × SD"
+msgstr "media ± factor × DE"
+
+msgid "Same as bright field"
+msgstr "Igual que campo claro"
+
+msgid "**Automatic search**"
+msgstr "**Búsqueda automática**"
+
+msgid "Pairing with fluorescence images"
+msgstr "Emparejamiento con las imágenes de fluorescencia"
+
+msgid "As `bf_fl_mapping` says"
+msgstr "Según indique `bf_fl_mapping`"
+
+msgid "**Always by order**"
+msgstr "**Siempre por orden**"
+
+msgid "Bright field and confocal transmission"
+msgstr "Campo claro y transmisión confocal"
+
+msgid ""
+"Both need the same kind of image: the inside of each cell brighter than "
+"the image mean plus `background_reject_factor` standard deviations, and "
+"its border darker than the mean minus that amount — bright cells with a "
+"dark ring around them."
+msgstr ""
+"Los dos necesitan el mismo tipo de imagen: el interior de cada célula más"
+" claro que la media de la imagen más `background_reject_factor` desvíos "
+"estándar, y su borde más oscuro que la media menos esa cantidad; es "
+"decir, células claras rodeadas por un anillo oscuro."
+
+msgid ""
+"Confocal transmission is the bright-field algorithm **without the "
+"flattening**. With even illumination both give the same cells (97 cells "
+"and median area 355 vs 354 on the real test images); with an illumination"
+" gradient of ±3000 levels, bright field still finds the 25 synthetic "
+"cells and confocal transmission finds 27 (2 false ones)."
+msgstr ""
+"La transmisión confocal es el algoritmo de campo claro **sin el "
+"aplanado**. Con iluminación pareja los dos dan las mismas células (97 "
+"células y área mediana de 355 contra 354 en las imágenes reales de los "
+"tests); con un gradiente de iluminación de ±3000 niveles, campo claro "
+"sigue encontrando las 25 células sintéticas y transmisión confocal "
+"encuentra 27 (2 falsas)."
+
+msgid "A real confocal experiment"
+msgstr "Un experimento confocal real"
+
+msgid ""
+"On a confocal transmission image (Zeiss LSM 800, 63×), the cells were "
+"**darker** than the background, with a bright halo (C18). With "
+"`confocal_transmission` and size limits for 63× (see "
+"[Parameters](parameters.md)), Cell-ID found only part of the cells and "
+"also segmented halos and fragments. Check the contours (`-t` or `-l`) "
+"before trusting the results of such images; how to segment them better is"
+" an open question (Q06)."
+msgstr ""
+"En una imagen de transmisión confocal (Zeiss LSM 800, 63×), las células "
+"eran **más oscuras** que el fondo, con un halo claro (C18). Con "
+"`confocal_transmission` y límites de tamaño para 63× (ver "
+"[Parámetros](parameters.md)), Cell-ID encontró solo parte de las células "
+"y además segmentó halos y fragmentos. Conviene revisar los contornos "
+"(`-t` o `-l`) antes de confiar en los resultados de imágenes así; cómo "
+"segmentarlas mejor es una pregunta abierta (Q06)."
+
+msgid ""
+"**Warning.** In this mode the search of regions writes past the end of an"
+" internal array (B20). Depending on the system, Cell-ID aborts (\"double "
+"free or corruption\") or runs with corrupted memory. Until it is fixed, "
+"do not rely on results of this mode."
+msgstr ""
+"**Advertencia.** En este modo, la búsqueda de regiones escribe más allá "
+"del final de un arreglo interno (B20). Según el sistema, Cell-ID aborta "
+"(\"double free or corruption\") o sigue con la memoria corrupta. Hasta "
+"que se corrija, no conviene confiar en los resultados de este modo."
+
+msgid ""
+"For images deconvolved outside Cell-ID, where cells are bright on a dark "
+"background with no ring. Instead of mean ± factor × SD, Cell-ID tries "
+"increasing thresholds (from 0.5 in steps of 10) and counts small (< 20 "
+"pixels) and normal (150–1000 pixels) background regions; it keeps the "
+"average of the threshold with the most small regions and the one with the"
+" best normal-to-small ratio. These numbers are fixed in the code, and "
+"`background_reject_factor` is not used. Images are always paired by list "
+"order. On a real bright field it finds no cells: it is not meant for "
+"images with a ring."
+msgstr ""
+"Para imágenes deconvolucionadas fuera de Cell-ID, donde las células son "
+"claras sobre fondo oscuro y no tienen anillo. En lugar de media ± factor "
+"× DE, Cell-ID prueba umbrales crecientes (desde 0,5 en pasos de 10) y "
+"cuenta las regiones de fondo pequeñas (< 20 píxeles) y normales (150–1000"
+" píxeles); se queda con el promedio entre el umbral con más regiones "
+"pequeñas y el de mejor relación entre normales y pequeñas. Estos números "
+"están fijos en el código, y `background_reject_factor` no se usa. Las "
+"imágenes siempre se emparejan por el orden de las listas. En un campo "
+"claro real no encuentra células: no está pensado para imágenes con "
+"anillo."
+

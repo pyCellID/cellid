@@ -169,6 +169,20 @@ developer guide (`docs/developer/`); Read the Docs builds it from `.readthedocs.
 Pages are Markdown (MyST). Write user pages for biologists: what to do and what to expect,
 with the catalogue codes (B, C, P) as evidence.
 
+The home page and the user guide are also published in Spanish, from the translation
+files in `docs/locale/es/LC_MESSAGES` (one `.po` file per page; the developer guide stays
+in English). When you change an English page:
+
+1. `make translations` updates the `.po` files: each new or changed paragraph appears
+   with an empty or `fuzzy` translation, and stays in English on the Spanish site until
+   it is translated.
+2. Translate those entries (`msgstr`) and remove the `fuzzy` mark. The Spanish pages are
+   written in a neutral, impersonal register ("conviene revisar el log").
+3. `make site-es` builds the Spanish site (`docs/_build/html-es/index.html`) to check it.
+
+Read the Docs builds the Spanish site as a translation project (`/es/`), from the same
+`.readthedocs.yaml`.
+
 ## Code style (new code)
 
 - C11 (`-std=c11`), compiled with `-Wall -Wextra` and no warnings.

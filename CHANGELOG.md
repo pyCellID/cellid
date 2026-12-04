@@ -34,6 +34,8 @@ differ from the previous release for the same inputs and parameters.
   makes recombination crash with images in a folder.
 - Column reference of `out_all` in "Reading the results", with the shape, volume and
   local-background columns verified on synthetic cells of known size (C35-C38).
+- Spanish translation of the home page and the user guide (`docs/locale/es`), published
+  by Read the Docs under `/es/`; `make translations` and `make site-es`.
 
 ### Fixed
 

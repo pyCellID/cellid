@@ -1,0 +1,555 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) Cell-ID: Andrew Gordon and contributors (LGPL-2.1); docs:
+# pyCellID developers
+# This file is distributed under the same license as the cellid package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: cellid 1.5\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-04 01:30-0300\n"
+"PO-Revision-Date: 2026-12-04 01:25-0300\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: es\n"
+"Language-Team: es <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Reading the results"
+msgstr "Leer los resultados"
+
+msgid "The files"
+msgstr "Los archivos"
+
+msgid "With `-o results/out`, a run writes:"
+msgstr "Con `-o results/out`, una ejecución escribe:"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Written"
+msgstr "Cuándo"
+
+msgid "Contents"
+msgstr "Contenido"
+
+msgid "`results/out_all`"
+msgstr "`results/out_all`"
+
+msgid "Always"
+msgstr "Siempre"
+
+msgid "The measurements, one row per cell, time point and channel"
+msgstr "Las mediciones, una fila por célula, tiempo y canal"
+
+msgid "`results/out_bf_fl_mapping`"
+msgstr "`results/out_bf_fl_mapping`"
+
+msgid "Which image got which channel and time point"
+msgstr "Qué canal y qué tiempo recibió cada imagen"
+
+msgid "`results/out_all_masks.tsv.gz`"
+msgstr "`results/out_all_masks.tsv.gz`"
+
+msgid "With `-t`"
+msgstr "Con `-t`"
+
+msgid "The contour and interior pixels of every cell"
+msgstr "Los píxeles del contorno y del interior de cada célula"
+
+msgid "`….tif.out.tif`, next to each input image"
+msgstr "`….tif.out.tif`, junto a cada imagen de entrada"
+
+msgid ""
+"A copy of the image with the contours drawn; for the bright field, the "
+"cells encoded as `-l`, `-i`, `-w` or `-m` say"
+msgstr ""
+"Una copia de la imagen con los contornos dibujados; en el campo claro, "
+"las células codificadas según `-l`, `-i`, `-w` o `-m`"
+
+msgid "`COMBINE_….out.tif`, in the current folder"
+msgstr "`COMBINE_….out.tif`, en la carpeta actual"
+
+msgid "With `do_recombination`"
+msgstr "Con `do_recombination`"
+
+msgid ""
+"The contours after merging buds; with images in a folder Cell-ID crashes "
+"instead (B29)"
+msgstr ""
+"Los contornos después de fusionar los brotes; con las imágenes en una "
+"carpeta, Cell-ID se cae en su lugar (B29)"
+
+msgid "`time_of_t0.txt`, in the current folder"
+msgstr "`time_of_t0.txt`, en la carpeta actual"
+
+msgid "With `-z`"
+msgstr "Con `-z`"
+
+msgid "The time of the first image (C09)"
+msgstr "La hora de la primera imagen (C09)"
+
+msgid "`cells/`, in the current folder"
+msgstr "`cells/`, en la carpeta actual"
+
+msgid "With `output_individual_cells`"
+msgstr "Con `output_individual_cells`"
+
+msgid "One small image per cell (B28)"
+msgstr "Una imagen pequeña por célula (B28)"
+
+msgid ""
+"The log, which Cell-ID prints to the screen, is worth saving too (`> "
+"results/log.txt`): [How Cell-ID runs](running.md) explains what it says."
+msgstr ""
+"También conviene guardar el log, que Cell-ID muestra en pantalla (`> "
+"results/log.txt`): [Cómo funciona Cell-ID](running.md) explica qué dice."
+
+msgid "`out_bf_fl_mapping`"
+msgstr "`out_bf_fl_mapping`"
+
+msgid "One row per fluorescence image, in the order of the lists:"
+msgstr "Una fila por imagen de fluorescencia, en el orden de las listas:"
+
+msgid "Column"
+msgstr "Columna"
+
+msgid "Meaning"
+msgstr "Significado"
+
+msgid "`fluor`"
+msgstr "`fluor`"
+
+msgid "The fluorescence image"
+msgstr "La imagen de fluorescencia"
+
+msgid "`flag`"
+msgstr "`flag`"
+
+msgid "Its channel number, as in the `flag` column of `out_all`"
+msgstr "Su número de canal, como en la columna `flag` de `out_all`"
+
+msgid "`t.frame`"
+msgstr "`t.frame`"
+
+msgid "Its time point, from 0"
+msgstr "Su tiempo, desde 0"
+
+msgid "`bright`"
+msgstr "`bright`"
+
+msgid "The bright-field image used to find the cells"
+msgstr "La imagen de campo claro usada para encontrar las células"
+
+msgid "`bf.as.fl`"
+msgstr "`bf.as.fl`"
+
+msgid ""
+"1 for the rows of the bright field measured as a channel "
+"(`treat_brightfield_as_fluorescence_also`)"
+msgstr ""
+"1 en las filas del campo claro medido como un canal "
+"(`treat_brightfield_as_fluorescence_also`)"
+
+msgid ""
+"Use it to name the channels in `out_all`, as in step 8 of the "
+"[tutorial](tutorial.md)."
+msgstr ""
+"Sirve para ponerles nombre a los canales de `out_all`, como en el paso 8 "
+"del [tutorial](tutorial.md)."
+
+msgid "`out_all`"
+msgstr "`out_all`"
+
+msgid ""
+"One row per cell, per time point and per fluorescence channel (`flag`), "
+"with 56 columns. Areas are in pixels, volumes in cubic pixels and "
+"fluorescence in the units of the image: multiply by the pixel size (or "
+"its square or cube) to get microns. Sums are raw: **subtract the "
+"background yourself**, for example `f.tot - f.bg * a.tot`."
+msgstr ""
+"Una fila por célula, por tiempo y por canal de fluorescencia (`flag`), "
+"con 56 columnas. Las áreas están en píxeles, los volúmenes en píxeles "
+"cúbicos y la fluorescencia en las unidades de la imagen: para pasar a "
+"micrones hay que multiplicar por el tamaño del píxel (o por su cuadrado o"
+" su cubo). Las sumas son crudas: **el fondo se resta aparte**, por "
+"ejemplo `f.tot - f.bg * a.tot`."
+
+msgid "Which cell, when, which channel"
+msgstr "Qué célula, cuándo, qué canal"
+
+msgid "`cellID`"
+msgstr "`cellID`"
+
+msgid "The cell's number, kept through the time points while it is tracked"
+msgstr ""
+"El número de la célula, que se conserva en los distintos tiempos mientras"
+" se la sigue"
+
+msgid "The time point, from 0"
+msgstr "El tiempo, desde 0"
+
+msgid "`time`"
+msgstr "`time`"
+
+msgid ""
+"Seconds since the first image when pairing by time; 0 with `bf_fl_mapping"
+" list` (C01)"
+msgstr ""
+"Segundos desde la primera imagen al emparejar por hora; 0 con "
+"`bf_fl_mapping list` (C01)"
+
+msgid "The channel ([`out_bf_fl_mapping`](#out-bf-fl-mapping) says which)"
+msgstr "El canal (lo indica [`out_bf_fl_mapping`](#out-bf-fl-mapping))"
+
+msgid "Position and shape, from the bright field"
+msgstr "Posición y forma, del campo claro"
+
+msgid "The same in the rows of every channel of a cell."
+msgstr "Iguales en las filas de todos los canales de una célula."
+
+msgid "`xpos`, `ypos`"
+msgstr "`xpos`, `ypos`"
+
+msgid ""
+"The centre of the cell's pixels, rounded to a whole pixel; `-999 - "
+"(mother's cellID)` for merged buds (C91)"
+msgstr ""
+"El centro de los píxeles de la célula, redondeado a un píxel entero; "
+"`-999 - (cellID de la madre)` en los brotes fusionados (C91)"
+
+msgid "`num.pix`"
+msgstr "`num.pix`"
+
+msgid ""
+"Pixels inside the contour; the size limits (`min_pixels_per_cell`, "
+"`max_pixels_per_cell`) apply to it"
+msgstr ""
+"Píxeles dentro del contorno; los límites de tamaño "
+"(`min_pixels_per_cell`, `max_pixels_per_cell`) se aplican a este valor"
+
+msgid "`a.tot`"
+msgstr "`a.tot`"
+
+msgid ""
+"Pixels summed in `f.tot`: the same as `num.pix`, since cells touching the"
+" edge are discarded (C38, C13). It includes about half of the dark ring "
+"(C22)"
+msgstr ""
+"Píxeles sumados en `f.tot`: los mismos que `num.pix`, porque las células "
+"que tocan el borde se descartan (C38, C13). Incluye aproximadamente la "
+"mitad del anillo oscuro (C22)"
+
+msgid "`perim`"
+msgstr "`perim`"
+
+#, python-format
+msgid "Perimeter, within 2% on circles (C30)"
+msgstr "Perímetro, con un margen del 2% en círculos (C30)"
+
+msgid "`maj.axis`, `min.axis`"
+msgstr "`maj.axis`, `min.axis`"
+
+msgid "Length and width: whole diameters, not radii (C35)"
+msgstr "Largo y ancho: diámetros completos, no radios (C35)"
+
+msgid "`fft.stat`"
+msgstr "`fft.stat`"
+
+msgid ""
+"Irregularity of the contour: about 0.02 for circles, 0.24–0.27 for "
+"elongated or budding cells (C31, C34)"
+msgstr ""
+"Irregularidad del contorno: alrededor de 0,02 en círculos y de 0,24–0,27 "
+"en células alargadas o con brote (C31, C34)"
+
+msgid "`rot.vol`"
+msgstr "`rot.vol`"
+
+#, python-format
+msgid ""
+"Volume, taking the cell as a solid of revolution: within 7% of a prolate "
+"spheroid on 2:1 ellipses, 5–12% low on circles (C36). **The best estimate"
+" for elongated cells**"
+msgstr ""
+"Volumen, tomando la célula como un sólido de revolución: dentro del 7% de"
+" un esferoide alargado en elipses 2:1, entre 5% y 12% por debajo en "
+"círculos (C36). **La mejor estimación para células alargadas**"
+
+msgid "`con.vol`"
+msgstr "`con.vol`"
+
+#, python-format
+msgid ""
+"Volume from the distance of each pixel to the contour: within 3% of a "
+"sphere on circles, 20–40% high on 2:1 ellipses (C36)"
+msgstr ""
+"Volumen a partir de la distancia de cada píxel al contorno: dentro del 3%"
+" de una esfera en círculos, entre 20% y 40% por encima en elipses 2:1 "
+"(C36)"
+
+msgid "`sphere.vol`"
+msgstr "`sphere.vol`"
+
+#, python-format
+msgid ""
+"Volume from overlapping spheres: 1–8% high on circles, 8–25% high on 2:1 "
+"ellipses (C36)"
+msgstr ""
+"Volumen a partir de esferas superpuestas: entre 1% y 8% por encima en "
+"círculos, entre 8% y 25% por encima en elipses 2:1 (C36)"
+
+msgid "`a.surf`"
+msgstr "`a.surf`"
+
+#, python-format
+msgid "Surface, within about 11% of a sphere's on circles (C36)"
+msgstr ""
+"Superficie, dentro de un 11% aproximado de la de una esfera en círculos "
+"(C36)"
+
+msgid "Fluorescence of the cell"
+msgstr "Fluorescencia de la célula"
+
+msgid "`f.tot`"
+msgstr "`f.tot`"
+
+msgid "Sum of the fluorescence over the `a.tot` pixels"
+msgstr "Suma de la fluorescencia sobre los `a.tot` píxeles"
+
+msgid "`f.tot.p1`, `a.tot.p1`"
+msgstr "`f.tot.p1`, `a.tot.p1`"
+
+msgid "The same with the contour moved 1 pixel outwards"
+msgstr "Lo mismo con el contorno desplazado 1 píxel hacia afuera"
+
+msgid "`f.tot.m1` … `f.tot.m3`, `a.tot.m1` … `a.tot.m3`"
+msgstr "`f.tot.m1` … `f.tot.m3`, `a.tot.m1` … `a.tot.m3`"
+
+msgid ""
+"The same with the contour moved 1, 2 and 3 pixels inwards, away from the "
+"dark ring (C32)"
+msgstr ""
+"Lo mismo con el contorno desplazado 1, 2 y 3 píxeles hacia adentro, lejos"
+" del anillo oscuro (C32)"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "`f.bg`"
+msgstr "`f.bg`"
+
+msgid ""
+"The most frequent value of the pixels outside every cell: one value per "
+"image, the same for all its cells. 0 when the background is perfectly "
+"uniform (B03)"
+msgstr ""
+"El valor más frecuente de los píxeles fuera de todas las células: un "
+"valor por imagen, igual para todas sus células. Vale 0 cuando el fondo es"
+" perfectamente uniforme (B03)"
+
+msgid "`f.local.bg`"
+msgstr "`f.local.bg`"
+
+msgid ""
+"Mean fluorescence on a line 5 pixels outside the contour, leaving out "
+"pixels of other cells (C37)"
+msgstr ""
+"Fluorescencia media sobre una línea 5 píxeles por fuera del contorno, sin"
+" contar los píxeles de otras células (C37)"
+
+msgid "`a.local`, `a.local.bg`"
+msgstr "`a.local`, `a.local.bg`"
+
+msgid "Pixels of that line, and those used for `f.local.bg`"
+msgstr "Píxeles de esa línea, y los usados para `f.local.bg`"
+
+msgid "`f.local2.bg`, `a.local2`, `a.local2.bg`"
+msgstr "`f.local2.bg`, `a.local2`, `a.local2.bg`"
+
+msgid "The same on a line half the minor axis outside the contour"
+msgstr ""
+"Lo mismo sobre una línea a media distancia del eje menor por fuera del "
+"contorno"
+
+msgid ""
+"On the real YFP image, `f.local.bg` is a median 12 units above `f.bg`: "
+"the background next to the cells is a little brighter than the rest."
+msgstr ""
+"En la imagen real de YFP, `f.local.bg` queda una mediana de 12 unidades "
+"por encima de `f.bg`: el fondo junto a las células es un poco más claro "
+"que el resto."
+
+msgid "Nucleus and vacuole"
+msgstr "Núcleo y vacuola"
+
+msgid "`xpos.nucl`, `ypos.nucl`"
+msgstr "`xpos.nucl`, `ypos.nucl`"
+
+msgid "Where the nucleus was placed"
+msgstr "Dónde se ubicó el núcleo"
+
+msgid "`f.nucl`, `a.nucl`"
+msgstr "`f.nucl`, `a.nucl`"
+
+msgid "Fluorescence and area of the disc of `nucleus_radius_3` around it"
+msgstr "Fluorescencia y área del disco de `nucleus_radius_3` a su alrededor"
+
+msgid "`f.nucl1` … `f.nucl6`, `a.nucl1` … `a.nucl6`"
+msgstr "`f.nucl1` … `f.nucl6`, `a.nucl1` … `a.nucl6`"
+
+msgid "The six discs, `nucleus_radius_1` to `_6`"
+msgstr "Los seis discos, de `nucleus_radius_1` a `_6`"
+
+msgid "`f.nucl.tag1` … `f.nucl.tag6`"
+msgstr "`f.nucl.tag1` … `f.nucl.tag6`"
+
+msgid "The same discs on the third image, when there is one"
+msgstr "Los mismos discos sobre la tercera imagen, cuando la hay"
+
+msgid "`a.vacuole`, `f.vacuole`"
+msgstr "`a.vacuole`, `f.vacuole`"
+
+msgid ""
+"The darkest region inside the cell; always found on noisy images, also "
+"without a vacuole (C58)"
+msgstr ""
+"La región más oscura dentro de la célula; en imágenes con ruido siempre "
+"se encuentra, también sin vacuola (C58)"
+
+msgid ""
+"[Measuring the nucleus](nucleus.md) explains how the nucleus is placed "
+"and measured."
+msgstr "[Medir el núcleo](nucleus.md) explica cómo se ubica y se mide el núcleo."
+
+msgid "Things to know before analysing it"
+msgstr "Para tener en cuenta antes de analizarla"
+
+msgid ""
+"**Recombined buds stay in the table** (C91): with `do_recombination`, a "
+"bud merged into its mother keeps its row, marked by `xpos = ypos = -999 -"
+" (mother's cellID)`. Drop rows with negative `xpos`, or the bud is "
+"counted twice."
+msgstr ""
+"**Los brotes recombinados quedan en la tabla** (C91): con "
+"`do_recombination`, un brote fusionado con su madre conserva su fila, "
+"marcada con `xpos = ypos = -999 - (cellID de la madre)`. Hay que "
+"descartar las filas con `xpos` negativo, o el brote se cuenta dos veces."
+
+msgid ""
+"**`a.tot` includes about half of the dark ring** around the cell: it is "
+"12–18% larger than the bright interior (C22)."
+msgstr ""
+"**`a.tot` incluye aproximadamente la mitad del anillo oscuro** alrededor "
+"de la célula: es entre 12% y 18% mayor que el interior claro (C22)."
+
+msgid ""
+"**`perim`, `maj.axis` and `min.axis` come from 128 rays** from the centre"
+" (C30); they can be distorted on concave cells."
+msgstr ""
+"**`perim`, `maj.axis` y `min.axis` salen de 128 rayos** desde el centro "
+"(C30); pueden distorsionarse en células cóncavas."
+
+msgid ""
+"**`fft.stat`** is about 0.02 for round cells and 0.24–0.27 for elongated "
+"or budding ones (C34): the usual filter `fft.stat < 0.3` only removes "
+"very irregular objects."
+msgstr ""
+"**`fft.stat`** vale alrededor de 0,02 en células redondas y 0,24–0,27 en "
+"las alargadas o con brote (C34): el filtro habitual `fft.stat < 0.3` solo"
+" quita objetos muy irregulares."
+
+msgid ""
+"**`a.vacuole` and `f.vacuole`** always report the darkest region of noisy"
+" cells, even when there is no vacuole (C58)."
+msgstr ""
+"**`a.vacuole` y `f.vacuole`** siempre informan la región más oscura de "
+"las células con ruido, aunque no haya vacuola (C58)."
+
+msgid "**`f.bg`** is 0 if the background is perfectly uniform (B03)."
+msgstr "**`f.bg`** vale 0 si el fondo es perfectamente uniforme (B03)."
+
+msgid "**`time`** is 0 with `bf_fl_mapping list`."
+msgstr "**`time`** vale 0 con `bf_fl_mapping list`."
+
+msgid "Channels (`flag`)"
+msgstr "Canales (`flag`)"
+
+msgid ""
+"The channel number of each fluorescence image is decided by the **first "
+"three letters of its file name** (C02): name images `YFP_…`, `CFP_…`, and"
+" check `out_bf_fl_mapping`, which records which file got which flag. A "
+"channel listed for the first time after a repeated one can get the number"
+" of another channel (B02)."
+msgstr ""
+"El número de canal de cada imagen de fluorescencia lo deciden las **tres "
+"primeras letras del nombre de su archivo** (C02): conviene nombrar las "
+"imágenes `YFP_…`, `CFP_…` y revisar `out_bf_fl_mapping`, que registra qué"
+" flag recibió cada archivo. Un canal que aparece por primera vez en la "
+"lista después de uno repetido puede recibir el número de otro canal "
+"(B02)."
+
+msgid "Masks"
+msgstr "Máscaras"
+
+msgid ""
+"`-t` writes the contour and interior pixels of each cell to "
+"`out_all_masks.tsv.gz` (one interior pixel per cell is missing, B12). In "
+"the bright-field `.out.tif`:"
+msgstr ""
+"`-t` escribe los píxeles del contorno y del interior de cada célula en "
+"`out_all_masks.tsv.gz` (falta un píxel del interior por célula, B12). En "
+"el `.out.tif` de campo claro:"
+
+msgid "Option"
+msgstr "Opción"
+
+msgid "What the image holds"
+msgstr "Qué contiene la imagen"
+
+msgid "none"
+msgstr "ninguna"
+
+msgid ""
+"The image in 8 bits, with the contours drawn (`-l` is off by default, "
+"despite the help, B13)"
+msgstr ""
+"La imagen en 8 bits, con los contornos dibujados (`-l` está desactivada "
+"por defecto, aunque la ayuda diga lo contrario, B13)"
+
+msgid "`-l`"
+msgstr "`-l`"
+
+msgid ""
+"The image in 16 bits; each contour has the value `65535 - cellID - 1` "
+"(C70)"
+msgstr ""
+"La imagen en 16 bits; cada contorno tiene el valor `65535 - cellID - 1` "
+"(C70)"
+
+msgid "`-i`"
+msgstr "`-i`"
+
+msgid "The same for the contour and the interior (C71)"
+msgstr "Lo mismo para el contorno y el interior (C71)"
+
+msgid "`-i -w`"
+msgstr "`-i -w`"
+
+msgid ""
+"The interior lowered by an offset (5000 by default), to tell it from the "
+"contour (C71)"
+msgstr ""
+"El interior rebajado en un desplazamiento (5000 por defecto), para "
+"distinguirlo del contorno (C71)"
+
+msgid "`-m`"
+msgstr "`-m`"
+
+msgid "Only the masks, without the image (C72)"
+msgstr "Solo las máscaras, sin la imagen (C72)"
+

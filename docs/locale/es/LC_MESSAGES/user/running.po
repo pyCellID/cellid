@@ -1,0 +1,367 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) Cell-ID: Andrew Gordon and contributors (LGPL-2.1); docs:
+# pyCellID developers
+# This file is distributed under the same license as the cellid package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: cellid 1.5\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-04 01:30-0300\n"
+"PO-Revision-Date: 2026-12-04 01:25-0300\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: es\n"
+"Language-Team: es <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "How Cell-ID runs"
+msgstr "Cómo funciona Cell-ID"
+
+msgid ""
+"What you give Cell-ID, what it does with each image, and what it writes "
+"at each step. The log lines quoted here are the ones of the "
+"[tutorial](tutorial.md); follow them in your own `log.txt` to see where a"
+" run went wrong."
+msgstr ""
+"Qué recibe Cell-ID, qué hace con cada imagen y qué escribe en cada paso. "
+"Las líneas del log citadas aquí son las del [tutorial](tutorial.md); "
+"seguirlas en el propio `log.txt` permite ver dónde falló una ejecución."
+
+msgid "What you give it"
+msgstr "Qué recibe"
+
+msgid "Everything comes from the command line and from files it names:"
+msgstr "Todo llega por la línea de comandos y por los archivos que esta nombra:"
+
+msgid "Option"
+msgstr "Opción"
+
+msgid "What it names"
+msgstr "Qué indica"
+
+msgid "If it is missing"
+msgstr "Si falta"
+
+msgid "`-p`"
+msgstr "`-p`"
+
+msgid "The [parameters](parameters.md) file"
+msgstr "El archivo de [parámetros](parameters.md)"
+
+msgid ""
+"Cell-ID reads `parameters.txt` in the current folder; if there is none, "
+"it uses its own values without warning (B05, P10)"
+msgstr ""
+"Cell-ID lee `parameters.txt` en la carpeta actual; si no existe, usa sus "
+"propios valores sin aviso (B05, P10)"
+
+msgid "`-b`"
+msgstr "`-b`"
+
+msgid "The list of bright-field images, used to **find** the cells"
+msgstr ""
+"La lista de imágenes de campo claro, que se usan para **encontrar** las "
+"células"
+
+msgid "Stops with exit code 7 and *\"Couldnt open file (null).\"*"
+msgstr "Termina con el código de salida 7 y *\"Couldnt open file (null).\"*"
+
+msgid "`-f`"
+msgstr "`-f`"
+
+msgid "The list of fluorescence images, used to **measure** the cells"
+msgstr ""
+"La lista de imágenes de fluorescencia, que se usan para **medir** las "
+"células"
+
+msgid "The same"
+msgstr "Lo mismo"
+
+msgid "`-o`"
+msgstr "`-o`"
+
+msgid "The prefix of the output files: `results/out` writes `results/out_all`…"
+msgstr ""
+"El prefijo de los archivos de salida: `results/out` escribe "
+"`results/out_all`…"
+
+msgid "Writes `Output_all`… in the current folder"
+msgstr "Escribe `Output_all`… en la carpeta actual"
+
+msgid "`-g`"
+msgstr "`-g`"
+
+msgid ""
+"The list of third images, to place the nucleus ([Measuring the "
+"nucleus](nucleus.md))"
+msgstr ""
+"La lista de terceras imágenes, para ubicar el núcleo ([Medir el "
+"núcleo](nucleus.md))"
+
+msgid "No third image"
+msgstr "Sin tercera imagen"
+
+msgid "`-D`, `-F`"
+msgstr "`-D`, `-F`"
+
+msgid "**Lists** of dark and flat images, not images (B06)"
+msgstr "**Listas** de imágenes de oscuridad y de campo plano, no imágenes (B06)"
+
+msgid "Reads `dark.txt` and `flat.txt` in the current folder, if they exist"
+msgstr "Lee `dark.txt` y `flat.txt` en la carpeta actual, si existen"
+
+msgid "`-l`, `-i`, `-w`, `-m`"
+msgstr "`-l`, `-i`, `-w`, `-m`"
+
+msgid ""
+"How cells are encoded in the bright-field `.out.tif` ([Reading the "
+"results](outputs.md#masks))"
+msgstr ""
+"Cómo se codifican las células en el `.out.tif` de campo claro ([Leer los "
+"resultados](outputs.md#masks))"
+
+msgid "Plain 8-bit annotated images; `-l` is off, despite the help (B13)"
+msgstr ""
+"Imágenes anotadas simples de 8 bits; `-l` está desactivada, aunque la "
+"ayuda diga lo contrario (B13)"
+
+msgid "`-t`"
+msgstr "`-t`"
+
+msgid "Write the contour and interior pixels of every cell to a mask file"
+msgstr ""
+"Escribir los píxeles del contorno y del interior de cada célula en un "
+"archivo de máscaras"
+
+msgid "No mask file"
+msgstr "Sin archivo de máscaras"
+
+msgid "`-z`"
+msgstr "`-z`"
+
+msgid "Write `time_of_t0.txt` with the time of the first image (C09)"
+msgstr "Escribir `time_of_t0.txt` con la hora de la primera imagen (C09)"
+
+msgid "Not written"
+msgstr "No se escribe"
+
+msgid ""
+"The lists hold one image path per line, without spaces (C05). Line *n* of"
+" `bf.txt` goes with line *n* of `fl.txt` (with `bf_fl_mapping list`, "
+"C01), so each bright-field image is repeated once per fluorescence "
+"channel. The folder of `-o` must exist: otherwise Cell-ID stops with exit"
+" code 7 at the end, after having done all the work (C06)."
+msgstr ""
+"Las listas tienen una ruta de imagen por línea, sin espacios (C05). La "
+"línea *n* de `bf.txt` va con la línea *n* de `fl.txt` (con `bf_fl_mapping"
+" list`, C01), así que cada imagen de campo claro se repite una vez por "
+"canal de fluorescencia. La carpeta de `-o` debe existir: si no, Cell-ID "
+"termina con el código de salida 7 al final, después de haber hecho todo "
+"el trabajo (C06)."
+
+msgid "What it does"
+msgstr "Qué hace"
+
+msgid "1. Read the settings"
+msgstr "1. Leer la configuración"
+
+msgid "Cell-ID reads the parameters and echoes the values it will use:"
+msgstr "Cell-ID lee los parámetros y repite los valores que va a usar:"
+
+msgid ""
+"**Check this block**: a misspelt parameter does not appear, and its "
+"default is used without warning (B04)."
+msgstr ""
+"**Conviene revisar este bloque**: un parámetro mal escrito no aparece, y "
+"se usa su valor por defecto sin aviso (B04)."
+
+msgid "2. Read the lists and number the channels"
+msgstr "2. Leer las listas y numerar los canales"
+
+msgid ""
+"Each fluorescence image gets a channel number, the `flag`, from the first"
+" three letters of its file name (C02):"
+msgstr ""
+"Cada imagen de fluorescencia recibe un número de canal, el `flag`, según "
+"las tres primeras letras del nombre de su archivo (C02):"
+
+msgid ""
+"Then *\"dark.txt not found\"* and *\"flat.txt not found\"* say that no "
+"corrections are used."
+msgstr ""
+"Después, *\"dark.txt not found\"* y *\"flat.txt not found\"* indican que "
+"no se usan correcciones."
+
+msgid "3. Go through the fluorescence images, in order"
+msgstr "3. Recorrer las imágenes de fluorescencia, en orden"
+
+msgid ""
+"Each fluorescence image is a block that starts with *\"New Fluorescence "
+"image: …\"*. In it:"
+msgstr ""
+"Cada imagen de fluorescencia es un bloque que empieza con *\"New "
+"Fluorescence image: …\"*. En él:"
+
+msgid ""
+"**Corrections.** Dark and flat images, if any, are applied to the "
+"fluorescence image."
+msgstr ""
+"**Correcciones.** Las imágenes de oscuridad y de campo plano, si las hay,"
+" se aplican a la imagen de fluorescencia."
+
+msgid ""
+"**Find the cells, if the bright field changed.** When the line has a new "
+"bright-field image (*\"Doing new cell search.\"*, *\"New brightfield "
+"image: …\"*), Cell-ID segments it: it flattens the illumination, takes as"
+" cell the pixels brighter than the mean by `background_reject_factor` "
+"standard deviations and as border those darker by the same amount, splits"
+" pinched regions and drops regions outside the size limits "
+"([Parameters](parameters.md)). The log gives the number of cells found: "
+"*\"Total this time=97.\"* When the bright field is the same as in the "
+"previous line, the cells already found are reused."
+msgstr ""
+"**Encontrar las células, si cambió el campo claro.** Cuando la línea trae"
+" una imagen de campo claro nueva (*\"Doing new cell search.\"*, *\"New "
+"brightfield image: …\"*), Cell-ID la segmenta: aplana la iluminación, "
+"toma como célula los píxeles más claros que la media en "
+"`background_reject_factor` desvíos estándar y como borde los más oscuros "
+"en la misma cantidad, divide las regiones con estrechamientos y descarta "
+"las regiones fuera de los límites de tamaño "
+"([Parámetros](parameters.md)). El log da la cantidad de células "
+"encontradas: *\"Total this time=97.\"* Cuando el campo claro es el mismo "
+"que en la línea anterior, se reutilizan las células ya encontradas."
+
+msgid "**Align**, if asked ([Parameters](parameters.md#alignment))."
+msgstr "**Alinear**, si se pidió ([Parámetros](parameters.md#alignment))."
+
+msgid ""
+"**Measure.** In the fluorescence image, Cell-ID measures the background "
+"outside the cells (*\"Background in non-cells at time t=0 is "
+"3.215192e+02\"*, where `t` counts fluorescence images, not time points), "
+"places the nucleus of each cell ([Measuring the nucleus](nucleus.md)) and"
+" sums the fluorescence of each cell: *\"Number found: 97\"*."
+msgstr ""
+"**Medir.** En la imagen de fluorescencia, Cell-ID mide el fondo fuera de "
+"las células (*\"Background in non-cells at time t=0 is 3.215192e+02\"*, "
+"donde `t` cuenta imágenes de fluorescencia, no tiempos), ubica el núcleo "
+"de cada célula ([Medir el núcleo](nucleus.md)) y suma la fluorescencia de"
+" cada célula: *\"Number found: 97\"*."
+
+msgid ""
+"**Track**, after a new cell search: the new cells are compared with those"
+" of the previous time point (*\"Comparing new cells to known cells.\"*). "
+"Cell-ID first finds the shift of the whole field (*\"Offset from previous"
+" image: (0,-1).\"*, P01), then gives each new cell the number of the cell"
+" it overlaps enough (`tracking_comparison`), or a new number. "
+"*\"Currently found total of 115 separate cells\"* counts all the numbers "
+"given so far."
+msgstr ""
+"**Seguir**, después de una búsqueda nueva de células: las células nuevas "
+"se comparan con las del tiempo anterior (*\"Comparing new cells to known "
+"cells.\"*). Cell-ID primero encuentra el desplazamiento de todo el campo "
+"(*\"Offset from previous image: (0,-1).\"*, P01) y después le da a cada "
+"célula nueva el número de la célula con la que se superpone lo suficiente"
+" (`tracking_comparison`), o un número nuevo. *\"Currently found total of "
+"115 separate cells\"* cuenta todos los números asignados hasta el "
+"momento."
+
+msgid ""
+"**Write the annotated images**: a copy of the fluorescence image, and of "
+"the bright field when it was new, with the contours drawn, **next to the "
+"input image**: *\"Writing found cells and data to output file "
+"images/YFP_Position01_time01.tif.out.tif.\"* An existing `.out.tif` is "
+"replaced. If it cannot be written (the folder is read-only, say), Cell-ID"
+" crashes (B29)."
+msgstr ""
+"**Escribir las imágenes anotadas**: una copia de la imagen de "
+"fluorescencia, y del campo claro cuando era nuevo, con los contornos "
+"dibujados, **junto a la imagen de entrada**: *\"Writing found cells and "
+"data to output file images/YFP_Position01_time01.tif.out.tif.\"* Un "
+"`.out.tif` existente se reemplaza. Si no se puede escribir (por ejemplo, "
+"porque la carpeta es de solo lectura), Cell-ID se cae (B29)."
+
+msgid "4. Write the results"
+msgstr "4. Escribir los resultados"
+
+msgid ""
+"If `do_recombination` is on, Cell-ID merges the buds of each time point "
+"before searching the next bright field, and those of the last one after "
+"the last image ([Parameters](parameters.md#recombination-of-buds); with "
+"images in a folder it crashes there, B29). Then it writes the tables: "
+"`out_all`, `out_bf_fl_mapping` and, with `-t`, the mask file ([Reading "
+"the results](outputs.md)). The log ends with *\"CellID is done!\"*, and "
+"the exit code is 0."
+msgstr ""
+"Si `do_recombination` está activado, Cell-ID fusiona los brotes de cada "
+"tiempo antes de buscar en el campo claro siguiente, y los del último "
+"tiempo después de la última imagen ([Parámetros](parameters.md"
+"#recombination-of-buds); con las imágenes en una carpeta, se cae en ese "
+"punto, B29). Después escribe las tablas: `out_all`, `out_bf_fl_mapping` "
+"y, con `-t`, el archivo de máscaras ([Leer los resultados](outputs.md)). "
+"El log termina con *\"CellID is done!\"*, y el código de salida es 0."
+
+msgid "When something goes wrong"
+msgstr "Cuando algo sale mal"
+
+msgid "The exit code says how the run ended (C06):"
+msgstr "El código de salida indica cómo terminó la ejecución (C06):"
+
+msgid "Exit code"
+msgstr "Código de salida"
+
+msgid "Meaning"
+msgstr "Significado"
+
+msgid "0"
+msgstr "0"
+
+msgid "Done (check the log anyway: most mistakes are silent)"
+msgstr ""
+"Terminó (igual conviene revisar el log: la mayoría de los errores no "
+"avisan)"
+
+msgid "3"
+msgstr "3"
+
+msgid "The two lists have different lengths"
+msgstr "Las dos listas tienen distinta longitud"
+
+msgid "4"
+msgstr "4"
+
+msgid "An image cannot be opened: missing, not a TIFF, or a path with a space"
+msgstr ""
+"No se puede abrir una imagen: falta, no es un TIFF o la ruta tiene un "
+"espacio"
+
+msgid "6"
+msgstr "6"
+
+msgid "Images of different sizes"
+msgstr "Imágenes de distinto tamaño"
+
+msgid "7"
+msgstr "7"
+
+msgid ""
+"A list or an output file cannot be opened: a missing `-b` or `-f`, or the"
+" folder of `-o` does not exist"
+msgstr ""
+"No se puede abrir una lista o un archivo de salida: falta `-b` o `-f`, o "
+"no existe la carpeta de `-o`"
+
+msgid ""
+"A run that crashes (B20, B29) ends with a signal instead of an exit code "
+"(in a shell, `echo $?` prints 139 for a segmentation fault). The last "
+"lines of the log say which image Cell-ID was working on."
+msgstr ""
+"Una ejecución que se cae (B20, B29) termina con una señal en lugar de un "
+"código de salida (en una terminal, `echo $?` muestra 139 para un "
+"*segmentation fault*). Las últimas líneas del log indican con qué imagen "
+"estaba trabajando Cell-ID."
+
