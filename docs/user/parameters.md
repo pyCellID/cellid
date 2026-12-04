@@ -3,8 +3,9 @@
 Cell-ID reads its settings from `parameters.txt`. It accepts 31 parameters; a typical run
 uses eight, the **basic parameters**. The others control the nucleus or switch on optional
 features (alignment, recombination, extra outputs), and are off unless written. This page
-describes the basic parameters and those of [the nucleus](#the-nucleus),
-[alignment](#alignment) and [recombination of buds](#recombination-of-buds).
+describes all of them: the basic parameters, [the nucleus](#the-nucleus),
+[alignment](#alignment), [recombination of buds](#recombination-of-buds) and
+[outputs and others](#outputs-and-others).
 
 Every statement here comes from reading the code and checking it with the test suite; the
 codes in brackets (P03, B04…) point to the [behaviour catalogue](../developer/behavior.md),
@@ -150,11 +151,16 @@ not enough.
 **How to write them.** Decimal numbers.
 
 **Combinations.** `max_dist_over_waist_t0` and `max_split_over_minor_t0` replace them for
-the first image only; Cell-ID reads and reports them, but their effect has not been
-measured yet.
+the first bright field only, for example when the first image has more clumps. On the
+example image (97 cells), `max_dist_over_waist_t0 100` or `max_split_over_minor_t0 0.1`
+leave 87 cells at the first time point and `max_dist_over_waist_t0 3` gives 100; the same
+image at the second time point gives 97 (C99). When fewer cells are split at the first
+time point, the pieces split later get new numbers: 10% of the cells at the second time
+point, in this example.
 
 **Evidence.** `test_parameters.py::test_fused_doublets_*`,
-`test_geometry.py::test_touching_cells_are_split`.
+`test_geometry.py::test_touching_cells_are_split`,
+`test_parameter_file.py::test_first_time_point_variants_apply_to_the_first_image_only`.
 
 ## `tracking_comparison`
 
@@ -525,9 +531,89 @@ the order of the channels can have the same effect; check the decisions under
 `test_the_order_of_the_recombination_lines_does_not_matter` (B26),
 `test_merged_buds_get_a_new_number_at_every_time_point`.
 
-## The other parameters
+## Outputs and others
 
-They switch on optional features and are documented as they are verified:
+These five parameters change what Cell-ID writes, or add a channel. All are off unless
+written.
 
-- **Outputs and others**: `paw_output`, `output_individual_cells`, `append_output`,
-  `treat_brightfield_as_fluorescence_also`, `fret`.
+| Parameter | What it does | Advice |
+| --- | --- | --- |
+| [`append_output`](#append-output) | Adds the rows to an existing `out_all`, with an offset on `cellID` | Use with a number; prefer separate output folders |
+| [`treat_brightfield_as_fluorescence_also`](#treat-brightfield-as-fluorescence-also) | Measures the bright field as one more channel | Safe |
+| [`paw_output`](#paw-output) | Writes `out_all` in the older PAW format, in six parts | Not for R or Python |
+| [`output_individual_cells`](#output-individual-cells) | Writes a small image of every cell | Only with image names without folders |
+| [`fret`](#fret) | Reads split images (two channels side by side) | Not verified |
+
+### `append_output`
+
+**What it does.** `append_output <n>`: the new rows are added at the end of an existing
+`out_all` instead of replacing it, and `n` is added to every `cellID`, so that the cells of
+two runs (two positions, say) have different numbers (C76, P20). `t.frame` starts again at
+0, and no column tells the runs apart: choose `n` above the largest `cellID` of the
+previous run. The log warns *"We're going to OVERWRITE output data"* and then *"All cells
+will be given ID offset 1000"*; despite the warning, it appends.
+
+**How to write it.** With a whole number. **Written alone, it takes the last whole number
+read before it** in the file (for example `min_pixels_per_cell`, so the cells start at 75),
+or 0 as the first line (P20). **A negative number stops Cell-ID with exit status 0 and no
+output** (B27): a script that checks the exit status sees no error.
+
+**What is appended.** Only `out_all`, and with the header line written again at each run
+(B14): remove it before reading. `out_bf_fl_mapping` and the `-t` masks are rewritten and
+describe only the last run (P21).
+
+**Advice.** Running each position into its own output folder and joining the tables
+afterwards is simpler and keeps every file consistent.
+
+**Evidence.** `test_outputs.py::test_append_output_adds_the_new_rows`,
+`test_append_output_offsets_the_cell_numbers`,
+`test_append_output_without_a_number_takes_the_last_number_read`,
+`test_a_negative_append_offset_is_reported_as_an_error` (B27),
+`test_append_output_only_appends_out_all`, `test_append_output_keeps_a_single_header` (B14).
+
+### `treat_brightfield_as_fluorescence_also`
+
+**What it does.** The bright field is measured as one more channel, once per time point,
+exactly as if it had been given as a fluorescence image (C57). It gets a flag of its own,
+after those of the fluorescence channels; in `out_bf_fl_mapping` its rows have
+`bf.as.fl = 1`. Useful to follow how the cells look in the bright field, for example their
+contrast.
+
+**Evidence.** `test_internal_structure.py::test_bright_field_can_be_measured_as_a_channel`,
+`test_bright_field_channel_once_per_time_point`.
+
+### `paw_output`
+
+**What it does.** Writes the measurements in the format of PAW, an older analysis program:
+the same numbers, without header, split into `out_all` and `out_all_part2` to
+`out_all_part6` (C74). **The table with header that R and Python read is no longer
+written.** Use it only if you need that format.
+
+**Evidence.** `test_outputs.py::test_paw_output_has_the_same_numbers`,
+`test_paw_output_replaces_the_r_table`.
+
+### `output_individual_cells`
+
+**What it does.** Writes a cropped 8-bit image of every cell, for every image, into a
+`cells/` folder (C75), named after the image, the bit depth and the cell (`FL.tif_08b_id_0003.tif` for cell 3).
+
+**Where.** The `cells/` folder is created in the **current folder**, not next to the
+output. The images are written to `cells/` followed by the image path as written in the
+lists, so **if the lists name images with a folder** (`images/FL.tif` or an absolute path),
+**nothing is written, without a message** (B28). It works only when Cell-ID runs in the
+folder of the images and the lists give bare file names.
+
+**Evidence.** `test_outputs.py::test_individual_cell_images`,
+`test_individual_cell_images_with_image_paths` (B28).
+
+### `fret`
+
+**What it does.** Meant for images split in two halves by a beam splitter, with two
+channels side by side: `fret bf_top_only`, `fret bf_bottom_only` or `fret
+bf_bottom_and_top` say where the cells are in the bright field, and `nuclear_top` or
+`nuclear_bottom` which half holds the nuclear label. Any line that contains `fret` switches
+it on, whatever its value.
+
+**Not verified.** A synthetic split image, built as described by Bush et al. 2012, gave no
+cells or failed (Q07), and we have no real split image to check it with. Do not use it
+until it is verified.

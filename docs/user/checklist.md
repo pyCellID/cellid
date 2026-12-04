@@ -25,4 +25,7 @@ Each point avoids a pitfall found by the test suite.
 - If you recombine buds, write both numbers of each cut (`recombination_fl_per_a_nucleus 0
   500`: flag, then cut), write `recombination_all_new_cells` before it (B26), and check the
   echo in the log (P18). See [Parameters](parameters.md#recombination-of-buds).
+- Avoid `paw_output` (no table for R or Python) and prefer one output folder per position to
+  `append_output`; if you use it, write the offset (B27, P20). See
+  [Parameters](parameters.md#outputs-and-others).
 - After the run, drop recombined buds (`xpos < 0`) and check `out_bf_fl_mapping`.
