@@ -2011,6 +2011,9 @@ int main(int argc, char *argv[]){
     add_boundary_points_to_data(NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
     //Write out the files
+    //Note (B29, docs/behavior.md): "COMBINE_" + the bright-field path cannot
+    //be opened when the path has a folder, and output_data_to_tif_file()
+    //then crashes.
     strcpy(line,"COMBINE_");
     strcat(line,phase_files[j_cur]);
     strcat(line,".out.tif");
