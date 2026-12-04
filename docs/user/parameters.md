@@ -3,8 +3,8 @@
 Cell-ID reads its settings from `parameters.txt`. It accepts 31 parameters; a typical run
 uses eight, the **basic parameters**. The others control the nucleus or switch on optional
 features (alignment, recombination, extra outputs), and are off unless written. This page
-describes the basic parameters, those of [the nucleus](#the-nucleus) and those of
-[alignment](#alignment).
+describes the basic parameters and those of [the nucleus](#the-nucleus),
+[alignment](#alignment) and [recombination of buds](#recombination-of-buds).
 
 Every statement here comes from reading the code and checking it with the test suite; the
 codes in brackets (P03, B04…) point to the [behaviour catalogue](../developer/behavior.md),
@@ -421,11 +421,113 @@ contours on the fluorescence `.out.tif`, and do not rely on the cell numbers.
 `test_individual_alignment_keeps_cell_numbers` (B25),
 `test_the_boundary_variant_switches_on_individual_alignment`.
 
+## Recombination of buds
+
+A bud is often segmented as a cell of its own. Recombination merges it back into its
+mother: a cell judged **without a nucleus** is added to a touching cell **with** one. It is
+off unless `do_recombination` is written, and it needs at least one criterion.
+
+| Parameter | What it does |
+| --- | --- |
+| [`do_recombination`](#do-recombination) | Switches recombination on |
+| [`recombination_fl_per_a_nucleus`](#recombination-fl-per-a-nucleus) | Decides which cells have a nucleus, from a nuclear channel |
+| [`recombination_is_a_cell_fl_per_a`](#recombination-is-a-cell-fl-per-a) | Leaves dim objects out of the recombination |
+| [`recombination_all_new_cells`](#recombination-all-new-cells) | Treats every cell that appears after the first time point as a bud |
+
+![Cells merged by recombination on the nucleus example](images/param-recombination.png)
+
+**What a merge does.** The bud's areas, fluorescence sums, annuli and volumes are added to
+the mother; the mother keeps its position and shape, and its `perim` becomes the sum of both
+perimeters (C90, C92). The bud **keeps its row** in `out_all`, with its own measurements,
+and its `xpos` and `ypos` become `-999 - (mother's cellID)`: **drop the rows with
+`xpos < 0`**, or the bud is counted twice (C91). Cell-ID also writes a `COMBINE_` image with
+the merged contours.
+
+**Which cells are merged.** A cell without a nucleus is merged into the cell with a nucleus
+that overlaps it most, and only if their contours are within about 2 pixels; otherwise it
+stays as it is, and the log says *"Cells too far apart to combine"* or *"Tried 10x to match
+… giving up"* (C97). The log lists every decision under *"RECOMBINATION INFO"* (0: left
+out, 1: no nucleus, 2: nucleus) and every merge as *"Looking to combine 11 with 52"*.
+
+**In a time course.** Only cells that appear at the current time point are considered; a
+cell already followed from an earlier time point is never merged. A merged bud leaves the
+tracking, so it is found and merged again at every time point, each time with a new
+`cellID`; the mothers keep theirs (C96).
+
+### `do_recombination`
+
+**What it does.** A switch. Without it, the other three parameters do nothing; the log then
+says *"Recombination cuts were set but NOT doing the recombination check."* With it and no
+criterion, every cell counts as having a nucleus and nothing is merged, except cells under
+75 pixels, which always count as buds (P19, C94); with the usual `min_pixels_per_cell` of
+75 there are none.
+
+**Evidence.** `test_recombination.py::test_cuts_without_do_recombination_merge_nothing`,
+`test_do_recombination_alone_merges_nothing`.
+
+### `recombination_fl_per_a_nucleus`
+
+**What it does.** `recombination_fl_per_a_nucleus <flag> <cut>`: in the channel with that
+`flag`, a cell has a nucleus if `f.nucl / a.nucl - f.bg` reaches the cut. That is the mean
+fluorescence in the disc of `nucleus_radius_3` around the nucleus, above the background
+(P05, C90). Several lines can be written, for different channels; failing any of them means
+no nucleus.
+
+**How to write it.** Two numbers: the flag (the `flag` column of `out_all`, also in
+`out_bf_fl_mapping`) and the cut, in the units of the image. **With one number only, it is
+taken as the flag and the cut is 0**, without a warning; a flag that no channel has merges
+nothing (P18). Check the log: *"Will try to recombine cells with nucleus fluorescence
+intensity below 5.000000e+02 for fl images with flag=0."*
+
+**Choosing the cut.** Compute `f.nucl / a.nucl - f.bg` for that channel on a run without
+recombination, and look at its distribution and at the cells on each side of the cut. On
+the nucleus example (67 cells, histone marker as flag 0), the values go from 65 to 5200
+with no clear gap: some whole cells have their nucleus out of focus (C98).
+
+| Cut | 300 | 500 | 900 | 1500 |
+| --- | --- | --- | --- | --- |
+| Cells without nucleus | 11 | 20 | 32 | 40 |
+| Cells merged | 7 | 11 | 12 | 10 |
+| of them, 300 pixels or more | 2 | 3 | 3 | 2 |
+
+The median cell has 355 pixels, so the merges of 300 pixels or more are whole cells rather
+than buds (in the figure, some red cells are buds, others are cells beside a mother). Above
+a point, raising the cut merges fewer cells, because the mothers fall below it too. The
+criterion uses `f.bg`, so it is affected by B03 on noise-free images (C95).
+
+**Evidence.** `test_recombination.py::test_buds_without_nucleus_are_merged_into_their_mothers`,
+`test_a_cut_applies_only_to_its_channel`, `test_a_single_number_is_read_as_the_flag`,
+`test_only_touching_cells_are_merged`, `test_recombination_on_the_nucleus_example`.
+
+### `recombination_is_a_cell_fl_per_a`
+
+**What it does.** `recombination_is_a_cell_fl_per_a <flag> <cut>`: a cell whose
+`f.tot / a.tot - f.bg` in that channel is below the cut is left out of the recombination:
+it is neither merged nor receives a bud. Useful to keep dim debris from being merged. Same
+format and pitfalls as above. In the tests, buds at about 860 are merged with a cut of 800
+and not with 900 (P09).
+
+**Evidence.** `test_recombination.py::test_dim_cells_are_left_out_of_recombination`.
+
+### `recombination_all_new_cells`
+
+**What it does.** A switch: every cell that appears after the first time point counts as a
+bud, and every cell of the first time point as having a nucleus (C93). It applies to the
+channel of flag 0.
+
+**Combinations.** **Write it before `recombination_fl_per_a_nucleus`** (B26): written after
+it, it marks every cell of the first time point as having a nucleus, and the nucleus
+criterion no longer merges anything there. When the nucleus criterion uses another channel,
+the order of the channels can have the same effect; check the decisions under
+*"RECOMBINATION INFO"* in the log.
+
+**Evidence.** `test_recombination.py::test_cells_that_appear_later_are_merged`,
+`test_the_order_of_the_recombination_lines_does_not_matter` (B26),
+`test_merged_buds_get_a_new_number_at_every_time_point`.
+
 ## The other parameters
 
 They switch on optional features and are documented as they are verified:
 
-- **Recombination of buds**: `do_recombination`, `recombination_fl_per_a_nucleus`,
-  `recombination_is_a_cell_fl_per_a`, `recombination_all_new_cells` (C90–C95, P09).
 - **Outputs and others**: `paw_output`, `output_individual_cells`, `append_output`,
   `treat_brightfield_as_fluorescence_also`, `fret`.

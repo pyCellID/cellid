@@ -135,3 +135,131 @@ def test_dim_cells_are_left_out_of_recombination(run, mothers_and_buds, cut, mer
     after = measure(run, mothers_and_buds, recombination_fl_per_a_nucleus=NUCLEUS_CUT,
                     recombination_is_a_cell_fl_per_a=cut)
     assert (after["xpos"] < 0).sum() == merged
+
+
+# --- Parameter reference: how the recombination parameters are read and what
+# --- they do on real images (docs/user/parameters.md, "Recombination of buds").
+
+
+def scene_with_gap(distance):
+    """Mothers with a nucleus and buds whose centres are `distance` pixels to
+    the right (the circles touch at 18)."""
+    mothers = [synth.Cell("circle", x, 45, 11.0) for x in MOTHER_X]
+    buds = [synth.Cell("circle", x + distance, 45, 7.0) for x in MOTHER_X]
+    cells = mothers + buds
+    yy, xx = np.mgrid[0 : SHAPE[0], 0 : SHAPE[1]]
+    fl = synth.fluorescence(SHAPE, cells, background=1000, inside=2000).astype(float)
+    for m in mothers:
+        fl[(xx - m.cx) ** 2 + (yy - m.cy) ** 2 <= 4] = 6000
+    fl = np.clip(fl + np.random.default_rng(1).normal(0, 40, SHAPE), 0, 65535)
+    return synth.brightfield(SHAPE, cells, seed=3), fl.astype(np.uint16), mothers
+
+
+def merged_count(run, scene, options):
+    bf, fl, _ = scene
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, **options))
+    assert result.returncode == 0, result.log
+    return (outputs.read_out_all(result.out_all)["xpos"] < 0).sum(), result.log
+
+
+def test_cuts_without_do_recombination_merge_nothing(run, mothers_and_buds):
+    """P19: the criteria alone do nothing; the log says so (without a line
+    break before "Using parameters:")."""
+    merged, log = merged_count(run, mothers_and_buds, {"recombination_fl_per_a_nucleus": NUCLEUS_CUT})
+    assert merged == 0
+    assert "Recombination cuts were set but NOT doing the" in log
+
+
+def test_do_recombination_alone_merges_nothing(run, mothers_and_buds):
+    """P19: without a criterion every cell counts as having a nucleus; only
+    cells under 75 pixels would be merged (C94)."""
+    merged, _ = merged_count(run, mothers_and_buds, {"do_recombination": True})
+    assert merged == 0
+
+
+def test_a_cut_applies_only_to_its_channel(run, mothers_and_buds):
+    """P18: the first number is the channel's flag. A flag that no channel has
+    (here 1, with a single channel of flag 0) merges nothing."""
+    merged, log = merged_count(run, mothers_and_buds,
+                               {"do_recombination": True, "recombination_fl_per_a_nucleus": "1 1500"})
+    assert merged == 0
+    assert "for fl images with flag=1." in log
+
+
+def test_a_single_number_is_read_as_the_flag(run, mothers_and_buds):
+    """P18: with one number only, it is taken as the flag and the cut is 0,
+    without a warning; the log shows what was read."""
+    merged, log = merged_count(run, mothers_and_buds,
+                               {"do_recombination": True, "recombination_fl_per_a_nucleus": "1500"})
+    assert merged == 0
+    assert "intensity below 0.000000e+00 for fl images with flag=1500." in log
+
+
+@pytest.mark.parametrize("distance, merged", [(15, 3), (18, 3), (20, 3), (22, 0), (30, 0), (40, 0)])
+def test_only_touching_cells_are_merged(run, distance, merged):
+    """C97: a cell without a nucleus is merged only into a cell whose contour
+    is within about 2 pixels of its own; otherwise it stays as it is ("Cells
+    too far apart to combine" or "Tried 10x to match ... giving up")."""
+    count, _ = merged_count(run, scene_with_gap(distance),
+                            {"do_recombination": True, "recombination_fl_per_a_nucleus": NUCLEUS_CUT})
+    assert count == merged
+
+
+def test_merged_buds_get_a_new_number_at_every_time_point(run, mothers_and_buds):
+    """C96: in a time course the bud is merged again at every time point and
+    each time it gets a new cellID; the mothers keep theirs."""
+    bf, fl, mothers = mothers_and_buds
+    images = {f"{kind}_t{i}.tif": image.copy() for i in (1, 2, 3) for kind, image in (("BF", bf), ("FL", fl))}
+    result = run(images, [f"BF_t{i}.tif" for i in (1, 2, 3)], [f"FL_t{i}.tif" for i in (1, 2, 3)],
+                 parameters=parameters(recombination_fl_per_a_nucleus=NUCLEUS_CUT))
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all)
+    buds = table[table["xpos"] < 0]
+    assert len(buds) == 3 * len(mothers)
+    assert buds["cellID"].nunique() == len(buds)
+    kept = table[table["xpos"] >= 0].groupby("t.frame")["cellID"].apply(set)
+    assert kept[0] == kept[1] == kept[2]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B26 (docs/behavior.md): recombination_all_new_cells written after "
+    "recombination_fl_per_a_nucleus marks every cell of the first time point as having a nucleus",
+)
+def test_the_order_of_the_recombination_lines_does_not_matter(run, mothers_and_buds):
+    nucleus_first = {"do_recombination": True, "recombination_fl_per_a_nucleus": NUCLEUS_CUT,
+                     "recombination_all_new_cells": True}
+    all_new_first = {"do_recombination": True, "recombination_all_new_cells": True,
+                     "recombination_fl_per_a_nucleus": NUCLEUS_CUT}
+    assert merged_count(run, mothers_and_buds, all_new_first)[0] == 3
+    assert merged_count(run, mothers_and_buds, nucleus_first)[0] == 3
+
+
+@pytest.fixture(scope="module")
+def nucleus_example(data_dir):
+    import tifffile
+
+    return {p.name: tifffile.imread(p) for p in (data_dir / "nucleus").glob("*.tif")}
+
+
+@pytest.mark.parametrize("cut, low, high", [(300, 5, 9), (500, 9, 13), (900, 10, 14)])
+def test_recombination_on_the_nucleus_example(run, nucleus_example, cut, low, high):
+    """C98: on the nucleus example (67 cells, histone as the channel of flag 0)
+    the number of cells merged grows with the cut and then levels off (7, 11
+    and 12 cells at 300, 500 and 900): more cells fall below the cut, but they
+    must touch a cell that is still above it. Every receiving cell passes the
+    cut."""
+    bf, histone = "BF_Position01_time01.tif", "CFP_Position01_time01.tif"
+    result = run(nucleus_example, [bf], [histone],
+                 parameters=parameters(recombination_fl_per_a_nucleus=f"0 {cut}"))
+    assert result.returncode == 0, result.log
+    plain = run(nucleus_example, [bf], [histone])
+    before = outputs.read_out_all(plain.out_all).set_index("cellID")
+    after = outputs.read_out_all(result.out_all).set_index("cellID")
+    buds = after[after["xpos"] < 0]
+    assert low <= len(buds) <= high
+    score = before["f.nucl"] / before["a.nucl"] - before["f.bg"]
+    assert (score[buds.index] < cut).all()
+    receivers = (-999 - buds["xpos"]).astype(int)
+    assert (score[receivers.values] >= cut).all()

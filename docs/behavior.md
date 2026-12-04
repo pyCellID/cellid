@@ -54,6 +54,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B23 | An `image_type` with none of the known words (`bright`, `confocal`, `decon`, `hex`) is ignored without a message and bright field is used; when `image_type` is missing, its text buffer is read uninitialized | `cell.c`, image type | xfail | `test_parameter_file.py::test_unknown_image_type_is_reported` |
 | B24 | With a third image (`-g`), `force_nucleus_in_center` is ignored without a message: the nucleus is searched in the third image | `cell.c`, call to `internal_structure()` | xfail | `test_nucleus_real.py::test_force_nucleus_in_center_applies_with_a_third_image` |
 | B25 | With `align_individual_cells` (or `_boundary`), cells are tracked with their moved contours: with the same images at two time points, 13% of the real cells get a new number (8% with `_boundary`); on the real time course, a quarter to a third of the cells change number | `cell.c`, `update_list_of_found_cells()` called between `align_found_cells_to_fl(0)` and `(1)` | xfail | `test_alignment.py::test_individual_alignment_keeps_cell_numbers` |
+| B26 | With `recombination_all_new_cells` and `recombination_fl_per_a_nucleus`, the result depends on the order of the lines: `recombination_all_new_cells` sets "has a nucleus" for every cell of the first time point, overriding a nucleus cut checked before it (written after the nucleus line, the buds of the first time point are not merged; written before, they are) | `segment.c`, `recombination_check()` | xfail | `test_recombination.py::test_the_order_of_the_recombination_lines_does_not_matter` |
 
 ### B01 — Neighbour count in `neighboring_points()`
 
@@ -169,6 +170,9 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C93 | `recombination_all_new_cells` treats every cell appearing after the first time point as a bud | `test_recombination.py::test_cells_that_appear_later_are_merged` |
 | C94 | Cells under 75 pixels are always considered buds (hard-coded `recombination_min_pixels`) | code |
 | C95 | The nucleus criterion uses `f.bg`, so it is affected by B03: on noise-free images (`f.bg = 0`) the same cell scores about 1000 higher | experiment |
+| C96 | In a time course, only cells that appear at the current time point can be merged; a merged bud leaves the tracking, so it is merged again at every time point with a new `cellID`, while the mothers keep theirs | `test_recombination.py::test_merged_buds_get_a_new_number_at_every_time_point` |
+| C97 | A cell without a nucleus is merged into the cell with a nucleus that overlaps most its contour widened by up to 10 rings, and only if both contours come within about 2 pixels (squared distance ≤ 5); otherwise "Cells too far apart to combine" or "Tried 10x to match … giving up", and the cell stays | `test_recombination.py::test_only_touching_cells_are_merged` |
+| C98 | On the nucleus example (67 cells, histone as flag 0), `f.nucl / a.nucl - f.bg` goes from 65 to 5200 without a clear gap. Cells without nucleus and cells merged for cuts 300, 500, 900 and 1500: 11/7, 20/11, 32/12, 40/10; 2–3 of the merged cells have 300 pixels or more (median cell 355), whole cells rather than buds | `test_recombination.py::test_recombination_on_the_nucleus_example`; experiment |
 
 ### Outputs
 
@@ -233,6 +237,8 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | P15 | `align_fl_to_bf` aligns every fluorescence image to the bright field of its time point (one "Offset for new fluorescence image" line per image), although the log says "Will align first FL files to brightfield." | `test_alignment.py::test_every_fluorescence_image_is_aligned_to_its_bright_field` |
 | P16 | `align_fl_to_bf` and `align_fl_to_first` exclude each other: the last line written wins. `align_individual_cells_boundary` alone switches individual alignment on | `test_alignment.py::test_the_last_alignment_line_wins`, `test_the_boundary_variant_switches_on_individual_alignment` |
 | P17 | `align_fl_to_first` aligns every image to the first fluorescence image, also across time points: after a stage drift (bright field and fluorescence moved 5 pixels together), it moves the fluorescence back and `f.tot` changes by more than 5% in 28% of the cells, against none without alignment or with `align_fl_to_bf` | `test_alignment.py::test_align_fl_to_first_undoes_a_stage_drift` |
+| P18 | `recombination_fl_per_a_nucleus` and `recombination_is_a_cell_fl_per_a` take two numbers, the channel's flag and the cut; with a single number it is read as the flag and the cut is 0, without a warning, and a flag no channel has merges nothing. The log echoes both ("… below 5.000000e+02 for fl images with flag=0.") | `test_recombination.py::test_a_cut_applies_only_to_its_channel`, `test_a_single_number_is_read_as_the_flag` |
+| P19 | The recombination criteria do nothing without `do_recombination` (the log says "Recombination cuts were set but NOT doing the recombination check.", with no line break before "Using parameters:"); `do_recombination` without a criterion merges only cells under 75 pixels (C94) | `test_recombination.py::test_cuts_without_do_recombination_merge_nothing`, `test_do_recombination_alone_merges_nothing` |
 
 ## Open questions
 
@@ -282,3 +288,4 @@ a new reference version, agreed with rcell2.
 | M27 | Read `parameters.txt` strictly: report unknown names, unreadable values, unknown words and non-decimal integers, and stop | B04, B21, B22, B23 | No, for valid files |
 | M28 | Apply `force_nucleus_in_center` also with a third image, or report that it is ignored; remove `third_image vacuole_label` or finish it (its exclusion code is disabled) | B24, C55 | Only with those options |
 | M29 | Track cells with their bright-field contours when `align_individual_cells` is on (reset the offsets before `update_list_of_found_cells()`), report the per-cell shifts, and fix the log message of `align_fl_to_bf` | B25, C48, P15 | Only with those options |
+| M30 | Combine the recombination criteria independently of their order; warn when a cut has a single number or names a flag no channel has | B26, P18 | Only with those options |
