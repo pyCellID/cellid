@@ -22,4 +22,7 @@ Each point avoids a pitfall found by the test suite.
   C48). See [Parameters](parameters.md#alignment).
 - Ask for `-l` explicitly if you need encoded masks (B13).
 - Treat any exit code other than 0 as an error (C06).
+- If you recombine buds, write both numbers of each cut (`recombination_fl_per_a_nucleus 0
+  500`: flag, then cut), write `recombination_all_new_cells` before it (B26), and check the
+  echo in the log (P18). See [Parameters](parameters.md#recombination-of-buds).
 - After the run, drop recombined buds (`xpos < 0`) and check `out_bf_fl_mapping`.

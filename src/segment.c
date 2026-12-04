@@ -1757,7 +1757,11 @@ void calculate_global_stats_from_interior_and_boundary(){
  * f.nucl / a.nucl - f.bg reaches a cut (C90); new cells after the first time
  * point can count as buds (C93); cells under 75 pixels always do (C94). The
  * merged bud stays in out_all with xpos = ypos = -999 - (mother's cellID)
- * (C91).
+ * (C91). Only cells new at the current time point are candidates (C96), and
+ * a merge needs both contours within about 2 pixels (C97, in
+ * combine_cells_in_cs_array()). The cut of recombination_all_new_cells
+ * (type 2) sets has_nucleus = 1 for cells of the first time point, so it
+ * overrides a nucleus cut checked before it (B26).
  *
  * @return Number of cells merged.
  *

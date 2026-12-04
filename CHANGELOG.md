@@ -23,6 +23,9 @@ differ from the previous release for the same inputs and parameters.
 - Parameter reference for the alignment parameters, verified on the real time course
   (C47, C48, P15-P17, B25): `align_individual_cells` moves contours of cells that did not
   move and makes cells lose their number.
+- Parameter reference for the recombination parameters, verified on the nucleus example
+  (C96-C98, P18, P19, B26): the order of `recombination_all_new_cells` and
+  `recombination_fl_per_a_nucleus` changes the result.
 
 ### Fixed
 
