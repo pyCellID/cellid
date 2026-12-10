@@ -4120,12 +4120,15 @@ int output_individual_cells_to_file(int i_t,
  * @brief Fluorescence background of the current image (f.bg).
  *
  * Builds the histogram of the fluorescence pixels outside the cells and takes
- * its mode.
+ * its mode: the average of its three highest bins, widening the bins until
+ * those three are next to each other.
  *
  * @param i_time Time index of the image.
  *
  * @bug When all background pixels have the same value, the function returns
  *      before computing and f.bg stays 0 (B03).
+ * @bug When the three highest bins never come next to each other, even with
+ *      the widest bins, f.bg is written as -1e6 and only the log says so (B30).
  *
  * @par Columns of out_all
  * f.bg (back_pixels[i_time]), the same for every cell of the image.

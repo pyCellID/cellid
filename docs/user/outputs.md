@@ -76,7 +76,7 @@ The same in the rows of every channel of a cell.
 
 | Column | Meaning |
 | --- | --- |
-| `f.bg` | The most frequent value of the pixels outside every cell: one value per image, the same for all its cells. 0 when the background is perfectly uniform (B03) |
+| `f.bg` | The most frequent value of the pixels outside every cell (the peak of their histogram): one value per image, the same for all its cells. 0 when the background is perfectly uniform (B03); -1000000 when it has no clear peak (B30) |
 | `f.local.bg` | Mean fluorescence on a line 5 pixels outside the contour, leaving out pixels of other cells (C37) |
 | `a.local`, `a.local.bg` | Pixels of that line, and those used for `f.local.bg` |
 | `f.local2.bg`, `a.local2`, `a.local2.bg` | The same on a line half the minor axis outside the contour |
@@ -109,7 +109,9 @@ to the cells is a little brighter than the rest.
   ones (C34): the usual filter `fft.stat < 0.3` only removes very irregular objects.
 - **`a.vacuole` and `f.vacuole`** always report the darkest region of noisy cells, even
   when there is no vacuole (C58).
-- **`f.bg`** is 0 if the background is perfectly uniform (B03).
+- **`f.bg`** is 0 if the background is perfectly uniform (B03), and -1000000 if its
+  histogram has no clear peak (B30): check it before subtracting it, and look for
+  *"Couldn't get good mode calculation"* in the log.
 - **`time`** is 0 with `bf_fl_mapping list`.
 
 ## Channels (`flag`)

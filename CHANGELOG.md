@@ -40,6 +40,9 @@ differ from the previous release for the same inputs and parameters.
   of `out_all`, the image it is measured on, its catalogue entries and its tests. The
   Doxygen comment of each of those functions names the columns it produces
   ("Columns of out_all").
+- Catalogue: B30, `f.bg` is written as -1000000 when the histogram of the background has
+  no clear peak (uniform noise, two levels), with only a message in the log; xfail test
+  and a note in "Reading the results".
 
 ### Fixed
 
