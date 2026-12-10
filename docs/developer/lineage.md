@@ -36,7 +36,7 @@ it produces ([C reference](c-reference.md)).
 | --- | --- | --- | --- | --- |
 | `cellID` | Number of the cell: kept from the matching cell of the previous image, or a new one | `update_list_of_found_cells()` | C16, C52, C53 | `test_tracking.py`, `test_real_data.py` |
 | `t.frame` | How many images of this channel came before (from 0) | `main()` (`time_index`, `time_flag`) | C01 | `test_time_mapping.py`, `test_outputs.py` |
-| `time` | Seconds since the first fluorescence image, from the date and time stored in each image | `get_date_and_time()` (`date_and_time.c`), `main()` (`dt`) | C01, C60, P12 | `test_time_mapping.py`, `test_parameter_file.py` |
+| `time` | Seconds since the first fluorescence image, from the date and time stored in each image; 0 with `bf_fl_mapping list` | `get_date_and_time()` (`date_and_time.c`), `main()` (`dt`) | C01, C60, P12 | `test_time_mapping.py`, `test_parameter_file.py` |
 | `flag` | Channel: images whose names share the first three letters share it | `main()` (`flag[]`) | C02, C57 | `test_real_data.py`, `test_inputs.py` |
 | `xpos`, `ypos` | Mean position of the interior pixels, rounded; `-999 - (mother's cellID)` for a recombined bud | `calculate_global_stats_from_interior_and_boundary()`; buds: `combine_cells_in_cs_array()` | C91, P06 | `test_geometry.py`, `test_recombination.py` |
 
