@@ -65,7 +65,7 @@ half of the image (`update_list_of_found_cells()`).
 
 | Column | Value | Computed in | Entries | Tests |
 | --- | --- | --- | --- | --- |
-| `f.bg` | Mode of the pixels outside every cell, one per image | `background_level()` | B03, C95 | `test_fluorescence.py` |
+| `f.bg` | Mode of the pixels outside every cell, one per image: the average of the three highest bins of their histogram | `background_level()` | B03, B30, C95 | `test_fluorescence.py` |
 | `f.local.bg`, `a.local`, `a.local.bg` | Mean fluorescence on the contour +5 pixels, leaving out pixels of cells widened by 1; pixels of the line, and those used | `calculate_fluorescence_with_r_info()` | C37 | `test_columns.py`, `test_fluorescence.py` |
 | `f.local2.bg`, `a.local2`, `a.local2.bg` | The same on the contour + half the minor axis | `calculate_fluorescence_with_r_info()` | C37 | `test_columns.py` |
 

@@ -31,6 +31,26 @@ def test_annuli_are_nested(run):
         assert (outer >= inner).all()
 
 
+@pytest.mark.parametrize(
+    "background",
+    [
+        pytest.param(lambda rng, shape: rng.uniform(900, 1100, shape), id="uniform"),
+        pytest.param(
+            lambda rng, shape: np.where(rng.random(shape) < 0.5, 800, 1200), id="two-levels"
+        ),
+    ],
+)
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B30 (docs/behavior.md): background_level() writes f.bg = -1e6 when "
+    "the three highest bins of the histogram are not next to each other",
+)
+def test_background_without_a_clear_peak(run, background):
+    rng = np.random.default_rng(0)
+    table = measure(run, lambda shape: background(rng, shape).astype(np.uint16))
+    assert ((table["f.bg"] >= 800) & (table["f.bg"] <= 1200)).all()
+
+
 def test_background_with_noise(run):
     rng = np.random.default_rng(0)
 
