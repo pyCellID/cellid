@@ -7,6 +7,7 @@ results without a test that shows it.
 :maxdepth: 1
 
 behavior
+lineage
 contributing
 c-reference
 ```
