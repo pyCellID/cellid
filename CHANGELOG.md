@@ -46,6 +46,9 @@ differ from the previous release for the same inputs and parameters.
 
 ### Fixed
 
+- Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
+  it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
+  the bright field. C95 names the recombination cuts, not the placement of the nucleus.
 - Catalogue (P07) and parameter reference: the size limits compare `num.pix`, not
   `a.tot` (equal in practice, C38); the test is now `test_size_limits_apply_to_num_pix`.
 - Catalogue and code comments: `f.nucl` is the disc of `nucleus_radius_3` (not a fixed

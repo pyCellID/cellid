@@ -231,8 +231,8 @@ cells = cells[cells["fft.stat"] < 0.3]
 # 4. Cells per time point (one channel is enough to count them)
 print(cells[cells["channel"] == "YFP"].groupby("t.frame")["cellID"].count())
 
-# 5. Mean fluorescence per pixel, by channel and time point
-cells["f.per.pixel"] = cells["f.tot"] / cells["a.tot"]
+# 5. Mean fluorescence per pixel above the background, by channel and time point
+cells["f.per.pixel"] = cells["f.tot"] / cells["a.tot"] - cells["f.bg"]
 print(cells.pivot_table(index="t.frame", columns="channel", values="f.per.pixel").round(1))
 
 # 6. How many cells were followed through the three time points
@@ -248,15 +248,18 @@ t.frame
 Name: cellID, dtype: int64
 channel    CFP    YFP
 t.frame
-0        563.6  620.4
-1        558.7  562.4
-2        561.9  566.1
+0        133.1  298.9
+1        139.2  233.3
+2        145.4  222.6
 followed through all time points: 67 of 118
 ```
 
 The filter `fft.stat < 0.3` removed the most irregular objects (97 → 88 in the first time
-point). The time points are numbered from 0 (`t.frame`), and the `time` column is 0
-because the images were paired by list.
+point). The sums of `out_all` include the background, so step 5 subtracts `f.bg`, the
+background of each image: without it, YFP and CFP would look alike (620.4 and 563.6 in the
+first time point), because most of each number is background (321.5 and 430.5). The time
+points are numbered from 0 (`t.frame`), and the `time` column is 0 because the images were
+paired by list.
 
 ## Where to go next
 

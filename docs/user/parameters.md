@@ -505,7 +505,7 @@ with no clear gap: some whole cells have their nucleus out of focus (C98).
 The median cell has 355 pixels, so the merges of 300 pixels or more are whole cells rather
 than buds (in the figure, some red cells are buds, others are cells beside a mother). Above
 a point, raising the cut merges fewer cells, because the mothers fall below it too. The
-criterion uses `f.bg`, so it is affected by B03 on noise-free images (C95).
+criterion subtracts `f.bg`, so it is affected by B03 on noise-free images and by B30 (C95).
 
 **Evidence.** `test_recombination.py::test_buds_without_nucleus_are_merged_into_their_mothers`,
 `test_a_cut_applies_only_to_its_channel`, `test_a_single_number_is_read_as_the_flag`,
@@ -516,8 +516,8 @@ criterion uses `f.bg`, so it is affected by B03 on noise-free images (C95).
 **What it does.** `recombination_is_a_cell_fl_per_a <flag> <cut>`: a cell whose
 `f.tot / a.tot - f.bg` in that channel is below the cut is left out of the recombination:
 it is neither merged nor receives a bud. Useful to keep dim debris from being merged. Same
-format and pitfalls as above. In the tests, buds at about 860 are merged with a cut of 800
-and not with 900 (P09).
+format and pitfalls as above, `f.bg` included (C95). In the tests, buds at about 860 are
+merged with a cut of 800 and not with 900 (P09).
 
 **Evidence.** `test_recombination.py::test_dim_cells_are_left_out_of_recombination`.
 

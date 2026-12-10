@@ -69,9 +69,11 @@ Each fluorescence image is a block that starts with *"New Fluorescence image: â€
    it flattens the illumination, takes as cell the pixels brighter than the mean by
    `background_reject_factor` standard deviations and as border those darker by the same
    amount, splits pinched regions and drops
-   regions outside the size limits ([Parameters](parameters.md)). The log gives the number
-   of cells found: *"Total this time=97."* When the bright field is the same as in the
-   previous line, the cells already found are reused.
+   regions outside the size limits ([Parameters](parameters.md)). Here it also measures the
+   shape of each cell (`perim`, `fft.stat`, the axes and volumes), so the shape columns
+   come from the bright field and are the same in every channel of a time point. The log
+   gives the number of cells found: *"Total this time=97."* When the bright field is the
+   same as in the previous line, the cells already found are reused.
 3. **Align**, if asked ([Parameters](parameters.md#alignment)).
 4. **Measure.** In the fluorescence image, Cell-ID measures the background outside the
    cells (*"Background in non-cells at time t=0 is 3.215192e+02"*, where `t` counts
