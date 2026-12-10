@@ -466,6 +466,10 @@ int next_block=0;
  * @param interior_out Receives the array of interiors.
  * @return Number of cells found.
  *
+ * @par Columns of out_all
+ * num.pix: the pixels of each interior (n_points[]), the number the size
+ * limits are checked against (C38).
+ *
  * @ingroup segmentation
  */
 int find_cells(struct point ***boundary_out,struct point ***interior_out){
@@ -1592,6 +1596,14 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
  * contours at +5 pixels and at half the minor axis used for the local
  * background.
  *
+ * @par Columns of out_all
+ * xpos and ypos (mean of the interior pixels, mean_x[] and mean_y[]),
+ * fft.stat (fft_stat[]), perim, maj.axis, min.axis and rot.vol
+ * (statistics_from_r_vs_theta()), con.vol, sphere.vol and a.surf
+ * (calculate_volume(), the second call on the contour one pixel outside). The
+ * contours it builds are measured later by
+ * calculate_fluorescence_with_r_info().
+ *
  * @ingroup geometry
  */
 void calculate_global_stats_from_interior_and_boundary(){
@@ -2066,6 +2078,10 @@ int recombination_check(int i_t0,
  * @bug vacuole_area of the receiving cell is added to itself instead of
  *      adding the bud's (B17).
  *
+ * @par Columns of out_all
+ * Sets xpos and ypos of the merged bud to -1000 - (index of the mother),
+ * written as -999 - (mother's cellID) (C91).
+ *
  * @ingroup tracking
  */
 int combine_cells_in_cs_array(int i0, int i1, int i_t0){
@@ -2356,6 +2372,11 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
  * @param flag2 0 to use the cell's geometric centre
  *              (`force_nucleus_in_center`, P06), 1 to search the image. With a
  *              third image, main() always passes 1 (B24).
+ *
+ * @par Columns of out_all
+ * xpos.nucl and ypos.nucl (x_nucl[], y_nucl[]), f.nucl1 to f.nucl6 and
+ * a.nucl1 to a.nucl6 (fl_nucleus[], area_nucleus[]), f.nucl and a.nucl (the
+ * third disc) and f.nucl.tag1 to f.nucl.tag6 (fl_nucleus_from_search[]).
  *
  * @ingroup measurements
  */
@@ -4106,6 +4127,9 @@ int output_individual_cells_to_file(int i_t,
  * @bug When all background pixels have the same value, the function returns
  *      before computing and f.bg stays 0 (B03).
  *
+ * @par Columns of out_all
+ * f.bg (back_pixels[i_time]), the same for every cell of the image.
+ *
  * @ingroup measurements
  */
 void background_level(int i_time){
@@ -4667,6 +4691,12 @@ void point_free(struct point *p){
  * @param secs Time in seconds since the first image.
  * @param flag Channel (flag) being added.
  *
+ * @par Columns of out_all
+ * cellID (the number taken or the new one). Every other value is copied from
+ * the global arrays of the measuring functions into one struct blob per cell
+ * and image; with a FRET image the area and pixel count of the copy in the
+ * other half are negative.
+ *
  * @ingroup tracking
  */
 void update_list_of_found_cells(int i_t, int secs, int flag){
@@ -5205,6 +5235,11 @@ void add_cell_number_to_the_data(int i_t){
  * @bug The interior loop of the mask file stops before the last pixel, so each
  *      cell lists a.tot - 1 interior pixels (B12).
  * @bug When appending, the header is written again (B14).
+ *
+ * @par Columns of out_all
+ * Writes every column, in the order of the header, from the struct blob of
+ * each cell; xpos and ypos are rounded here. docs/developer/lineage.md lists
+ * the function that computes each one.
  *
  * @ingroup output
  */
@@ -5943,6 +5978,14 @@ void all_free(){
  * every pixel of the cell is summed (C55).
  *
  * @return Status code.
+ *
+ * @par Columns of out_all
+ * f.tot and a.tot (fluorescence[], cell_area[]); f.tot.p1, a.tot.p1 and
+ * f.tot.m1 to a.tot.m3 (the annuli); a.vacuole and f.vacuole (find_vacuole() on
+ * the contour 3 pixels inside); f.local.bg, a.local, a.local.bg and the local2
+ * columns. The local background arrays (back_p5[] and the others) are filled
+ * through the pointer arrays flback[], pixelsback[] and pixelstotal[], so a
+ * search for assignments to them finds nothing.
  *
  * @ingroup measurements
  */
@@ -7546,6 +7589,11 @@ float calculate_volume_cone_old(struct point *p_interior){
  * @brief Volume and surface of a cell from the distance of each interior pixel
  * to the contour (con.vol, sphere.vol, a.surf).
  *
+ * @par Columns of out_all
+ * con.vol and sphere.vol; called again on the contour one pixel outside,
+ * its sphere volume minus sphere.vol gives a.surf
+ * (calculate_global_stats_from_interior_and_boundary()).
+ *
  * @ingroup geometry
  */
 int calculate_volume(struct point *p_interior,
@@ -7839,6 +7887,10 @@ float integrate_gaussian_from_0_to_x(float x,float sigma){
  * @param major_out2 Receives the second estimate of the major axis.
  * @param minor_out2 Receives the second estimate of the minor axis.
  * @param vrot_out   Receives the volume of rotation.
+ *
+ * @par Columns of out_all
+ * perim (circ_out), maj.axis (major_out1), min.axis (minor_out1) and rot.vol
+ * (vrot_out). The second estimates of the axes are not written.
  *
  * @ingroup geometry
  */

@@ -128,6 +128,9 @@ unsigned int four_bytes;
  * @bug Other DateTime formats, such as MetaSeries', are read as garbage without
  *      a warning (B11).
  *
+ * @par Columns of out_all
+ * time, as the difference with the first fluorescence image, in main().
+ *
  * @ingroup io
  */
 int get_date_and_time(char *name, int *d, int *t,

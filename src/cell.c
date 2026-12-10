@@ -131,6 +131,12 @@ int opt;
  *
  * Exit codes of clean failures are listed in C06.
  *
+ * @par Columns of out_all
+ * Computed here: t.frame (time_index[], how many images of the channel came
+ * before), time (seconds since the first fluorescence image, from
+ * get_date_and_time()) and flag (step 4). Where every other column comes from:
+ * docs/developer/lineage.md.
+ *
  * @ingroup core
  */
 int main(int argc, char *argv[]){

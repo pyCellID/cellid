@@ -709,6 +709,10 @@ void get_gauss_2d_parameters(float *array,int xmax,int ymax,
  * @bug An internal error path calls exit(0), which would stop Cell-ID while
  *      reporting success (B16).
  *
+ * @par Columns of out_all
+ * a.vacuole and f.vacuole, summed over the pixels found by
+ * calculate_fluorescence_with_r_info().
+ *
  * @ingroup measurements
  */
 void find_vacuole(struct point *p_in,
