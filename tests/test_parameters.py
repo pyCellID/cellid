@@ -182,8 +182,8 @@ def test_nucleus_can_be_forced_to_the_cell_centre(run, nucleus_scene):
 # --- cell size limits --------------------------------------------------------
 
 @pytest.mark.parametrize("minimum, maximum, expected", [(75, 2000, 9), (75, 400, 0), (450, 2000, 0)])
-def test_size_limits_apply_to_a_tot(run, nucleus_scene, minimum, maximum, expected):
-    """The size limits compare a.tot (430-435 pixels here)."""
+def test_size_limits_apply_to_num_pix(run, nucleus_scene, minimum, maximum, expected):
+    """The size limits compare num.pix (430-435 pixels here, equal to a.tot)."""
     _, _, bf, fl = nucleus_scene
     assert count_cells(run, bf, fl, min_pixels_per_cell=minimum, max_pixels_per_cell=maximum) == expected
 

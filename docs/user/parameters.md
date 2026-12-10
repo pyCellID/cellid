@@ -103,8 +103,8 @@ threshold.
 
 ## `min_pixels_per_cell` and `max_pixels_per_cell`
 
-**What they do.** After the contours are drawn, cells whose area (`a.tot`, in pixels) is
-outside these limits are dropped (P07).
+**What they do.** After the contours are drawn, cells whose number of pixels inside the
+contour (`num.pix`, the same as `a.tot`) is outside these limits are dropped (P07, C38).
 
 **When to change them.** Whenever the magnification or the camera changes: the limits are
 in pixels, not micrometres (P08).
@@ -123,7 +123,7 @@ the expected area of a cell.
 **Combinations.** Regions under 75 pixels are dropped earlier, whatever
 `min_pixels_per_cell` says: lowering it below 75 has no effect (C12).
 
-**Evidence.** `test_parameters.py::test_size_limits_apply_to_a_tot`,
+**Evidence.** `test_parameters.py::test_size_limits_apply_to_num_pix`,
 `test_default_size_limit_drops_cells_imaged_at_high_magnification`,
 `test_geometry.py::test_regions_under_75_pixels_are_never_found`.
 
