@@ -89,6 +89,10 @@ int npoints=128;
  * @return The ratio, or a value <= 0 when it cannot be computed; find_cells()
  *         then removes the cell (C15).
  *
+ * @par Columns of out_all
+ * fft.stat, through fft_stat[] in
+ * calculate_global_stats_from_interior_and_boundary().
+ *
  * @ingroup geometry
  */
 double FFT_ratio(struct point *p0){

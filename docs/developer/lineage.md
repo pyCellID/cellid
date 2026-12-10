@@ -27,6 +27,9 @@ each fluorescence image:
 So the **shape** columns come from the bright field and are the same for every channel of
 a time point; the **fluorescence** columns come from each fluorescence image.
 
+The Doxygen comment of each function below names, under *Columns of out_all*, the columns
+it produces ([C reference](c-reference.md)).
+
 ## Identity and time
 
 | Column | Value | Computed in | Entries | Tests |

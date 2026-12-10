@@ -36,6 +36,10 @@ differ from the previous release for the same inputs and parameters.
   local-background columns verified on synthetic cells of known size (C35-C38).
 - Spanish translation of the home page and the user guide (`docs/locale/es`), published
   by Read the Docs under `/es/`; `make translations` and `make site-es`.
+- Developer guide: "Where each value comes from", the function that computes each column
+  of `out_all`, the image it is measured on, its catalogue entries and its tests. The
+  Doxygen comment of each of those functions names the columns it produces
+  ("Columns of out_all").
 
 ### Fixed
 
