@@ -23,28 +23,24 @@ def test_lists_of_different_length_are_rejected(run):
     assert not result.out_all.exists()
 
 
-def test_unknown_parameter_falls_back_to_the_default(run):
-    """Current behaviour: a misspelt name is ignored and the default is used
-    (background_reject_factor defaults to 3.0)."""
-    bf, fl = one_image()
-    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
-                 parameters=misspelt_parameters(), check_parameters=False)
-    assert outputs.logged_parameter(result.log, "background_reject_factor") == 3.0
-
-
-@pytest.mark.xfail(strict=True, reason="Known bug B04 (docs/behavior.md): unknown parameter names are silently ignored")
 def test_unknown_parameter_is_reported(run):
+    """B04, fixed in 1.5.1: a misspelt name stops Cell-ID with exit code 2 and
+    a message with its line, before any image is read."""
     bf, fl = one_image()
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
                  parameters=misspelt_parameters(), check_parameters=False)
-    assert result.returncode != 0
+    assert result.returncode == 2
+    assert "unknown parameter background_reject_facor." in result.log
+    assert not result.out_all.exists()
 
 
-@pytest.mark.xfail(strict=True, reason="Known bug B05 (docs/behavior.md): a missing parameters file silently uses defaults")
 def test_missing_parameters_file_is_reported(run):
+    """B05, fixed in 1.5.1: a parameters file that cannot be opened stops
+    Cell-ID with exit code 7, like a list that cannot be opened (C06)."""
     bf, fl = one_image()
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"], write_parameters_file=False)
-    assert result.returncode != 0
+    assert result.returncode == 7
+    assert "Cannot open the parameters file" in result.log
 
 
 @pytest.mark.xfail(

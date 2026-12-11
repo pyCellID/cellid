@@ -142,8 +142,9 @@ Two of them deserve care:
 
 - **`bf_fl_mapping list`** pairs the images by their position in the lists. Without it,
   Cell-ID tries to pair them by acquisition time, which fails with most images.
-- **Check every name.** A misspelt name is ignored without warning and its default is
-  used; for `background_reject_factor` the default (3.0) finds almost no cells.
+- **Write every parameter.** One you leave out takes Cell-ID's own value; for
+  `background_reject_factor` that value (3.0) finds almost no cells. A misspelt name stops
+  Cell-ID with the line of the error.
 
 What each parameter does is described in [Parameters](parameters.md).
 

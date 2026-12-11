@@ -14,7 +14,7 @@ cell -p parameters.txt -b bf.txt -f fl.txt -o results/out [options]
 
 | Option | What it names | If it is missing |
 | --- | --- | --- |
-| `-p` | The [parameters](parameters.md) file | Cell-ID reads `parameters.txt` in the current folder; if there is none, it uses its own values without warning (B05, P10) |
+| `-p` | The [parameters](parameters.md) file | Cell-ID reads `parameters.txt` in the current folder; if there is none, it stops with exit code 7 (B05) |
 | `-b` | The list of bright-field images, used to **find** the cells | Stops with exit code 7 and *"Couldnt open file (null)."* |
 | `-f` | The list of fluorescence images, used to **measure** the cells | The same |
 | `-o` | The prefix of the output files: `results/out` writes `results/out_all`… | Writes `Output_all`… in the current folder |
@@ -44,8 +44,9 @@ Using parameters:
     background_reject_factor=7.500000e-01
 ```
 
-**Check this block**: a misspelt parameter does not appear, and its default is used
-without warning (B04).
+**Check this block**: it shows the values Cell-ID will use, including its own for the
+parameters you did not write (P10). A misspelt name, or a value it cannot read, stops Cell-ID
+before this block, with the line of the error (P11).
 
 ### 2. Read the lists and number the channels
 
@@ -108,10 +109,11 @@ The exit code says how the run ended (C06):
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Done (check the log anyway: most mistakes are silent) |
+| 2 | The parameters file has errors; the log lists them, with their lines |
 | 3 | The two lists have different lengths |
 | 4 | An image cannot be opened: missing, not a TIFF, or a path with a space |
 | 6 | Images of different sizes |
-| 7 | A list or an output file cannot be opened: a missing `-b` or `-f`, or the folder of `-o` does not exist |
+| 7 | A file cannot be opened: the parameters file, a missing `-b` or `-f`, or the folder of `-o` does not exist |
 
 A run that crashes (B20, B29) ends with a signal instead of an exit code (in a shell,
 `echo $?` prints 139 for a segmentation fault). The last lines of the log say which image

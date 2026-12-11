@@ -4,10 +4,10 @@ Each point avoids a pitfall found by the test suite.
 
 - Use `bf_fl_mapping list`: pairing by acquisition time misreads the dates of most images
   (B10, B11).
-- Write all eight basic parameters in `parameters.txt`, as `name value`, with whole numbers
-  as plain decimals, and check the "Using parameters:" block of the log: misspelt names,
-  unreadable values and unknown words are ignored silently (B04, B21-B23), and a missing
-  file means all of Cell-ID's own values (B05, P10). See [Parameters](parameters.md).
+- Write all eight basic parameters in `parameters.txt`, as `name value`, and check the
+  "Using parameters:" block of the log: a parameter you leave out takes Cell-ID's own value
+  (P10). Cell-ID stops with the line of any misspelt name, unreadable value or unknown word
+  (exit code 2, P11). See [Parameters](parameters.md).
 - Give fluorescence images distinct three-letter prefixes per channel (C02), and flat
   images the prefix of their channel (C03).
 - Pass dark and flat images as **lists** (`-D dark.txt`), never an image (B06).
@@ -23,8 +23,8 @@ Each point avoids a pitfall found by the test suite.
 - Ask for `-l` explicitly if you need encoded masks (B13).
 - Treat any exit code other than 0 as an error (C06).
 - If you recombine buds, run Cell-ID in the folder of the images with bare file names in
-  the lists, or it crashes (B29); write both numbers of each cut (`recombination_fl_per_a_nucleus 0
-  500`: flag, then cut), write `recombination_all_new_cells` before it (B26), and check the
+  the lists, or it crashes (B29); write each cut as flag, then cut (`recombination_fl_per_a_nucleus 0
+  500`), write `recombination_all_new_cells` before it (B26), and check the
   echo in the log (P18). See [Parameters](parameters.md#recombination-of-buds).
 - Avoid `paw_output` (no table for R or Python) and prefer one output folder per position to
   `append_output`; if you use it, write the offset (B27, P20). See

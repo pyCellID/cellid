@@ -187,13 +187,15 @@ def test_a_cut_applies_only_to_its_channel(run, mothers_and_buds):
     assert "for fl images with flag=1." in log
 
 
-def test_a_single_number_is_read_as_the_flag(run, mothers_and_buds):
-    """P18: with one number only, it is taken as the flag and the cut is 0,
-    without a warning; the log shows what was read."""
-    merged, log = merged_count(run, mothers_and_buds,
-                               {"do_recombination": True, "recombination_fl_per_a_nucleus": "1500"})
-    assert merged == 0
-    assert "intensity below 0.000000e+00 for fl images with flag=1500." in log
+def test_a_cut_needs_its_flag_and_its_number(run, mothers_and_buds):
+    """P18: the cut takes two numbers, the flag and the cut; with one, Cell-ID
+    stops with exit code 2 (before 1.5.1 it was read as the flag, cut 0)."""
+    bf, fl, _ = mothers_and_buds
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, do_recombination=True,
+                                 recombination_fl_per_a_nucleus="1500"))
+    assert result.returncode == 2
+    assert "recombination_fl_per_a_nucleus takes the flag of a channel and a cut." in result.log
 
 
 @pytest.mark.parametrize("distance, merged", [(15, 3), (18, 3), (20, 3), (22, 0), (30, 0), (40, 0)])

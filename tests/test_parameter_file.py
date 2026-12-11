@@ -59,14 +59,47 @@ def test_cellid_defaults_differ_from_rcell2(run, images):
 
 
 def test_file_format(run, images):
-    """P11: the name may appear anywhere in the line, text after the value is
-    ignored, and when a parameter is repeated the last line wins."""
-    values, _ = read(run, images, "my_max_pixels_per_cell_v2 3000\n"
-                                  "background_reject_factor 1.25 # higher\n"
-                                  "tracking_comparison 0.3\ntracking_comparison 0.4\n")
+    """P11: one parameter per line, its name and its values, an optional note
+    after "#"; blank lines and lines starting with "#" are skipped, and when a
+    parameter is repeated the last line wins."""
+    values, _ = read(run, images, "# rcell2's values\n\n"
+                                  "max_pixels_per_cell 3000\n"
+                                  "  background_reject_factor\t1.25   # higher\n"
+                                  "tracking_comparison 0.3\ntracking_comparison 0.4\r\n")
     assert values["max_pixels_per_cell"] == 3000
     assert values["background_reject_factor"] == 1.25
     assert values["tracking_comparison"] == 0.4
+
+
+def errors(run, images, text):
+    """Run Cell-ID with ``text`` as parameters.txt; it must stop with exit
+    code 2. Return the error lines of its log."""
+    result = run(images, ["BF.tif"], ["FL.tif"], write_parameters_file=False,
+                 text_files={"parameters.txt": text})
+    assert result.returncode == 2, result.log
+    assert not result.out_all.exists()
+    return [line for line in result.log.splitlines() if line.startswith("Error in ")]
+
+
+@pytest.mark.parametrize("text, message", [
+    ("my_max_pixels_per_cell_v2 3000\n", "line 1: unknown parameter my_max_pixels_per_cell_v2."),
+    ("background_reject_factor 0.75 1.25\n", "line 1: background_reject_factor takes one number."),
+    ("max_pixels_per_cell 2000 # ok\nforce_nucleus_in_center yes\n",
+     "line 2: force_nucleus_in_center is a switch and takes no value."),
+    ("nucleus_radius_7 3\n", "line 1: unknown parameter nucleus_radius_7."),
+])
+def test_every_line_must_be_a_known_parameter(run, images, text, message):
+    """P11: names are compared whole, and a value, or text, that the
+    parameter does not take is an error (B04, fixed in 1.5.1)."""
+    assert errors(run, images, text) == [f"Error in parameters.txt, {message}"]
+
+
+def test_every_error_is_listed(run, images):
+    found = errors(run, images, "background_reject_facor 0.75\nmax_pixels_per_cell 2e3\n"
+                                "image_type phase_contrast\n")
+    assert [line.split(": ", 1)[0] for line in found] == [
+        "Error in parameters.txt, line 1", "Error in parameters.txt, line 2",
+        "Error in parameters.txt, line 3"]
 
 
 def test_first_time_point_variants_are_read(run, images):
@@ -94,53 +127,57 @@ def test_first_time_point_variants_apply_to_the_first_image_only(run, data_dir, 
     assert list(counts) == [first, 97]
 
 
-@pytest.mark.parametrize("value, mode", [("list", "list"), ("lista", "list"), ("by_time", "time")])
-def test_mapping_accepts_any_value_containing_list_or_time(run, images, value, mode):
-    """P12: bf_fl_mapping is "list" if its value contains "list", "time" if it
-    contains "time"; any other value prints a message and uses time."""
+@pytest.mark.parametrize("value, mode", [("list", "list"), ("time", "time")])
+def test_mapping_is_list_or_time(run, images, value, mode):
+    """P12: bf_fl_mapping takes list or time."""
     result = run(images, ["BF.tif", "BF.tif"], ["FL.tif"], write_parameters_file=False,
                  text_files={"parameters.txt": f"bf_fl_mapping {value}\n"})
     # Lists of different length are rejected only when pairing by list (exit code 3)
-    assert (result.returncode == 3) == (mode == "list")
+    assert result.returncode == (3 if mode == "list" else 0), result.log
 
 
-def test_invalid_mapping_falls_back_to_time(run, images):
-    result = run(images, ["BF.tif"], ["FL.tif"], write_parameters_file=False,
-                 text_files={"parameters.txt": "bf_fl_mapping order\n"})
-    assert "-order- is a invalid value for bf_fl_mapping" in result.log
-    assert "Using time mapping by default." in result.log
+@pytest.mark.parametrize("value", ["lista", "by_time", "order"])
+def test_any_other_mapping_is_an_error(run, images, value):
+    """P12: before 1.5.1, a value containing "list" or "time" was read as
+    that, and any other fell back to time with a message."""
+    assert errors(run, images, f"bf_fl_mapping {value}\n") == [
+        "Error in parameters.txt, line 1: bf_fl_mapping takes list or time."]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B21 (docs/behavior.md): integer parameters are read with C's %i, so "
-    "'075' is read as octal (61) and '8e3' stops at the 'e' (8)",
-)
-@pytest.mark.parametrize("text, expected", [("075", 75), ("8e3", 8000)])
-def test_integer_parameters_are_decimal(run, images, text, expected):
-    values, _ = read(run, images, f"min_pixels_per_cell {text}\n")
-    assert values["min_pixels_per_cell"] == expected
+def test_integer_parameters_are_decimal(run, images):
+    """B21, fixed in 1.5.1: a leading 0 is not octal."""
+    values, _ = read(run, images, "min_pixels_per_cell 075\n")
+    assert values["min_pixels_per_cell"] == 75
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B22 (docs/behavior.md): an unreadable value is not reported; the "
-    "parameter takes the number of the previous parameter line, or 0",
-)
-@pytest.mark.parametrize("text", ["background_reject_factor=1.25\n",
-                                  "tracking_comparison 0.35\nbackground_reject_factor\n"])
-def test_unreadable_values_are_reported(run, images, text):
-    result = run(images, ["BF.tif"], ["FL.tif"], write_parameters_file=False,
-                 text_files={"parameters.txt": text})
-    assert result.returncode != 0 or "background_reject_factor" in result.log.split("Using parameters:")[0]
+@pytest.mark.parametrize("text", ["8e3", "2000.7", "0x10", "2,000"])
+def test_integer_parameters_must_be_whole_numbers(run, images, text):
+    """B21, fixed in 1.5.1: before, %i read 8e3 as 8, 2000.7 as 2000 and
+    0x10 as 16, without a message."""
+    assert errors(run, images, f"max_pixels_per_cell {text}\n") == [
+        "Error in parameters.txt, line 1: max_pixels_per_cell takes one whole number."]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B23 (docs/behavior.md): an image_type with none of the known words is "
-    "ignored without a message, and the bright-field type is used",
-)
-def test_unknown_image_type_is_reported(run, images):
-    result = run(images, ["BF.tif"], ["FL.tif"], write_parameters_file=False,
-                 text_files={"parameters.txt": "image_type phase_contrast\nbf_fl_mapping list\n"})
-    assert "phase_contrast" in result.log or result.returncode != 0
+@pytest.mark.parametrize("text, line", [("background_reject_factor=1.25\n", 1),
+                                        ("tracking_comparison 0.35\nbackground_reject_factor\n", 2)])
+def test_unreadable_values_are_reported(run, images, text, line):
+    """B22, fixed in 1.5.1: before, the value was left at 0 or took the number
+    of the previous line, without a message."""
+    found = errors(run, images, text)
+    assert len(found) == 1 and found[0].startswith(f"Error in parameters.txt, line {line}: ")
+
+
+@pytest.mark.parametrize("value", ["phase_contrast", "bright", "Brightfield"])
+def test_unknown_image_type_is_reported(run, images, value):
+    """B23, fixed in 1.5.1: image_type takes its four values whole; before, a
+    value without a known word meant bright field, without a message."""
+    assert errors(run, images, f"image_type {value}\n") == [
+        "Error in parameters.txt, line 1: image_type takes brightfield, confocal_transmission, "
+        "metamorph_deconvolution or hexagonal_grid."]
+
+
+def test_without_image_type_the_image_is_bright_field(run, images):
+    """B23, fixed in 1.5.1: without image_type, the image is read as bright
+    field and the log says so (before, an uninitialized buffer was read)."""
+    _, log = read(run, images, "")
+    assert "Searching brightfield image for cells." in log
