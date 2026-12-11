@@ -10,7 +10,19 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-**Results:** unchanged for valid inputs; the fixes are listed under *Fixed*.
+## [1.5.1] - 2026-12-11
+
+**Results:** unchanged for valid inputs: the golden references pass unchanged. The fixes
+are listed under *Fixed*. What changes is how Cell-ID ends on invalid inputs: it stops
+with a message and an exit code where it used to crash, go on silently or exit with 0.
+New exit codes: 2 invalid parameters file, 8 a list or a name beyond Cell-ID's limits,
+9 internal error (see "How Cell-ID runs").
+
+pyCellID 0.5.0 and earlier accept only Cell-ID 1.5.0; use pyCellID 0.5.1 or later with
+this version.
+
+This is the last release with the file structure of Cell-ID 1.5.0; from 1.6.0 on, the code
+is reorganized by module (`CONTRIBUTING.md`). rcell2 can take its C code from this release.
 
 ### Added
 
@@ -102,6 +114,12 @@ differ from the previous release for the same inputs and parameters.
   expected failure there.
 - Changelog of 1.5.0: four items of *Added* had been listed under *Deprecated*.
 
+The suite has 232 tests: 215 pass and 17 are expected failures (known bugs).
+
+### Deprecated
+
+- Nothing.
+
 ## [1.5.0] - 2026-12-02
 
 First release of cellid: the C code of Cell-ID 1.5.0, with a build, a test suite, a
@@ -167,5 +185,6 @@ The suite has 128 tests: 112 pass and 16 are expected failures (known bugs).
 
 - Nothing.
 
-[Unreleased]: https://github.com/pyCellID/cellid/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/pyCellID/cellid/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/pyCellID/cellid/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/pyCellID/cellid/releases/tag/v1.5.0
