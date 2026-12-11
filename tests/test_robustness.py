@@ -45,6 +45,7 @@ def test_output_that_cannot_be_written_is_reported(run, images, cell_binary):
         cwd=result.workdir, capture_output=True, text=True,
     )
     assert rerun.returncode == 7
+    assert "Couldn't open the output files missing_directory/out_*." in rerun.stdout
 
 
 def test_empty_lists_give_an_empty_table(run, images):

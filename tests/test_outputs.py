@@ -138,7 +138,7 @@ def rerun(result):
 
 
 def test_append_output_adds_the_new_rows(run, scene):
-    result, table = segment(run, scene, append_output=True)
+    result, table = segment(run, scene, append_output=0)
     rerun(result)
     lines = result.out_all.read_text().splitlines()
     assert len(lines) == 2 * (len(table) + 1)
@@ -150,7 +150,7 @@ def test_append_output_adds_the_new_rows(run, scene):
     "leaving a header line in the middle of out_all",
 )
 def test_append_output_keeps_a_single_header(run, scene):
-    result, _ = segment(run, scene, append_output=True)
+    result, _ = segment(run, scene, append_output=0)
     rerun(result)
     lines = result.out_all.read_text().splitlines()
     assert sum(line.lstrip().startswith("cellID") for line in lines) == 1
@@ -173,11 +173,14 @@ def test_append_output_offsets_the_cell_numbers(run, scene):
     assert first_id(run, scene, dict(runner.DEFAULT_PARAMETERS, append_output=0)) == 0
 
 
-def test_append_output_without_a_number_takes_the_last_number_read(run, scene):
-    """P20: written alone, append_output takes the last whole number read
-    before it (here min_pixels_per_cell 75); as the first line, 0."""
-    assert first_id(run, scene, dict(runner.DEFAULT_PARAMETERS, append_output=True)) == 75
-    assert first_id(run, scene, dict({"append_output": True}, **runner.DEFAULT_PARAMETERS)) == 0
+def test_append_output_needs_a_number(run, scene):
+    """P20: append_output takes one whole number; written alone, Cell-ID
+    stops with exit code 2 (before 1.5.1 it took the last whole number read)."""
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, append_output=True))
+    assert result.returncode == 2
+    assert "append_output takes one whole number." in result.log
 
 
 @pytest.mark.xfail(

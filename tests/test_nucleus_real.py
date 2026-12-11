@@ -157,17 +157,16 @@ def test_force_nucleus_in_center_applies_with_a_third_image(cell_binary, tmp_pat
     assert ((table["xpos.nucl"] == table["xpos"]) & (table["ypos.nucl"] == table["ypos"])).all()
 
 
-def test_unknown_third_image_type_is_ignored_with_a_message(cell_binary, tmp_path_factory, images):
-    """P14: third_image must contain "nuclear" or "vacuole"; anything else
-    prints a message and the third images are not used."""
-    labelled, _ = third_run(cell_binary, tmp_path_factory, images, "known",
-                            third_image="nuclear_label")
-    unknown, log = third_run(cell_binary, tmp_path_factory, images, "unknown",
-                             third_image="histone")
-    alone, _ = own_run(cell_binary, tmp_path_factory, images, "alone", channel=STE12)
-    assert "Unknown third image type, ignoring third images." in log
-    assert same_position(unknown, alone).all()
-    assert not same_position(unknown, labelled).all()
+def test_unknown_third_image_type_is_reported(cell_binary, tmp_path_factory, images):
+    """P14: third_image takes nuclear_label or vacuole_label; any other value
+    stops Cell-ID with exit code 2 (before 1.5.1 it was ignored with a
+    message, and the third images were not used)."""
+    result = runner.run_cellid(cell_binary, tmp_path_factory.mktemp("unknown"), images, [BF], [STE12],
+                               parameters=dict(DEFAULTS, third_image="histone"),
+                               text_files={"third.txt": f"{HISTONE}\n"},
+                               extra_args=("-g", "third.txt"))
+    assert result.returncode == 2
+    assert "third_image takes nuclear_label or vacuole_label." in result.log
 
 
 def test_vacuole_label_does_not_exclude_pixels(cell_binary, tmp_path_factory, images):

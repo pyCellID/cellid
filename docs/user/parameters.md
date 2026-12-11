@@ -38,22 +38,22 @@ image_type brightfield
 bf_fl_mapping list
 ```
 
-What Cell-ID does with that text (P11, P12, B04, B21–B23):
+Cell-ID reads the file strictly (P11, since version 1.5.1):
 
-- **Names are searched inside the line.** `my_max_pixels_per_cell 3000` is read as
-  `max_pixels_per_cell`. A misspelt name is ignored without a message, and the parameter
-  keeps Cell-ID's own value (B04).
-- **Text after the value is ignored**, so a note can follow it:
-  `background_reject_factor 0.75 # lower for dim cells`. Lines starting with `#` are
-  comments.
+- **Each line is a name and its values.** Names are compared whole, so a misspelt name is
+  an error. Switches are the name alone; the others take one value, or two for the
+  recombination cuts.
+- **A note can follow the values after `#`**: `background_reject_factor 0.75 # lower for
+  dim cells`. Blank lines and lines starting with `#` are skipped.
+- **Whole numbers are decimal**: `075` is 75, and `8e3` or `2000.7` are errors.
+- **Words are one of the listed values**, written whole: `bf_fl_mapping lista` or
+  `image_type bright` are errors.
 - **If a parameter is repeated, the last line wins.**
-- **A value that cannot be read is not reported.** `background_reject_factor=0.75` (with
-  `=`) leaves it at **0**, and a line without a value takes the number of the previous
-  parameter line (B22).
-- **Whole numbers must be plain decimals.** The pixel limits are read as C integers:
-  `075` is read as 61 (octal), `8e3` as 8 and `2000.7` as 2000 (B21).
-- **Words are searched inside the value too**: `bf_fl_mapping lista` means `list` (P12), and
-  an `image_type` with no known word means bright field, without a message (B23).
+
+Anything else stops Cell-ID before it reads any image. It lists every error with its line,
+for example *"Error in parameters.txt, line 3: unknown parameter background_reject_facor."*,
+and ends with exit code 2. A parameters file that cannot be opened ends with exit code 7.
+Until version 1.5.0 these mistakes were ignored without a message (B04, B05, B21–B23).
 
 **Check what Cell-ID read.** Its log lists the values it will use:
 
@@ -118,7 +118,8 @@ are dropped. At 63× on a confocal, yeast cells covered 2000–4000 pixels: with
 fragments were left (P08). After changing the objective, compare the median `a.tot` with
 the expected area of a cell.
 
-**How to write them.** Whole numbers, as plain decimals (`2000`, not `2e3` or `02000`, B21).
+**How to write them.** Whole numbers, as plain decimals (`2000`, not `2e3`); anything else
+is an error (B21).
 
 **Combinations.** Regions under 75 pixels are dropped earlier, whatever
 `min_pixels_per_cell` says: lowering it below 75 has no effect (C12).
@@ -194,17 +195,17 @@ The distance scales with the size of the cells. A drift of the whole field does 
 ## `image_type`
 
 **What it does.** Tells Cell-ID what kind of image it segments (the images of the `-b`
-list). It looks for a word in the value:
+list):
 
-| The value contains | Type |
+| Value | Type |
 | --- | --- |
-| `bright` | Bright field |
-| `confocal` | Confocal transmission: bright field without flattening the illumination |
-| `decon` | Deconvolved image, bright cells on a dark background: the threshold is searched automatically. **Unsafe today**: a memory error can make Cell-ID abort or corrupt its results (B20) |
-| `hex` | Objects on a hexagonal grid (not for cells; not tested) |
+| `brightfield` | Bright field (also when `image_type` is missing) |
+| `confocal_transmission` | Confocal transmission: bright field without flattening the illumination |
+| `metamorph_deconvolution` | Deconvolved image, bright cells on a dark background: the threshold is searched automatically. **Unsafe today**: a memory error can make Cell-ID abort or corrupt its results (B20) |
+| `hexagonal_grid` | Objects on a hexagonal grid (not for cells; not tested) |
 
-Any other value means bright field, **without a message** (B23): check that the log says
-*"Searching … image for cells"* with the type you wanted.
+Any other value is an error (B23). The log says *"Searching … image for cells"* with the
+type in use.
 
 ![An illumination gradient segmented as bright field and as confocal transmission](images/param-image-type.png)
 
@@ -230,8 +231,7 @@ darker than the background, Cell-ID found only part of them (C18). Details on ea
 files, and fails silently with most images: the month is read one too high (B10), and
 other date formats, such as MetaSeries', are read as garbage (B11) (C01).
 
-**How to write it.** `list` or `time`. Any value containing one of those words is accepted
-(`lista` means `list`); any other value prints a message and uses `time` (P12).
+**How to write it.** `list` or `time`; any other value is an error (P12).
 
 **Evidence.** `test_time_mapping.py`, `test_parameter_file.py`,
 `test_inputs.py::test_lists_of_different_length_are_rejected`.
@@ -275,7 +275,8 @@ the search radius (P13):
 A search disc much larger than the nucleus places it worse. Changing the other radii never
 moves the nucleus.
 
-**How to write them.** Whole numbers, as plain decimals (B21). A radius of **0** means the
+**How to write them.** Whole numbers, as plain decimals; anything else is an error (B21).
+A radius of **0** means the
 whole cell: that disc then measures `f.tot` and `a.tot`. Cell-ID reports the radii it uses
 in its log: *"Using nucleus radii 2 3 4 5 6 7 px."*
 
@@ -314,9 +315,7 @@ discs on the third image (C54, C56).
 - **`vacuole_label`**: an experimental mode. The third image is masked where the
   fluorescence is high and used to place the nucleus; the vacuole is **not** left out of the
   measurements, because that code is disabled (C55). Not recommended.
-- Any other value, with a `-g` list, prints *"Unknown third image type, ignoring third
-  images."* and the third images are not used (P14). Only "nuclear" or "vacuole" inside the
-  value matters.
+- Any other value is an error (P14).
 
 **Combinations.** The `-g` list must have one line per fluorescence image (B19), and
 `force_nucleus_in_center` stops working (B24).
@@ -486,9 +485,8 @@ fluorescence in the disc of `nucleus_radius_3` around the nucleus, above the bac
 no nucleus.
 
 **How to write it.** Two numbers: the flag (the `flag` column of `out_all`, also in
-`out_bf_fl_mapping`) and the cut, in the units of the image. **With one number only, it is
-taken as the flag and the cut is 0**, without a warning; a flag that no channel has merges
-nothing (P18). Check the log: *"Will try to recombine cells with nucleus fluorescence
+`out_bf_fl_mapping`) and the cut, in the units of the image. With one number only, Cell-ID
+stops with an error; a flag that no channel has merges nothing, without a warning (P18). Check the log: *"Will try to recombine cells with nucleus fluorescence
 intensity below 5.000000e+02 for fl images with flag=0."*
 
 **Choosing the cut.** Compute `f.nucl / a.nucl - f.bg` for that channel on a run without
@@ -559,9 +557,7 @@ two runs (two positions, say) have different numbers (C76, P20). `t.frame` start
 previous run. The log warns *"We're going to OVERWRITE output data"* and then *"All cells
 will be given ID offset 1000"*; despite the warning, it appends.
 
-**How to write it.** With a whole number. **Written alone, it takes the last whole number
-read before it** in the file (for example `min_pixels_per_cell`, so the cells start at 75),
-or 0 as the first line (P20). **A negative number stops Cell-ID with exit status 0 and no
+**How to write it.** With a whole number; written alone, it is an error (P20). **A negative number stops Cell-ID with exit status 0 and no
 output** (B27): a script that checks the exit status sees no error.
 
 **What is appended.** Only `out_all`, and with the header line written again at each run
@@ -617,8 +613,8 @@ folder of the images and the lists give bare file names.
 **What it does.** Meant for images split in two halves by a beam splitter, with two
 channels side by side: `fret bf_top_only`, `fret bf_bottom_only` or `fret
 bf_bottom_and_top` say where the cells are in the bright field, and `nuclear_top` or
-`nuclear_bottom` which half holds the nuclear label. Any line that contains `fret` switches
-it on, whatever its value.
+`nuclear_bottom` which half holds the nuclear label, one value per line. Any `fret` line
+switches it on.
 
 **Not verified.** A synthetic split image, built as described by Bush et al. 2012, gave no
 cells or failed (Q07), and we have no real split image to check it with. Do not use it

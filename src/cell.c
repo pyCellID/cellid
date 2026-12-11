@@ -73,6 +73,8 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#include <errno.h>
 #include "nums.h"
 #include "tif_routines.h"
 #include "segment.h"
@@ -103,6 +105,77 @@ float *flat_cors=NULL;
 //against the known cells or just to use the previous values.
 int new_phase=0;
 
+/**
+ * @brief Reads a whole decimal number, with nothing after it.
+ *
+ * Unlike `%i`, a leading 0 is not octal and `0x` is not hexadecimal: `075`
+ * is 75, and `8e3` or `2000.7` are not whole numbers (B21).
+ *
+ * @param text  the text of the value.
+ * @param value where the number is stored.
+ * @return 1 if the text is a whole decimal number that fits in an int, 0
+ *         otherwise.
+ * @ingroup core
+ */
+static int read_whole_number(const char *text, int *value){
+  char *end;
+  long number;
+  errno=0;
+  number=strtol(text,&end,10);
+  if (end==text || *end!='\0' || errno!=0 || number<INT_MIN || number>INT_MAX) return 0;
+  *value=(int)number;
+  return 1;
+}
+
+/**
+ * @brief Reads a finite number, with nothing after it.
+ *
+ * @param text  the text of the value.
+ * @param value where the number is stored.
+ * @return 1 if the text is a finite number, 0 otherwise.
+ * @ingroup core
+ */
+static int read_real_number(const char *text, double *value){
+  char *end;
+  double number;
+  errno=0;
+  number=strtod(text,&end);
+  if (end==text || *end!='\0' || errno!=0 || !isfinite(number)) return 0;
+  *value=number;
+  return 1;
+}
+
+/**
+ * @brief Whether a word is one of a list, compared whole.
+ *
+ * @param word  the word.
+ * @param words the accepted words, ending with NULL.
+ * @return 1 if it is one of them, 0 otherwise.
+ * @ingroup core
+ */
+static int is_one_of(const char *word, const char *const *words){
+  int i;
+  for(i=0;words[i]!=NULL;i++){
+    if (strcmp(word,words[i])==0) return 1;
+  }
+  return 0;
+}
+
+/**
+ * @brief Prints an error about a line of the parameters file and counts it.
+ *
+ * @param file   the name of the parameters file.
+ * @param number the number of the line, from 1.
+ * @param text   the message, already formatted.
+ * @param errors the count of errors, incremented.
+ * @ingroup core
+ */
+static void parameter_error(const char *file, int number, const char *text,
+                            int *errors){
+  printf("Error in %s, line %i: %s\n",file,number,text);
+  (*errors)++;
+}
+
 // rcell2 getopt declarations
 extern char *optarg;
 extern int optind, opterr, optopt;
@@ -115,8 +188,9 @@ int opt;
  *
  * Steps, in order:
  * 1. Options (`getopt`: -p, -b, -f, -g, -o, -D, -F, -l, -i, -m, -t, -w, -z)
- *    and parameters file. Parameter names are matched as substrings and unknown
- *    names are ignored (B04); a missing file means all defaults (B05).
+ *    and parameters file, read strictly: every line must be a known name with
+ *    the values it takes, or Cell-ID lists the errors and stops with exit
+ *    code 2; a missing file stops it with exit code 7 (P11).
  * 2. Image lists, dark and flat lists (B06, B07, B15, C05).
  * 3. Pairing (C01): by list position with `bf_fl_mapping list`, otherwise by
  *    acquisition time (get_date_and_time(), B10, B11).
@@ -195,8 +269,6 @@ int main(int argc, char *argv[]){
   char *s3;
   char *s4;
   char line[500];
-  char line2[500];
-  char line3[500];
   int i,j,k;
   int n_fluor,n_phase,n_third,n_dark,n_flat;
   int iloop,nloop;
@@ -337,9 +409,9 @@ int main(int argc, char *argv[]){
   char *file_basename = NULL; // rcell2: used to be gchar, unsure if this is ok
                                                             // for getting correct channel identification from filenames with paths
 
-  char str_third_img_label[500];
+  char str_third_img_label[500]="";
   char *pnt_third_img_label = NULL;
-  char str_image_type[500];
+  char str_image_type[500]="brightfield";
   char *pnt_image_type = NULL;
 
   // rcell2 chunk: getopts option parser
@@ -472,207 +544,204 @@ int main(int argc, char *argv[]){
     }
   }
 
-  if(help_flag==0 && (fp=fopen(param_file,"r"))!=NULL ){
+  //Read parameters.txt strictly (P11, M27): one parameter per line, its
+  //name and the values it takes, an optional "# note" after them; blank
+  //lines and lines starting with "#" are skipped. Every error is listed
+  //with its line number, and then Cell-ID stops with exit code 2.
+  if(help_flag==0){
+    static const char *const image_types[]={"brightfield",
+      "confocal_transmission","metamorph_deconvolution","hexagonal_grid",NULL};
+    static const char *const mappings[]={"list","time",NULL};
+    static const char *const third_images[]={"nuclear_label","vacuole_label",NULL};
+    static const char *const fret_words[]={"bf_top_only","bf_bottom_only",
+      "bf_bottom_and_top","nuclear_top","nuclear_bottom",NULL};
+    char *name,*values[3],*hash,message[2*max_strlen];
+    int n_values,line_number=0,parameter_errors=0;
+
+    if((fp=fopen(param_file,"r"))==NULL){
+      printf("\nCannot open the parameters file %s.\n",param_file);
+      return 7;  // Exit code for a file that cannot be opened (C06).
+    }
     printf("Reading %s\n",param_file);
-    //fscanf() only reads to next white space, not end of line
     while((fgets(line,450,fp))!=NULL){ //next line (while not EOF)
-      if (line[0]!='#'){ //if not a comment
-          if ((strstr(line,"max_split_over_minor"))!=NULL){
-          if ((strstr(line,"_t0"))!=NULL){
-              sscanf(line,"%s %le",line2,&double_tmp);
-              max_split_d_over_minor_t0=double_tmp;
-             }else{
-              sscanf(line,"%s %le",line2,&double_tmp);
-              max_split_d_over_minor=double_tmp;
-            }
-          }else if((strstr(line,"max_dist_over_waist"))!=NULL){
-            if ((strstr(line,"_t0"))!=NULL){
-              sscanf(line,"%s %le",line2,&double_tmp);
-              max_d_over_s_cut_t0=double_tmp;
-            }else{
-               sscanf(line,"%s %le",line2,&double_tmp);
-               max_d_over_s_cut=double_tmp;
-            }
-          }else if((strstr(line,"background_reject_factor"))!=NULL){
-             sscanf(line,"%s %le",line2,&double_tmp);
-             background_reject_factor=double_tmp;
-          }else if((strstr(line,"tracking_comparison"))!=NULL){
-             sscanf(line,"%s %le",line2,&double_tmp);
-             I_over_U_for_match=double_tmp;
-          }else if((strstr(line,"paw_output"))!=NULL){
-             paw_output=1;
-          }else if((strstr(line,"max_pixels_per_cell"))!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-             max_pixels_per_cell=itmp;
-          }else if((strstr(line,"min_pixels_per_cell"))!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-             min_pixels_per_cell=itmp;
-          }else if((strstr(line,"force_nucleus_in_center"))!=NULL){
-             force_nucleus_in_center=1;
-          }else if((strstr(line,"output_individual_cells"))!=NULL){
-             output_individual_cells=1;
-             //system("mkdir -p cells");
+      line_number++;
+      if((hash=strchr(line,'#'))!=NULL) *hash='\0'; //the note is not read
+      name=strtok(line," \t\r\n");
+      if(name==NULL) continue; //blank line or comment
+      n_values=0;
+      while(n_values<3 && (values[n_values]=strtok(NULL," \t\r\n"))!=NULL) n_values++;
 
-          //image types:
-          }else if(strstr(line,"image_type")!=NULL){
-             sscanf(line,"%s %s",line2,str_image_type);
-
-
-        //V1.2a bright field to fluorescence mapping
-        }else if(strstr(line,"bf_fl_mapping")!=NULL){
-          sscanf(line,"%s %s",line2,line3);
-          if(strstr(line3,"time")!=NULL){
-            //printf("Mapping bright field and fluorescence images by time.\n");
-            bf_fl_mapping=bf_fl_mapping_time;
-          } else if(strstr(line3,"list")!=NULL){
-            //printf("Mapping bright field and fluorescence images by list order.\n");
-            //printf("Same number of elemtes required in list files.\n");
-             bf_fl_mapping=bf_fl_mapping_list;
-          } else {
-            printf("-%s- is a invalid value for bf_fl_mapping in parameter.txt.\n",line3);
-            printf("Using time mapping by default.\n");
-            bf_fl_mapping=bf_fl_mapping_time;
+      //Switches: the name alone.
+      if(strcmp(name,"paw_output")==0 || strcmp(name,"force_nucleus_in_center")==0 ||
+         strcmp(name,"output_individual_cells")==0 || strcmp(name,"align_fl_to_first")==0 ||
+         strcmp(name,"align_fl_to_bf")==0 ||
+         strcmp(name,"treat_brightfield_as_fluorescence_also")==0 ||
+         strcmp(name,"align_individual_cells")==0 ||
+         strcmp(name,"align_individual_cells_boundary")==0 ||
+         strcmp(name,"do_recombination")==0 || strcmp(name,"recombination_all_new_cells")==0){
+        if(n_values!=0){
+          snprintf(message,sizeof(message),"%s is a switch and takes no value.",name);
+          parameter_error(param_file,line_number,message,&parameter_errors);
+        }else if(strcmp(name,"paw_output")==0){
+          paw_output=1;
+        }else if(strcmp(name,"force_nucleus_in_center")==0){
+          force_nucleus_in_center=1;
+        }else if(strcmp(name,"output_individual_cells")==0){
+          output_individual_cells=1;
+        }else if(strcmp(name,"align_fl_to_first")==0){
+          align_fl=1;
+        }else if(strcmp(name,"align_fl_to_bf")==0){
+          align_fl=2;
+        }else if(strcmp(name,"treat_brightfield_as_fluorescence_also")==0){
+          treat_brightfield_as_fluorescence=1;
+        }else if(strcmp(name,"align_individual_cells")==0){
+          align_individual_cells=1;
+        }else if(strcmp(name,"align_individual_cells_boundary")==0){
+          align_individual_cells=1;
+          align_individual_cells_boundary=1;
+        }else if(strcmp(name,"do_recombination")==0){
+          do_recombination=1;
+        }else{ //recombination_all_new_cells
+          recombination_cuts_type[n_recomb_cuts]=2;
+          recombination_cuts[n_recomb_cuts]=0.0;
+          recombination_cuts_flag[n_recomb_cuts]=0;
+          printf("All cells produced after i_t 0 will be recombined.\n");
+          n_recomb_cuts++;
+          if (n_recomb_cuts>=n_recomb_cuts_max){
+            printf("Too many recombination cuts, dropping recombination_all_new_cells.\n");
+            n_recomb_cuts--;
           }
+        }
 
-          }else if(strstr(line,"fret")!=NULL){
-            sscanf(line,"%s %s",line2,line3);
+      //One number, not necessarily whole.
+      }else if(strcmp(name,"max_split_over_minor")==0 || strcmp(name,"max_split_over_minor_t0")==0 ||
+               strcmp(name,"max_dist_over_waist")==0 || strcmp(name,"max_dist_over_waist_t0")==0 ||
+               strcmp(name,"background_reject_factor")==0 ||
+               strcmp(name,"tracking_comparison")==0){
+        if(n_values!=1 || !read_real_number(values[0],&double_tmp)){
+          snprintf(message,sizeof(message),"%s takes one number.",name);
+          parameter_error(param_file,line_number,message,&parameter_errors);
+        }else if(strcmp(name,"max_split_over_minor")==0){
+          max_split_d_over_minor=double_tmp;
+        }else if(strcmp(name,"max_split_over_minor_t0")==0){
+          max_split_d_over_minor_t0=double_tmp;
+        }else if(strcmp(name,"max_dist_over_waist")==0){
+          max_d_over_s_cut=double_tmp;
+        }else if(strcmp(name,"max_dist_over_waist_t0")==0){
+          max_d_over_s_cut_t0=double_tmp;
+        }else if(strcmp(name,"background_reject_factor")==0){
+          background_reject_factor=double_tmp;
+        }else{ //tracking_comparison
+          I_over_U_for_match=double_tmp;
+        }
 
-            if (fret_image!=1){ //if we haven't been here before
-              fret_image=1; //To indicate that we have a fret split image
-              //printf("Searching a split FRET image.\n");
-            }
-            //Further check the fret line:
-            if (strstr(line3,"bf_top_only")!=NULL){
-              //Now check if the split-brightfield has an image on top only or
-              //bottom only, or bottom and top (note that each of the argument
-              //strings has "fret" in them, so they'll pass the above if
-              //statement).
-              image_type=fret_bf_top_only;
-              //printf("Cells on top part of BF image only.\n");
-            }else if((strstr(line3,"bf_bottom_only"))!=NULL){
-              image_type=fret_bf_bottom_only;
-              //printf("Cells on bottom part of BF image only.\n");
-            }else if((strstr(line3,"bf_bottom_and_top"))!=NULL){
-              image_type=fret_bf_bottom_and_top;
-              //printf("Cells on bottom and top part of BF image.\n");
-            }
+      //One whole decimal number.
+      }else if(strcmp(name,"max_pixels_per_cell")==0 || strcmp(name,"min_pixels_per_cell")==0 ||
+               strcmp(name,"append_output")==0 ||
+               (strncmp(name,"nucleus_radius_",15)==0 && name[15]>='1' && name[15]<='6' &&
+                name[16]=='\0')){
+        if(n_values!=1 || !read_whole_number(values[0],&itmp)){
+          snprintf(message,sizeof(message),"%s takes one whole number.",name);
+          parameter_error(param_file,line_number,message,&parameter_errors);
+        }else if(strcmp(name,"max_pixels_per_cell")==0){
+          max_pixels_per_cell=itmp;
+        }else if(strcmp(name,"min_pixels_per_cell")==0){
+          min_pixels_per_cell=itmp;
+        }else if(strcmp(name,"append_output")==0){
+          overall_id_offset=itmp;
+        }else{ //nucleus_radius_1 to nucleus_radius_6
+          nucleus_radii[name[15]-'1']=itmp;
+        }
 
-            //Check if should use top or bottom of image that's used
-            //for nuclear label. (If this isn't set, then it defaults
-            //to bottom of image if there is a third image set and to
-            //the top of the image otherwise--this is done below all this).
-            if(strstr(line3,"nuclear_top")!=NULL){
-              nuclear_fret_lower=1;
-            }else if(strstr(line3,"nuclear_bottom")!=NULL){
-              nuclear_fret_lower=0;
-            }
-
-          }else if(strstr(line,"align_fl_to_first")!=NULL){
-            //Check whether we want to use the first fluorescence image to
-            //align all the others
-            //printf("Will align all FL files to first FL file.\n");
-            align_fl=1;
-          }else if(strstr(line,"align_fl_to_bf")!=NULL){
-            //or whether to align fl images to bf
-            //printf("Will align first FL files to brightfield.\n");
-            align_fl=2;
-            //Check for third list of images. The use of the
-            //images depends on the image_type.
-          }else if(strstr(line,"treat_brightfield_as_fluorescence_also")!=NULL){
-            treat_brightfield_as_fluorescence=1;
-            //printf("Adding BF image as additional fluorescence image.\n");
-          }else if (strstr(line,"third_image")!=NULL){
-            sscanf(line,"%s %s",line2,str_third_img_label);
-            // Label image: nuclear or vacuole.
-            // Here the "line" is read, the first value is stored in "line2",
-            // and the second in "str_third_img_label", which is used later on.
-            // As per "parameters_description.txt":
-            //   ## If there is a third image type included, then this describes how
-            //   ## to use it (nuclear_label means its a fluorescence tagged nucleus
-            //   ## channel, vacuole_label means vacuole label)
-            //   # third_image vacuole_label
-            //   # third_image nuclear_label
-          }else if(strstr(line,"align_individual_cells")!=NULL){
-            align_individual_cells=1;
-            //see if "boundary" is part of name
-            if(strstr(line,"align_individual_cells_boundary")!=NULL){
-              align_individual_cells_boundary=1;
-              //printf("Will wiggle each cell around to re-align with BF");
-              //printf(" using boundary.\n");
-            }//else{
-              //printf("Will wiggle each cell around to re-align with BF.\n");
-            //}
-          }else if(strstr(line,"do_recombination")!=NULL){
-            do_recombination=1;
-          }else if(strstr(line,"recombination_fl_per_a_nucleus")!=NULL){
-            sscanf(line,"%s %i %e",line2,&itmp,&tmp);
-            recombination_cuts_type[n_recomb_cuts]=0;
-            recombination_cuts[n_recomb_cuts]=tmp;
-            recombination_cuts_flag[n_recomb_cuts]=itmp;
+      //A flag and a cut.
+      }else if(strcmp(name,"recombination_fl_per_a_nucleus")==0 ||
+               strcmp(name,"recombination_is_a_cell_fl_per_a")==0){
+        if(n_values!=2 || !read_whole_number(values[0],&itmp) ||
+           !read_real_number(values[1],&double_tmp)){
+          snprintf(message,sizeof(message),
+                   "%s takes the flag of a channel and a cut.",name);
+          parameter_error(param_file,line_number,message,&parameter_errors);
+        }else{
+          tmp=(float)double_tmp;
+          recombination_cuts_type[n_recomb_cuts]=
+            (strcmp(name,"recombination_fl_per_a_nucleus")==0) ? 0 : 1;
+          recombination_cuts[n_recomb_cuts]=tmp;
+          recombination_cuts_flag[n_recomb_cuts]=itmp;
+          if(recombination_cuts_type[n_recomb_cuts]==0){
             printf("Will try to recombine cells with nucleus fluorescence\n");
             printf("intensity below %e for fl images with flag=%i.\n",
-                recombination_cuts[n_recomb_cuts],
-                recombination_cuts_flag[n_recomb_cuts]);
-
-          n_recomb_cuts++;
-            if (n_recomb_cuts>=n_recomb_cuts_max){
-              printf("Too many recombination cuts, dropping %s.\n",line);
-              n_recomb_cuts--;
-            }
-          }else if(strstr(line,"recombination_is_a_cell_fl_per_a")!=NULL){
-            sscanf(line,"%s %i %e",line2,&itmp,&tmp);
-            recombination_cuts_type[n_recomb_cuts]=1;
-            recombination_cuts[n_recomb_cuts]=tmp;
-            recombination_cuts_flag[n_recomb_cuts]=itmp;
+                   recombination_cuts[n_recomb_cuts],
+                   recombination_cuts_flag[n_recomb_cuts]);
+          }else{
             printf("For recomb only, considering cells with total FL\n");
             printf("intensity above ");
             printf("%e for fluorescence images with flag=%i.\n",
-                 recombination_cuts[n_recomb_cuts],
-                 recombination_cuts_flag[n_recomb_cuts]);
-
-          n_recomb_cuts++;
-            if (n_recomb_cuts>=n_recomb_cuts_max){
-              printf("Too many recombination cuts, dropping %s.\n",line);
-              n_recomb_cuts--;
-            }
-          }else if(strstr(line,"recombination_all_new_cells")!=NULL){
-            recombination_cuts_type[n_recomb_cuts]=2;
-            recombination_cuts[n_recomb_cuts]=0.0;
-            recombination_cuts_flag[n_recomb_cuts]=0;
-            printf("All cells produced after i_t 0 will be recombined.\n");
-            n_recomb_cuts++;
-            if (n_recomb_cuts>=n_recomb_cuts_max){
-              printf("Too many recombination cuts, dropping %s.\n",line);
-              n_recomb_cuts--;
-            }
-          }else if(strstr(line,"append_output")!=NULL){
-            //Without a number, itmp keeps the last whole number read (P20).
-            sscanf(line,"%s %i",line2,&itmp);
-            overall_id_offset=itmp;
-          }else if(strstr(line,"nucleus_radius_1")!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-                     nucleus_radii[0]=itmp;
-          }else if(strstr(line,"nucleus_radius_2")!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-                     nucleus_radii[1]=itmp;
-          }else if(strstr(line,"nucleus_radius_3")!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-                     nucleus_radii[2]=itmp;
-          }else if(strstr(line,"nucleus_radius_4")!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-                     nucleus_radii[3]=itmp;
-          }else if(strstr(line,"nucleus_radius_5")!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-                     nucleus_radii[4]=itmp;
-          }else if(strstr(line,"nucleus_radius_6")!=NULL){
-             sscanf(line,"%s %i",line2,&itmp);
-                     nucleus_radii[5]=itmp;
+                   recombination_cuts[n_recomb_cuts],
+                   recombination_cuts_flag[n_recomb_cuts]);
           }
-      } //End of check that first character wasn't a "#"
+          n_recomb_cuts++;
+          if (n_recomb_cuts>=n_recomb_cuts_max){
+            printf("Too many recombination cuts, dropping %s.\n",name);
+            n_recomb_cuts--;
+          }
+        }
+
+      //One word from a list.
+      }else if(strcmp(name,"image_type")==0){
+        if(n_values!=1 || !is_one_of(values[0],image_types)){
+          snprintf(message,sizeof(message),"image_type takes brightfield, "
+                   "confocal_transmission, metamorph_deconvolution or hexagonal_grid.");
+          parameter_error(param_file,line_number,message,&parameter_errors);
+        }else{
+          strcpy(str_image_type,values[0]);
+        }
+      }else if(strcmp(name,"bf_fl_mapping")==0){
+        if(n_values!=1 || !is_one_of(values[0],mappings)){
+          parameter_error(param_file,line_number,"bf_fl_mapping takes list or time.",
+                          &parameter_errors);
+        }else if(strcmp(values[0],"list")==0){
+          bf_fl_mapping=bf_fl_mapping_list;
+        }else{
+          bf_fl_mapping=bf_fl_mapping_time;
+        }
+      }else if(strcmp(name,"third_image")==0){
+        if(n_values!=1 || !is_one_of(values[0],third_images)){
+          parameter_error(param_file,line_number,
+                          "third_image takes nuclear_label or vacuole_label.",
+                          &parameter_errors);
+        }else{
+          strcpy(str_third_img_label,values[0]);
+        }
+      }else if(strcmp(name,"fret")==0){
+        if(n_values!=1 || !is_one_of(values[0],fret_words)){
+          parameter_error(param_file,line_number,"fret takes bf_top_only, bf_bottom_only, "
+                          "bf_bottom_and_top, nuclear_top or nuclear_bottom.",
+                          &parameter_errors);
+        }else{
+          fret_image=1; //To indicate that we have a fret split image
+          if(strcmp(values[0],"bf_top_only")==0){
+            image_type=fret_bf_top_only;
+          }else if(strcmp(values[0],"bf_bottom_only")==0){
+            image_type=fret_bf_bottom_only;
+          }else if(strcmp(values[0],"bf_bottom_and_top")==0){
+            image_type=fret_bf_bottom_and_top;
+          }else if(strcmp(values[0],"nuclear_top")==0){
+            nuclear_fret_lower=1;
+          }else{ //nuclear_bottom
+            nuclear_fret_lower=0;
+          }
+        }
+      }else{
+        snprintf(message,sizeof(message),"unknown parameter %s.",name);
+        parameter_error(param_file,line_number,message,&parameter_errors);
+      }
     } //End of while loop over parameters.txt
     fclose(fp);
-  }else if (help_flag==0) {   //End of check that parameters.txt was open ok
-    printf("\n%s not found. Using default parameters. \n",param_file);
+    if(parameter_errors>0){
+      printf("%i error(s) in %s: Cell-ID stops. The parameters are described in "
+             "docs/user/parameters.md.\n",parameter_errors,param_file);
+      return 2;  // Exit code for an invalid parameters file.
+    }
   }
 
   if(pnt_third_img_label==NULL) pnt_third_img_label=&str_third_img_label[0];
@@ -2048,16 +2117,15 @@ int main(int argc, char *argv[]){
 
   printf("Writing output to files to directory %s.\n",output_basename);
 
-  //if(output_cells(line2,append,time_index)==0){
   if(paw_output==1){
     printf("Output file in PAW format.\n");
     if(output_cells(output_basename,append,time_index)==0){
-      printf("Couldn't open X output files: %s.\n",line2);
+      printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   } else {
     printf("Output file in R format.\n");
     if(output_cells_single_file(output_basename,append,time_index, out_mask)==0){
-      printf("Couldn't open X output files: %s.\n",line2);
+      printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   }
 
