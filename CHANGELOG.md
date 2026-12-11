@@ -10,7 +10,7 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-**Results:** unchanged (documentation and tests only).
+**Results:** unchanged for valid inputs; the fixes are listed under *Fixed*.
 
 ### Added
 
@@ -60,6 +60,10 @@ differ from the previous release for the same inputs and parameters.
   to the bright-field image, so recombination works with images in a folder; before, it
   always crashed there. **Results:** unchanged; only the place of `COMBINE_` images with a
   folder changes.
+- `metamorph_deconvolution` no longer writes past the end of the stack of the region search
+  (B20, M26): the stack was one place short when a region covers the whole image. Cell-ID
+  no longer aborts in this mode, and the sanitizers report no memory error in the test
+  suite. **Results:** unchanged where Cell-ID ran normally.
 - Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
   it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
   the bright field. C95 names the recombination cuts, not the placement of the nucleus.

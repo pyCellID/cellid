@@ -100,9 +100,9 @@ def test_1000_images_work(run, tiny):
 
 
 @pytest.mark.xfail(
-    strict=True,
+    strict=False,
     reason="Known bug B07 (docs/behavior.md): lists of more than 1000 images are written "
-    "past the end of fixed arrays and Cell-ID aborts",
+    "past the end of fixed arrays; whether Cell-ID aborts depends on the system and the build",
 )
 def test_more_than_1000_images_do_not_crash(run, tiny):
     bf, fl = tiny

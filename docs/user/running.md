@@ -114,6 +114,6 @@ The exit code says how the run ended (C06):
 | 6 | Images of different sizes |
 | 7 | A file cannot be opened: the parameters file, a missing `-b` or `-f`, or the folder of `-o` does not exist |
 
-A run that crashes (B20) ends with a signal instead of an exit code (in a shell,
+A run that crashes ends with a signal instead of an exit code (in a shell,
 `echo $?` prints 139 for a segmentation fault). The last lines of the log say which image
 Cell-ID was working on.

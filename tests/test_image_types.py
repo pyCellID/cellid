@@ -42,10 +42,8 @@ def test_confocal_transmission_is_bright_field_without_flattening(run, scene):
 
 
 def test_deconvolution_type_finds_bright_cells_on_a_dark_background(run, scene):
-    """Known bug B20: in this mode the region search writes past the end of its
-    stack. Depending on the system and the build, Cell-ID then runs normally,
-    aborts ("double free or corruption") or is stopped by the sanitizers. Where
-    it runs, it finds the cells."""
+    """The background is one region as large as the image; until 1.5.0 its
+    search wrote one place past the end of the stack (B20)."""
     cells, shape, _ = scene
     image = np.full(shape, 100.0)
     for cell in cells:
@@ -54,9 +52,8 @@ def test_deconvolution_type_finds_bright_cells_on_a_dark_background(run, scene):
     result = run({"SEG.tif": np.clip(image, 0, 65535).astype(np.uint16),
                   "FL.tif": synth.flat(shape, 1000)}, ["SEG.tif"], ["FL.tif"],
                  parameters=dict(runner.DEFAULT_PARAMETERS, image_type="metamorph_deconvolution"))
-    if result.crashed or result.returncode != 0:
-        pytest.xfail("Known bug B20 (docs/behavior.md): the region search overflows its "
-                     "stack in metamorph_deconvolution mode")
+    assert not result.crashed
+    assert result.returncode == 0
     assert "Searching metamorph_deconvolution image for cells" in result.log
     table = outputs.read_out_all(result.out_all)
     real = [row for _, row in match_cells(table, cells, shape) if row is not None]
