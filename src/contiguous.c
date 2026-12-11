@@ -172,8 +172,12 @@ void do_contiguous_search(struct contiguous_search *csearch){
     npoints_in_list=(int *)malloc(xmax_ymax*sizeof(int));
   }
 
-  //Always allocate this here (we free it below)
-  stack=(struct stack_xy *)malloc((xmax_ymax+1)*sizeof(struct stack_xy));
+  //Always allocate this here (we free it below).
+  //Worst case of make_contiguous_list(): the unused place stack[0], one
+  //place per pixel of the image (the path of visited pixels can go through
+  //all of them) and one for a neighbour just pushed and not yet checked.
+  //Until 1.5.0 this was xmax_ymax+1, one place short (B20, fixed in 1.5.1).
+  stack=(struct stack_xy *)malloc((xmax_ymax+2)*sizeof(struct stack_xy));
 
   c_array=(csearch->data_array);
   d_array=(csearch->label_array);
@@ -298,9 +302,9 @@ void update_cur_history_value(){
  * An explicit stack replaces the recursion of earlier versions, which
  * overflowed on large regions.
  *
- * @bug The stack has one place per pixel, but a pixel can be pushed more
- *      than once before it is visited: on large regions (metamorph_deconvolution
- *      mode) it overflows (B20).
+ * Below the top, every place of the stack holds a different pixel already
+ * visited, so the stack never holds more than one place per pixel plus the
+ * neighbour on top; do_contiguous_search() sizes it for that (B20).
  *
  * @ingroup segmentation
  */
