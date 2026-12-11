@@ -317,8 +317,9 @@ discs on the third image (C54, C56).
   measurements, because that code is disabled (C55). Not recommended.
 - Any other value is an error (P14).
 
-**Combinations.** The `-g` list must have one line per fluorescence image (B19), and
-`force_nucleus_in_center` stops working (B24).
+**Combinations.** The `-g` list must have one line per fluorescence image, counting the
+bright fields measured as fluorescence; otherwise Cell-ID stops with exit code 3 (B19).
+With a third image, `force_nucleus_in_center` stops working (B24).
 
 **Evidence.** `test_nucleus_real.py` (third image tests),
 `test_internal_structure.py::test_third_image_locates_the_nucleus`.
@@ -553,8 +554,8 @@ two runs (two positions, say) have different numbers (C76, P20). `t.frame` start
 previous run. The log warns *"We're going to OVERWRITE output data"* and then *"All cells
 will be given ID offset 1000"*; despite the warning, it appends.
 
-**How to write it.** With a whole number; written alone, it is an error (P20). **A negative number stops Cell-ID with exit status 0 and no
-output** (B27): a script that checks the exit status sees no error.
+**How to write it.** With a whole number, 0 or more; written alone, or negative, it is an
+error (P20, B27).
 
 **What is appended.** Only `out_all`, and with the header line written again at each run
 (B14): remove it before reading. `out_bf_fl_mapping` and the `-t` masks are rewritten and

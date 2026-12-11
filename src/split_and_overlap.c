@@ -193,7 +193,7 @@ int *find_split_regions(float *fl, int xmax, int ymax){
     sum/=((float)n_contiguous);
     if (sum==0.0){ //Couldn't find region even though was a region
       printf("Middle region was found and then lost.\n");
-      exit(0);
+      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
     }
   }
 

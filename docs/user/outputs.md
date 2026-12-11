@@ -128,7 +128,7 @@ interior pixel per cell is missing, B12). In the bright-field `.out.tif`:
 
 | Option | What the image holds |
 | --- | --- |
-| none | The image in 8 bits, with the contours drawn (`-l` is off by default, despite the help, B13) |
+| none | The image in 8 bits, with the contours drawn (`-l` is off by default) |
 | `-l` | The image in 16 bits; each contour has the value `65535 - cellID - 1` (C70) |
 | `-i` | The same for the contour and the interior (C71) |
 | `-i -w` | The interior lowered by an offset (5000 by default), to tell it from the contour (C71) |

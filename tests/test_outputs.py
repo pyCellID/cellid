@@ -71,9 +71,16 @@ def test_masks_boundary_is_the_contour_labelled_by_l(run, scene):
 
 def test_annotated_image_is_8_bit_without_mask_options(run, scene):
     """Characterization: without -l, -i or -m, BF.out.tif is an 8-bit annotated
-    image without cell numbers encoded (the help says -l is on by default: B13)."""
+    image without cell numbers encoded: -l is off by default."""
     result, _ = segment(run, scene)
     assert mask_image(result).dtype == np.uint8
+
+
+def test_help_says_that_l_is_off_by_default(cell_binary):
+    """B13: until 1.5.0 the help said that -l was enabled by default."""
+    help_text = subprocess.run([str(cell_binary), "-h"], capture_output=True, text=True).stdout
+    line = next(line for line in help_text.splitlines() if line.strip().startswith("-l "))
+    assert "off by default" in line
 
 
 def test_fill_option_encodes_each_whole_cell(run, scene):
@@ -183,18 +190,15 @@ def test_append_output_needs_a_number(run, scene):
     assert "append_output takes one whole number." in result.log
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B27 (docs/behavior.md): a negative append_output offset stops Cell-ID "
-    "with exit status 0 and no output",
-)
 def test_a_negative_append_offset_is_reported_as_an_error(run, scene):
+    """B27: until 1.5.0 Cell-ID stopped with exit code 0 and no output. Now it is
+    an error of the parameters file, with its line (exit code 2)."""
     bf, fl = scene
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
                  parameters=dict(runner.DEFAULT_PARAMETERS, append_output=-5))
-    assert "Minimum offset is 0." in result.log
+    assert "append_output must be 0 or more." in result.log
     assert not result.out_all.exists()
-    assert result.returncode != 0
+    assert result.returncode == 2
 
 
 def test_append_output_only_appends_out_all(run, scene):

@@ -78,17 +78,36 @@ def test_histone_as_third_image_places_the_nucleus_for_every_channel(
         assert (channel["ypos.nucl"] == reference["ypos.nucl"]).all()
 
 
-def test_third_image_list_shorter_than_the_fluorescence_list_fails(
+def run_with_third_list(cell_binary, tmp_path_factory, images, lines, parameters=NUCLEAR_LABEL):
+    return runner.run_cellid(cell_binary, tmp_path_factory.mktemp("third"), images,
+                             [BF] * 2, [STE12, PRM1], parameters=parameters,
+                             text_files={"third.txt": "\n".join(lines) + "\n"},
+                             extra_args=("-g", "third.txt"))
+
+
+@pytest.mark.parametrize("lines", [1, 3], ids=["shorter", "longer"])
+def test_third_image_list_of_another_length_is_reported(
+        cell_binary, tmp_path_factory, images, lines):
+    """B19: the third-image list needs one line per fluorescence image. Until
+    1.5.0 a shorter one stopped Cell-ID with exit code 4 and "Couldn't open
+    (null) file", and the extra lines of a longer one were ignored. Now both
+    stop it before reading any image, with exit code 3, like bf/fl lists."""
+    result = run_with_third_list(cell_binary, tmp_path_factory, images, [HISTONE] * lines)
+    assert result.returncode == 3
+    assert f"The number of elements in third.txt ({lines}) and fl.txt (2) must be equal" \
+        in result.log
+
+
+def test_third_image_list_counts_the_bright_field_measured_as_fluorescence(
         cell_binary, tmp_path_factory, images):
-    """B19: the third-image list needs one line per fluorescence image. With
-    fewer, Cell-ID stops with exit code 4 and the message "Couldn't open (null)
-    file", which does not say what is wrong."""
-    result = runner.run_cellid(cell_binary, tmp_path_factory.mktemp("short"), images,
-                               [BF] * 2, [STE12, PRM1], parameters=NUCLEAR_LABEL,
-                               text_files={"third.txt": f"{HISTONE}\n"},
-                               extra_args=("-g", "third.txt"))
-    assert result.returncode == 4
-    assert "(null)" in result.log
+    """B19: with treat_brightfield_as_fluorescence_also the bright field is one
+    more fluorescence image, and needs its own line in the third-image list."""
+    parameters = dict(NUCLEAR_LABEL, treat_brightfield_as_fluorescence_also=True)
+    short = run_with_third_list(cell_binary, tmp_path_factory, images, [HISTONE] * 2, parameters)
+    assert short.returncode == 3
+    assert "counting the bright fields measured as fluorescence" in short.log
+    full = run_with_third_list(cell_binary, tmp_path_factory, images, [HISTONE] * 3, parameters)
+    assert full.returncode == 0
 
 
 # --- the nucleus parameters --------------------------------------------------

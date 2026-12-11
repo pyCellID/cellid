@@ -181,7 +181,7 @@ void maximum_pixels_within_fixed_radius(float *array,
       label_cur=1;
     }else{
       printf("Too many cell labels (%i), but no work array!!!\n",label_cur);
-      exit(0);
+      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
     }
   } 
     
@@ -391,7 +391,7 @@ void maximum_contiguous_pixels(float *array,
       label_cur=1;
     }else{
       printf("Too many cell labels (%i), but no work array!!!\n",label_cur);
-      exit(0);
+      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
     }
   }
 
@@ -706,8 +706,9 @@ void get_gauss_2d_parameters(float *array,int xmax,int ymax,
  * Reports a region whenever there is noise, also in cells without a vacuole,
  * and none on noise-free images (C58).
  *
- * @bug An internal error path calls exit(0), which would stop Cell-ID while
- *      reporting success (B16).
+ * Until 1.5.0, an internal error path (no memory for the work array) called
+ * exit(0), which stopped Cell-ID reporting success (B16); it now exits with
+ * code 9.
  *
  * @par Columns of out_all
  * a.vacuole and f.vacuole, summed over the pixels found by
@@ -771,7 +772,7 @@ void find_vacuole(struct point *p_in,
       label_cur=1;
     }else{
       printf("Too many cell labels (%i), but no work array!!!\n",label_cur);
-      exit(0);
+      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
     }
   } 
   //Label work array with the current points

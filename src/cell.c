@@ -719,6 +719,10 @@ int main(int argc, char *argv[]){
         }else if(strcmp(name,"min_pixels_per_cell")==0){
           min_pixels_per_cell=itmp;
         }else if(strcmp(name,"append_output")==0){
+          if(itmp<0){ //Until 1.5.0, stopped later with exit code 0 (B27)
+            parameter_error(param_file,line_number,"append_output must be 0 or more.",
+                            &parameter_errors);
+          }
           overall_id_offset=itmp;
         }else{ //nucleus_radius_1 to nucleus_radius_6
           nucleus_radii[name[15]-'1']=itmp;
@@ -833,7 +837,7 @@ int main(int argc, char *argv[]){
     printf("     -g <path> Path to a text file containing a list of paths to 'third' images used for estimating the position of the nucleus or vacuole.\n");
     printf("     -D <path> Path to a list of 'dark' images used for background correction, one name per line (optional, correction skipped by default).\n");
     printf("     -F <path> Path to a list of 'flat' images used for flattening correction, one name per line (optional, correction skipped by default).\n");
-    printf("     -l        Set cell boundary pixel intensities proportional to each cellID, following the relationship 'cellID = 65535 - boundary_intensity - 1'. Also adds cellID numbers to the cells, with maximum pixel intensity (65535). (optional, enabled by default).\n");
+    printf("     -l        Set cell boundary pixel intensities proportional to each cellID, following the relationship 'cellID = 65535 - boundary_intensity - 1'. Also adds cellID numbers to the cells, with maximum pixel intensity (65535). (optional, off by default).\n");
     printf("     -i        Set cell boundary and interior pixel intensities proportional to each cellID (optional, disabled by default). This overrides cell labeling with '-l'.\n");
     printf("     -m        Replace contents of the BF.out TIFF files with segmentation masks only, removing image data (optional, disabled by default).\n");
     printf("     -t        Output cell boundary and interior coords to a compressed TSV file (optional, disabled by default).\n");
@@ -993,14 +997,9 @@ int main(int argc, char *argv[]){
       printf("All cells will be given ID offset %i.\n",
         overall_id_offset);
 
-  }else if (overall_id_offset==-1){
+  }else{ //-1: no append_output line (a negative offset is an error, B27)
     overall_id_offset=0;
-  }else{
-      printf("    Append_output was requested with ID offset of %i.\n",overall_id_offset);
-      printf("    Minimum offset is 0.\n");
-      //Exits with status 0 and no output (B27, docs/behavior.md).
-      exit(0);
-    }
+  }
 
 
   //Read in the files
@@ -1197,6 +1196,19 @@ int main(int argc, char *argv[]){
         }
       }
     }
+  }
+
+  //One third image per fluorescence image, counting the bright fields
+  //measured as fluorescence (B19, checked since 1.5.1).
+  if ((third_list_file!=NULL)&&(n_third!=n_fluor)){
+    printf("The number of elements in %s (%i) and %s (%i) must be equal:\n",
+           third_list_file,n_third,fluor_list_file,n_fluor);
+    printf("one third image per fluorescence image");
+    if (treat_brightfield_as_fluorescence==1){
+      printf(", counting the bright fields measured as fluorescence");
+    }
+    printf(".\n");
+    return 3;  // Exit code for lists of different lengths.
   }
 
   //dark files
