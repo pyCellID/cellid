@@ -43,6 +43,9 @@ differ from the previous release for the same inputs and parameters.
 - Catalogue: B30, `f.bg` is written as -1000000 when the histogram of the background has
   no clear peak (uniform noise, two levels), with only a message in the log; xfail test
   and a note in "Reading the results".
+- Catalogue: C100, saturated pixels in the bright field. Scattered ones move the
+  thresholds a little; a saturated region of cell size (an artifact) is found as one more
+  round cell. Tests and a point in the checklist.
 
 ### Fixed
 
@@ -71,6 +74,9 @@ differ from the previous release for the same inputs and parameters.
   built from them (`.out.tif`, `COMBINE_`, the `-o` tables) have room for their
   suffixes, and the help says that `-D` and `-F` take lists. **Results:** unchanged for
   lists within the limits.
+- A bright-field image whose thresholds are not finite (very bright and nearly uniform,
+  B18, or black) is still skipped, but the log now says so. The crash that B18 described came from B20,
+  fixed above. **Results:** unchanged.
 - Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
   it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
   the bright field. C95 names the recombination cuts, not the placement of the nucleus.

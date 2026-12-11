@@ -836,6 +836,13 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   } //end of cut calculation for different image types
 
   printf("BF-cut-low=%e, BF-cut-high=%e\n",cut_low,cut_high); fflush(stdout);
+  if((!isfinite(cut_low))||(!isfinite(cut_high))){
+    //The image is skipped as before 1.5.1, but no longer silently (B18).
+    printf("Warning: the thresholds of this bright-field image are not finite "
+           "(a black image, or a very bright and nearly uniform one?): no cells "
+           "are found in it.\n");
+    fflush(stdout);
+  }
   printf("Cut-max=%e, Cut-min=%e\n",max1,min1); fflush(stdout);
   //Now, the cells are surrounded by a dark region and inside the cells is
   //higher than the background. Divide the pixels into high pixels, low
@@ -4403,6 +4410,11 @@ void background_level(int i_time){
  *       error ~3e-4 in sig) and changes the contour of ~6% of the cells.
  *       the test test_threshold_in_double_precision (tests/test_reference.py) checks
  *       this precision; see also B08 and C17 in docs/behavior.md.
+ *
+ * @bug The pixels are squared in float (B08). On a very bright, nearly uniform
+ *      image the variance then comes out negative and the thresholds are NaN,
+ *      as they are on a black image (no pixel above 0.1). find_cells() finds no
+ *      cells in such an image and, since 1.5.1, says so in the log (B18).
  *
  * @ingroup segmentation
  */
