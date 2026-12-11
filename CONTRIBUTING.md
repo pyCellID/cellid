@@ -196,8 +196,9 @@ Read the Docs builds the Spanish site as a translation project (`/es/`), from th
 - Always use braces, even for one-line `if`, `for` and `while` bodies.
 - No magic numbers: give constants a name (`#define` or `static const`).
 - Check everything that can fail: return values of `malloc` and `fopen`, array bounds.
-- Return statements: under discussion. Single exit is preferred in functions that acquire
-  resources (memory, files); see the discussion in the project notes.
+- Return statements: a function may return early while it holds no resources (an argument
+  that fails a check, a lookup that finds what it searches). Once it has allocated memory
+  or opened a file, it has a single exit at the end, where those are freed or closed.
 
 ## Tests
 

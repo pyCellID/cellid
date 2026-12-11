@@ -127,7 +127,9 @@ static int read_whole_number(const char *text, int *value){
   long number;
   errno=0;
   number=strtol(text,&end,10);
-  if (end==text || *end!='\0' || errno!=0 || number<INT_MIN || number>INT_MAX) return 0;
+  if (end==text || *end!='\0' || errno!=0 || number<INT_MIN || number>INT_MAX){
+    return 0;
+  }
   *value=(int)number;
   return 1;
 }
@@ -145,7 +147,9 @@ static int read_real_number(const char *text, double *value){
   double number;
   errno=0;
   number=strtod(text,&end);
-  if (end==text || *end!='\0' || errno!=0 || !isfinite(number)) return 0;
+  if (end==text || *end!='\0' || errno!=0 || !isfinite(number)){
+    return 0;
+  }
   *value=number;
   return 1;
 }
@@ -161,7 +165,9 @@ static int read_real_number(const char *text, double *value){
 static int is_one_of(const char *word, const char *const *words){
   int i;
   for(i=0;words[i]!=NULL;i++){
-    if (strcmp(word,words[i])==0) return 1;
+    if (strcmp(word,words[i])==0){
+      return 1;
+    }
   }
   return 0;
 }
