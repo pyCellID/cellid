@@ -91,14 +91,13 @@ Each fluorescence image is a block that starts with *"New Fluorescence image: â€
    field when it was new, with the contours drawn, **next to the input image**:
    *"Writing found cells and data to output file images/YFP_Position01_time01.tif.out.tif."*
    An existing `.out.tif` is replaced. If it cannot be written (the folder is read-only,
-   say), Cell-ID crashes (B29).
+   say), the log says so (*"Couldn't output data to tif file â€¦"*) and Cell-ID goes on.
 
 ### 4. Write the results
 
 If `do_recombination` is on, Cell-ID merges the buds of each time point before searching
 the next bright field, and those of the last one after the last image
-([Parameters](parameters.md#recombination-of-buds); with images in a folder it crashes
-there, B29). Then it writes the tables: `out_all`, `out_bf_fl_mapping` and, with `-t`, the
+([Parameters](parameters.md#recombination-of-buds)). Then it writes the tables: `out_all`, `out_bf_fl_mapping` and, with `-t`, the
 mask file ([Reading the results](outputs.md)). The
 log ends with *"CellID is done!"*, and the exit code is 0.
 
@@ -115,6 +114,6 @@ The exit code says how the run ended (C06):
 | 6 | Images of different sizes |
 | 7 | A file cannot be opened: the parameters file, a missing `-b` or `-f`, or the folder of `-o` does not exist |
 
-A run that crashes (B20, B29) ends with a signal instead of an exit code (in a shell,
+A run that crashes (B20) ends with a signal instead of an exit code (in a shell,
 `echo $?` prints 139 for a segmentation fault). The last lines of the log say which image
 Cell-ID was working on.

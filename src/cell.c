@@ -2085,12 +2085,16 @@ int main(int argc, char *argv[]){
     }
     add_boundary_points_to_data(NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
-    //Write out the files
-    //Note (B29, docs/behavior.md): "COMBINE_" + the bright-field path cannot
-    //be opened when the path has a folder, and output_data_to_tif_file()
-    //then crashes.
-    strcpy(line,"COMBINE_");
-    strcat(line,phase_files[j_cur]);
+    //Write out the files, next to the bright-field image:
+    //images/BF.tif gives images/COMBINE_BF.tif.out.tif (B29, fixed in 1.5.1).
+    s2=strrchr(phase_files[j_cur],'/');
+    s3=strrchr(phase_files[j_cur],'\\');
+    if(s3!=NULL && (s2==NULL || s3>s2)) s2=s3;
+    s2=(s2==NULL) ? phase_files[j_cur] : s2+1; //the file name, without its folder
+    strncpy(line,phase_files[j_cur],(size_t)(s2-phase_files[j_cur]));
+    line[s2-phase_files[j_cur]]='\0';
+    strcat(line,"COMBINE_");
+    strcat(line,s2);
     strcat(line,".out.tif");
     //strcat(line,".out_cfp.tif");
     printf("Writing found cells and data to output file %s.\n",line);

@@ -139,14 +139,13 @@ def test_without_o_the_outputs_are_called_output(run, images, cell_binary):
     assert (result.workdir / "Output_all").exists() and (result.workdir / "Output_bf_fl_mapping").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B29 (docs/behavior.md): output_data_to_tif_file() does not check "
-    "TIFFOpen(), so an annotated image that cannot be written crashes Cell-ID",
-)
 def test_annotated_image_that_cannot_be_written_is_reported(run, images):
-    """A folder in the place of FL.tif.out.tif: Cell-ID cannot write it."""
+    """B29, fixed in 1.5.1: a folder in the place of FL.tif.out.tif. Cell-ID
+    says it cannot write it and goes on; before, it crashed."""
     bf, fl = images
     result = run({"BF.tif": bf, "FL.tif": fl, "FL.tif.out.tif/placeholder": b""}, ["BF.tif"], ["FL.tif"])
     assert "TIFFOpen: FL.tif.out.tif" in result.log
+    assert "Couldn't output data to tif file FL.tif.out.tif." in result.log
     assert not result.crashed
+    assert result.returncode == 0
+    assert result.out_all.exists()
