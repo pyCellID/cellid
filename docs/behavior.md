@@ -1,6 +1,6 @@
 # Cell-ID behaviour catalogue {#behavior}
 
-What Cell-ID 1.5.0 (`src/`) actually does, as established by reading the code and by the
+What Cell-ID (`src/`, version 1.5.1) actually does, as established by reading the code and by the
 test suite. It is the working base for the final documentation: every statement here is
 backed by evidence, and most of them by a test.
 

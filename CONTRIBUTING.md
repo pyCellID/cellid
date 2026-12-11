@@ -90,14 +90,15 @@ module in the manual):
 | `fret` | Split images |
 | `legacy` | Unused code |
 
-**Plan.** After the 1.5.0 release, and once rcell2 takes its C code from this repository,
-the code will be reorganized along these modules: one file (and header) per module, `core`
+**Plan.** From 1.6.0 on, the code will be reorganized along these modules: one file (and header) per module, `core`
 being the only one that knows the order of the steps, and the other modules receiving their
 data as arguments instead of global variables. The aims are code that can be read and
 tested module by module, and functions that pyCellID can call from Python one by one (for
 example, the segmentation alone). It is done one module at a time, each in its own pull
 request; the test suite must pass unchanged, since moving code must not change results (a
-minor version, 1.6.0).
+minor version, 1.6.0). It does not wait for rcell2: 1.5.1 is the last release with the file
+structure of Cell-ID 1.5.0, and rcell2 can take its C code from it or join a later
+release.
 
 New functions go to their module from the start, with a Doxygen comment and its `@ingroup`.
 
