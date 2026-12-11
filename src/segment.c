@@ -5256,7 +5256,7 @@ int output_cells_single_file(char *basename, char *append, int *time_index, int 
   struct blob *b;
 
   FILE *fp=NULL;
-  char file[500];
+  char file[520]; //The -o name (up to 499 characters) and a suffix
 
   // if(out_mask==1) printf("mask_mod: defining FILE for output\n");
   // FILE *fp2=NULL;       // mask_mod
@@ -5266,7 +5266,7 @@ int output_cells_single_file(char *basename, char *append, int *time_index, int 
   if(out_mask==1) printf("mask_mod: defining char gzFile for compressed output\n");
   gzFile fpz;             // mask_mod
   if(out_mask==1) printf("mask_mod: defining char mask_file_z for compressed output\n");
-  char mask_file_z[500];  // mask_mod
+  char mask_file_z[520];  // mask_mod; the -o name and "_all_masks.tsv.gz"
 
   if(out_mask==1) printf("mask_mod: defining variables for TSV output\n");
   struct point *mask_mod_p1;                             // mask_mod
@@ -5686,12 +5686,12 @@ int output_cells(char *basename, char *append, int *time_index){
   FILE *fp4=NULL;
   FILE *fp5=NULL;
   FILE *fp6=NULL;
-  char file[500];
-  char file2[500];
-  char file3[500];
-  char file4[500];
-  char file5[500];
-  char file6[500];
+  char file[520]; //The -o name (up to 499 characters) and a suffix
+  char file2[520];
+  char file3[520];
+  char file4[520];
+  char file5[520];
+  char file6[520];
   //char sys_cmd[500];
   int time1,time2;
   float back;

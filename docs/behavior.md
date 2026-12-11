@@ -35,8 +35,8 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B03 | `f.bg` is 0 when every background pixel has the same value | `segment.c`, `background_level()` | xfail | `test_fluorescence.py::test_background_of_a_uniform_image` |
 | B04 | Until 1.5.0, unknown parameter names were silently ignored and the defaults used. Now Cell-ID lists them with their line and stops with exit code 2 | `cell.c`, reading `parameters.txt` | fixed in 1.5.1 | `test_inputs.py::test_unknown_parameter_is_reported`, `test_parameter_file.py::test_every_line_must_be_a_known_parameter` |
 | B05 | Until 1.5.0, a missing parameters file silently meant all defaults. Now Cell-ID stops with exit code 7 (*"Cannot open the parameters file …"*); an empty file still means all defaults (P10) | `cell.c`, reading `parameters.txt` | fixed in 1.5.1 | `test_inputs.py::test_missing_parameters_file_is_reported` |
-| B06 | `-D` (and `-F`) expect a list of images, but the help says an image; given an image, Cell-ID reads the TIFF as text and crashes | `cell.c`, dark/flat lists and help | xfail | `test_corrections.py::test_dark_given_as_an_image_does_not_crash` |
-| B07 | Lists of more than 1000 images are written past the end of fixed arrays. With 1001 images, depending on the system and the build, Cell-ID aborts or runs with memory silently overwritten; the sanitizers always stop it | `cell.c`, `max_files` | xfail where it fails | `test_robustness.py::test_more_than_1000_images_do_not_crash` |
+| B06 | Until 1.5.0, `-D` (and `-F`) expected a list of images but the help said an image; given an image, Cell-ID read the TIFF as text and crashed. Now the help says a list, and a TIFF given as any list stops Cell-ID with exit code 8 | `cell.c`, `read_image_list()` and help | fixed in 1.5.1 | `test_corrections.py::test_dark_given_as_an_image_is_reported` |
+| B07 | Until 1.5.0, lists of more than 1000 images were written past the end of fixed arrays: depending on the system and the build, Cell-ID aborted or ran with memory silently overwritten. Now a list of more than 1000 images (also when `treat_brightfield_as_fluorescence_also` takes it beyond 1000) stops Cell-ID with exit code 8 | `cell.c`, `max_files`, `read_image_list()` | fixed in 1.5.1 | `test_robustness.py::test_more_than_1000_images_are_reported`, `test_bright_field_as_fluorescence_beyond_1000_images_is_reported` |
 | B08 | `calculate_cut()` squares pixels in float before converting to double: on bright, nearly uniform images the SD is 3–4 times too large (3.4 instead of 1.0 at 36000) | `segment.c`, `calculate_cut()` | xfail | `test_threshold.py::test_sd_of_a_bright_nearly_uniform_image`; exercise `02_umbral` |
 | B09 | About 20 variables "may be used uninitialized" (compiler warnings); the log prints uninitialized values (`Cut-max=4.6e-310, Cut-min=6.9e-310`) | several files | documented | `make` with `-O2 -Wall`; every log |
 | B10 | The month of the standard TIFF DateTime is read one too high: elapsed times are wrong across the end of a month (600 s become 87 000 s at the end of November, 259 800 s at the end of February) | `date_and_time.c`, `get_date_and_time()` | xfail | `test_time_mapping.py::test_elapsed_time_across_the_end_of_a_month` |
@@ -44,7 +44,7 @@ Versions compared: 1.0/1.1 (Nature Methods supplementary source), 1.4.6 (SourceF
 | B12 | The `-t` mask file lists `a.tot - 1` interior pixels per cell: the loop stops before the last list node | `segment.c`, `output_cells_single_file()` | xfail | `test_outputs.py::test_masks_list_every_interior_pixel` |
 | B13 | The help says `-l` is enabled by default; the code defaults it to off (without mask options `BF.out.tif` is 8-bit, with no cell numbers encoded) | `cell.c`, help text | documented | `test_outputs.py::test_annotated_image_is_8_bit_without_mask_options` |
 | B14 | `append_output` writes the header again, leaving a header line in the middle of `out_all` | `segment.c`, `output_cells_single_file()` | xfail | `test_outputs.py::test_append_output_keeps_a_single_header` |
-| B15 | Paths longer than 500 characters overflow a fixed buffer and Cell-ID aborts | `cell.c`, `max_strlen` | xfail | `test_robustness.py::test_long_paths_do_not_crash` |
+| B15 | Until 1.5.0, paths longer than 499 characters overflowed a fixed buffer and Cell-ID aborted; names built from shorter paths (`.out.tif`, `COMBINE_`, the `-o` tables) could overflow too. Now an image name or an `-o` name longer than 499 characters stops Cell-ID with exit code 8, and the buffers for the names built from them have room for their suffixes | `cell.c`, `max_strlen`, `read_image_list()`; `segment.c`, output names | fixed in 1.5.1 | `test_robustness.py::test_longer_paths_are_reported`, `test_longer_output_name_is_reported`, `test_paths_of_499_characters_work_with_every_name_built_from_them` |
 | B16 | An internal error path of the vacuole search calls `exit(0)`: Cell-ID would stop reporting success | `fl_dist.c`, `find_vacuole()` | documented | code reading |
 | B17 | When recombining, `vacuole_area` of the mother is added to itself instead of adding the bud's (`b1->vacuole_area += b1->vacuole_area`): it doubles | `segment.c`, `combine_cells_in_cs_array()` | xfail | `test_recombination.py::test_merged_vacuole_area_is_the_sum` |
 | B18 | On a nearly saturated, uniform bright field (65000 ± 1) the variance comes out negative and the thresholds are NaN. On Linux Cell-ID then crashes ("double free or corruption"); on macOS it carries on with corrupted memory | `segment.c`, `calculate_cut()` (B08) | xfail | `test_threshold.py::test_nearly_saturated_uniform_image_gives_finite_thresholds` |
@@ -97,9 +97,12 @@ must be processed with `bf_fl_mapping list`, which is what rcell2 does.
 
 ### B06 — Dark and flat options
 
-The help describes `-D <path>` as "a 'dark' image", but the code opens it as a text list
-of images (default `dark.txt`). Passing an image makes `fscanf("%s")` read binary data
-into a fixed buffer, and the process is killed by a segmentation fault.
+Until 1.5.0, the help described `-D <path>` as "a 'dark' image", but the code opens it as
+a text list of images (default `dark.txt`). Passing an image made `fscanf("%s")` read
+binary data into a fixed buffer, and the process was killed by a segmentation fault.
+Since 1.5.1 the help says a list, and every list is read by `read_image_list()`, which
+recognizes a TIFF image and stops with exit code 8. Accepting an image as well as a list
+is a new option (M06).
 
 ## Characterized behaviour
 
@@ -112,7 +115,7 @@ into a fixed buffer, and the process is killed by a segmentation fault.
 | C03 | A flat image is used only for fluorescence images whose names start with the same three letters; otherwise it is ignored with one log line | `test_corrections.py::test_flat_needs_the_same_name_prefix` |
 | C04 | A dark image is used for fluorescence images with the same exposure time; images without that metadata all report -999 and therefore match | code; `test_corrections.py::test_dark_image_is_subtracted` |
 | C05 | Image paths cannot contain spaces: the lists are read word by word, so the first word cannot be opened (exit code 4) | `test_robustness.py::test_paths_with_spaces_are_split` |
-| C06 | Clean failures have their own exit codes: 2 invalid parameters file (since 1.5.1), 3 lists of different length, 4 image that cannot be opened (missing, not a TIFF), 6 images of different size, 7 parameters file (since 1.5.1), list or output that cannot be opened (a missing `-b` or `-f` gives "Couldnt open file (null)."; a missing `-o` folder is found only at the end, after all the work). Without `-o` the tables are `Output_all` and `Output_bf_fl_mapping` in the current folder | `test_robustness.py`, `test_inputs.py` |
+| C06 | Clean failures have their own exit codes: 2 invalid parameters file (since 1.5.1), 3 lists of different length, 4 image that cannot be opened (missing, not a TIFF), 6 images of different size, 7 parameters file (since 1.5.1), list or output that cannot be opened (a missing `-b` or `-f` gives "Couldnt open file (null)."; a missing `-o` folder is found only at the end, after all the work), 8 a list that is not valid: more than 1000 images, a name longer than 499 characters, or a TIFF image instead of a list; also an `-o` name longer than 499 characters (since 1.5.1). Without `-o` the tables are `Output_all` and `Output_bf_fl_mapping` in the current folder | `test_robustness.py`, `test_inputs.py` |
 | C07 | Empty image lists are not an error: `out_all` has only the header | `test_robustness.py::test_empty_lists_give_an_empty_table` |
 | C08 | Cell-ID contains a reader of Olympus `.oif` files (`oif_load()`), but nothing calls it: Cell-ID cannot read those files | code: no caller |
 | C09 | `-z` writes `time_of_t0.txt` with the acquisition time of the first fluorescence image, in seconds since midnight, or 0 when pairing by list | `test_time_mapping.py::test_z_option_writes_the_time_of_the_first_image` |
@@ -276,8 +279,8 @@ a new reference version, agreed with rcell2.
 | M02 | Report unknown parameter names and a missing parameters file (done in 1.5.1) | B04, B05 | No |
 | M03 | Give a new channel the next unused flag | B02 | Only where B02 occurs |
 | M04 | Return the background value when it is uniform | B03 | Only on uniform backgrounds |
-| M05 | Bounds checks or dynamic arrays for image lists and file names | B06, B07, B15 | No |
-| M06 | Accept an image or a list in `-D`/`-F`, and fix the help | B06 | No |
+| M05 | Bounds checks for image lists and file names (done in 1.5.1: exit code 8; dynamic arrays were not needed) | B06, B07, B15 | No |
+| M06 | Accept an image or a list in `-D`/`-F` (the help was fixed in 1.5.1, M05) | B06 | No |
 | M07 | Turn the hard-coded constants into parameters, defaulting to the current values | C12 | No |
 | M08 | Square in double, or use a more robust variance algorithm, in `calculate_cut()` | B08 | Possibly, slightly |
 | M09 | Initialise the variables flagged by the compiler | B09 | Should not |
@@ -285,7 +288,7 @@ a new reference version, agreed with rcell2.
 | M11 | Read the TIFF DateTime month as 1–12 | B10 | Only time-mapped runs across a month end |
 | M12 | Parse other DateTime formats (at least MetaSeries), or stop with a clear message | B11 | Only time-mapped runs with those images |
 | M13 | Write the last interior pixel in the `-t` mask file | B12 | Only the mask file |
-| M14 | Fix the help of `-l` (and `-D`/`-F`, B06) | B13 | No |
+| M14 | Fix the help of `-l` (`-D`/`-F` fixed in 1.5.1, B06) | B13 | No |
 | M15 | Do not repeat the header when appending | B14 | Only appended files |
 | M16 | Remove the code no function calls (about 400 lines: `gauss_fit`, `gauss_gradients`, `neighbor_interpolation`, `calculate_volume_cone_old`, `search_data_for_number`, `get_median_deviations`, `circularize_points`, and the never-called contour clean-ups of C23) | — | No |
 | M17 | Report a vacuole only when it is significantly darker than the rest of the cell (and handle noise-free images) | C58 | Yes, vacuole columns |

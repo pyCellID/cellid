@@ -64,6 +64,13 @@ differ from the previous release for the same inputs and parameters.
   (B20, M26): the stack was one place short when a region covers the whole image. Cell-ID
   no longer aborts in this mode, and the sanitizers report no memory error in the test
   suite. **Results:** unchanged where Cell-ID ran normally.
+- The image lists and the `-o` name are checked against Cell-ID's limits (M05): more than
+  1000 images in a list (B07), a name longer than 499 characters (B15) or a TIFF image
+  given instead of a list, e.g. to `-D` (B06), stop Cell-ID before reading any image, with
+  the new exit code 8. Before, they overflowed fixed buffers. The buffers for the names
+  built from them (`.out.tif`, `COMBINE_`, the `-o` tables) have room for their
+  suffixes, and the help says that `-D` and `-F` take lists. **Results:** unchanged for
+  lists within the limits.
 - Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
   it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
   the bright field. C95 names the recombination cuts, not the placement of the nucleus.

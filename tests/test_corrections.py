@@ -43,16 +43,15 @@ def test_dark_image_is_subtracted(run, scene):
     assert (corrected["f.tot"].values == truth["f.tot"].values).all()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B06 (docs/behavior.md): -D expects a list of images, but its help describes an image path; "
-    "given an image, Cell-ID reads the TIFF as text and crashes",
-)
-def test_dark_given_as_an_image_does_not_crash(run, scene):
+def test_dark_given_as_an_image_is_reported(run, scene):
+    """-D and -F take a list of images. Until 1.5.0, given an image, Cell-ID
+    read the TIFF as text and crashed (B06); now it stops with exit code 8."""
     shape, bf, fl = scene
     images = {"BF.tif": bf, "YFP_t1.tif": fl.astype(np.uint16), "DARK.tif": synth.flat(shape, 100)}
     result = run(images, ["BF.tif"], ["YFP_t1.tif"], extra_args=("-D", "DARK.tif"))
     assert not result.crashed
+    assert result.returncode == 8
+    assert "Error in DARK.tif: it is a TIFF image, but -D expects a list of images" in result.log
 
 
 def gradients(shape):
