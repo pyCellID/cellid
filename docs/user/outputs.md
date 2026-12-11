@@ -10,7 +10,7 @@ With `-o results/out`, a run writes:
 | `results/out_bf_fl_mapping` | Always | Which image got which channel and time point |
 | `results/out_all_masks.tsv.gz` | With `-t` | The contour and interior pixels of every cell |
 | `….tif.out.tif`, next to each input image | Always | A copy of the image with the contours drawn; for the bright field, the cells encoded as `-l`, `-i`, `-w` or `-m` say |
-| `COMBINE_….out.tif`, in the current folder | With `do_recombination` | The contours after merging buds; with images in a folder Cell-ID crashes instead (B29) |
+| `COMBINE_….out.tif`, next to the bright-field image | With `do_recombination` | The contours after merging buds |
 | `time_of_t0.txt`, in the current folder | With `-z` | The time of the first image (C09) |
 | `cells/`, in the current folder | With `output_individual_cells` | One small image per cell (B28) |
 

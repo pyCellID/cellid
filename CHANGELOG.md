@@ -55,6 +55,11 @@ differ from the previous release for the same inputs and parameters.
   are errors too. **Results:** unchanged for valid files; the golden tests pass unchanged.
 - When the output files cannot be opened, the message printed a buffer that was never
   written (*"Couldn't open X output files: …"*); it now names the files.
+- An annotated image that cannot be written no longer crashes Cell-ID: the log says so and
+  the run goes on (B29, M32). With `do_recombination`, the `COMBINE_` image is written next
+  to the bright-field image, so recombination works with images in a folder; before, it
+  always crashed there. **Results:** unchanged; only the place of `COMBINE_` images with a
+  folder changes.
 - Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
   it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
   the bright field. C95 names the recombination cuts, not the placement of the nucleus.

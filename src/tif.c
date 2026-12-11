@@ -256,6 +256,9 @@ float *get_data_from_tif_file(char *file,
  * Used for the annotated images (`.out.tif`), whose format depends on the mask
  * options -l, -i, -m and -w (C70-C72).
  *
+ * @return 1 when the image is written; 0 when the file cannot be opened
+ *         (libtiff prints why) or the bit depth is not 8 or 16.
+ *
  * @ingroup io
  */
 int output_data_to_tif_file(char *file,
@@ -356,9 +359,9 @@ int output_data_to_tif_file(char *file,
   }
 
   tif=TIFFOpen(file,"w");
-  //Note (B29, docs/behavior.md): tif is not checked; when the file cannot
-  //be written, the TIFFSetField() calls below crash with a segmentation
-  //fault.
+  if(tif==NULL){ //libtiff has already said why (B29, fixed in 1.5.1)
+    return 0;
+  }
 
   //Set some headers that need to be set
   TIFFSetField(tif,TIFFTAG_IMAGEWIDTH, image_width);

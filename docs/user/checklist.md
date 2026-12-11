@@ -22,8 +22,7 @@ Each point avoids a pitfall found by the test suite.
   C48). See [Parameters](parameters.md#alignment).
 - Ask for `-l` explicitly if you need encoded masks (B13).
 - Treat any exit code other than 0 as an error (C06).
-- If you recombine buds, run Cell-ID in the folder of the images with bare file names in
-  the lists, or it crashes (B29); write each cut as flag, then cut (`recombination_fl_per_a_nucleus 0
+- If you recombine buds, write each cut as flag, then cut (`recombination_fl_per_a_nucleus 0
   500`), write `recombination_all_new_cells` before it (B26), and check the
   echo in the log (P18). See [Parameters](parameters.md#recombination-of-buds).
 - Avoid `paw_output` (no table for R or Python) and prefer one output folder per position to

@@ -276,14 +276,12 @@ def test_merged_contours_are_written_with_bare_image_names(run, mothers_and_buds
     assert (result.workdir / "COMBINE_BF.tif.out.tif").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B29 (docs/behavior.md): the COMBINE_ image goes to \"COMBINE_\" + the "
-    "bright-field path, which cannot be opened when the path has a folder, and Cell-ID crashes",
-)
 def test_recombination_with_images_in_a_folder(run, mothers_and_buds):
+    """B29, fixed in 1.5.1: the merged contours go next to the bright-field
+    image; before, to "COMBINE_images/BF.tif.out.tif", and Cell-ID crashed."""
     bf, fl, _ = mothers_and_buds
     result = run({"images/BF.tif": bf, "images/FL.tif": fl}, ["images/BF.tif"], ["images/FL.tif"],
                  parameters=parameters(recombination_fl_per_a_nucleus=NUCLEUS_CUT))
     assert not result.crashed
     assert result.returncode == 0, result.log
+    assert (result.workdir / "images" / "COMBINE_BF.tif.out.tif").exists()
