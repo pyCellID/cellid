@@ -291,7 +291,7 @@ a new reference version, agreed with rcell2.
 | M13 | Write the last interior pixel in the `-t` mask file | B12 | Only the mask file |
 | M14 | Fix the help of `-l` (done in 1.5.1; `-D`/`-F` too, B06) | B13 | No |
 | M15 | Do not repeat the header when appending | B14 | Only appended files |
-| M16 | Remove the code no function calls (about 400 lines: `gauss_fit`, `gauss_gradients`, `neighbor_interpolation`, `calculate_volume_cone_old`, `search_data_for_number`, `get_median_deviations`, `circularize_points`, and the never-called contour clean-ups of C23) | — | No |
+| M16 | Remove the code no function calls: 19 functions and a declaration, about 1,750 lines (`maximum_contiguous_pixels`, `get_gauss_2d_parameters`, `gauss_fit`, `gauss_gradients`, `search_data_for_number`, `oif_load`, `area_of_cell`, `calculate_volume_cone_old`, `mark_distance_from_boundary`, `neighbor_interpolation`, `get_median`, `get_median_deviations`, `sort_list_by_fl`, `get_data_from_text_file`, `all_free`, `debug_test`, `check_mem`, and the never-called contour clean-ups of C23); the module `legacy` of the C reference lists them. Planned for 2.0.0, as the deprecation policy of CONTRIBUTING.md says | — | No |
 | M17 | Report a vacuole only when it is significantly darker than the rest of the cell (and handle noise-free images) | C58 | Yes, vacuole columns |
 | M18 | Use non-zero exit codes on every error path (done in 1.5.1: 9 for internal errors) | B16 | No |
 | M19 | Add the bud's vacuole area when recombining | B17 | Only recombined cells |

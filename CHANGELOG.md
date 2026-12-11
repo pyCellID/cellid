@@ -46,6 +46,10 @@ differ from the previous release for the same inputs and parameters.
 - Catalogue: C100, saturated pixels in the bright field. Scattered ones move the
   thresholds a little; a saturated region of cell size (an artifact) is found as one more
   round cell. Tests and a point in the checklist.
+- Contributing: the rule for return statements (early returns while a function holds no
+  resources, a single exit once it holds memory or files). M16, removing the code that
+  nothing calls (19 functions, about 1,750 lines), is planned for 2.0.0, as the
+  deprecation policy says.
 
 ### Fixed
 
