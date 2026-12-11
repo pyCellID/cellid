@@ -20,7 +20,7 @@ cell -p parameters.txt -b bf.txt -f fl.txt -o results/out [options]
 | `-o` | The prefix of the output files: `results/out` writes `results/out_all`… | Writes `Output_all`… in the current folder |
 | `-g` | The list of third images, to place the nucleus ([Measuring the nucleus](nucleus.md)) | No third image |
 | `-D`, `-F` | **Lists** of dark and flat images, not images: an image stops Cell-ID with exit code 8 (B06) | Reads `dark.txt` and `flat.txt` in the current folder, if they exist |
-| `-l`, `-i`, `-w`, `-m` | How cells are encoded in the bright-field `.out.tif` ([Reading the results](outputs.md#masks)) | Plain 8-bit annotated images; `-l` is off, despite the help (B13) |
+| `-l`, `-i`, `-w`, `-m` | How cells are encoded in the bright-field `.out.tif` ([Reading the results](outputs.md#masks)) | Plain 8-bit annotated images; `-l` is off |
 | `-t` | Write the contour and interior pixels of every cell to a mask file | No mask file |
 | `-z` | Write `time_of_t0.txt` with the time of the first image (C09) | Not written |
 
@@ -109,11 +109,12 @@ The exit code says how the run ended (C06):
 | --- | --- |
 | 0 | Done (check the log anyway: most mistakes are silent) |
 | 2 | The parameters file has errors; the log lists them, with their lines |
-| 3 | The two lists have different lengths |
+| 3 | The lists have different lengths: `-b` and `-f`, or `-g` and `-f` |
 | 4 | An image cannot be opened: missing, not a TIFF, or a path with a space |
 | 6 | Images of different sizes |
 | 7 | A file cannot be opened: the parameters file, a missing `-b` or `-f`, or the folder of `-o` does not exist |
 | 8 | A list is beyond Cell-ID's limits or is not a list: more than 1000 images, a name longer than 499 characters, or an image given instead of a list; also an `-o` name longer than 499 characters |
+| 9 | An internal error of Cell-ID (it should not happen: report it with the log) |
 
 A run that crashes ends with a signal instead of an exit code (in a shell,
 `echo $?` prints 139 for a segmentation fault). The last lines of the log say which image

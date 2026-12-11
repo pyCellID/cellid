@@ -77,6 +77,14 @@ differ from the previous release for the same inputs and parameters.
 - A bright-field image whose thresholds are not finite (very bright and nearly uniform,
   B18, or black) is still skipped, but the log now says so. The crash that B18 described came from B20,
   fixed above. **Results:** unchanged.
+- Exit codes and messages (M14, M18, M25, M31):
+  - a negative `append_output` is an error of the parameters file, exit code 2 (B27);
+  - a third-image list (`-g`) of another length than the fluorescence list stops Cell-ID
+    with exit code 3, before reading any image (B19);
+  - internal errors exit with the new code 9 instead of 0 (B16);
+  - the help says that `-l` is off by default (B13).
+
+  **Results:** unchanged.
 - Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
   it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
   the bright field. C95 names the recombination cuts, not the placement of the nucleus.

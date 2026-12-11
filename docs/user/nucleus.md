@@ -69,9 +69,9 @@ Then:
 grep "Third image" results/log.txt
 ```
 
-The log must say *"Third image will be used to label nucleus."* If the third-image list
-has fewer lines than the fluorescence list, Cell-ID stops with exit code 4 and the
-message *"Couldn't open (null) file"* (B19).
+The log must say *"Third image will be used to label nucleus."* The third-image list needs
+one line per fluorescence image: otherwise Cell-ID stops before reading any image, with
+exit code 3 (B19).
 
 ## Measure nuclear enrichment
 
