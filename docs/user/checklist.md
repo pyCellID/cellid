@@ -29,3 +29,6 @@ Each point avoids a pitfall found by the test suite.
   `append_output`; if you use it, write the offset (B27, P20). See
   [Parameters](parameters.md#outputs-and-others).
 - After the run, drop recombined buds (`xpos < 0`) and check `out_bf_fl_mapping`.
+- Look for artifacts among the cells: a bright region of cell size in the bright field
+  (debris, agar, an aggregate) is found as a round cell, without the dark ring of a real
+  one (C100). Filter such objects by their fluorescence or check them on the `.out.tif`.
