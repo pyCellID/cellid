@@ -269,8 +269,6 @@ int main(int argc, char *argv[]){
   char *s3;
   char *s4;
   char line[500];
-  char line2[500];
-  char line3[500];
   int i,j,k;
   int n_fluor,n_phase,n_third,n_dark,n_flat;
   int iloop,nloop;
@@ -2119,16 +2117,15 @@ int main(int argc, char *argv[]){
 
   printf("Writing output to files to directory %s.\n",output_basename);
 
-  //if(output_cells(line2,append,time_index)==0){
   if(paw_output==1){
     printf("Output file in PAW format.\n");
     if(output_cells(output_basename,append,time_index)==0){
-      printf("Couldn't open X output files: %s.\n",line2);
+      printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   } else {
     printf("Output file in R format.\n");
     if(output_cells_single_file(output_basename,append,time_index, out_mask)==0){
-      printf("Couldn't open X output files: %s.\n",line2);
+      printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   }
 

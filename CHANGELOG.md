@@ -53,6 +53,8 @@ differ from the previous release for the same inputs and parameters.
   and Cell-ID stops with the new exit code 2; a missing parameters file stops it with exit
   code 7 (B05). A cut with one number (P18) and `append_output` without its number (P20)
   are errors too. **Results:** unchanged for valid files; the golden tests pass unchanged.
+- When the output files cannot be opened, the message printed a buffer that was never
+  written (*"Couldn't open X output files: …"*); it now names the files.
 - Tutorial: the first analysis subtracts `f.bg`, as "Reading the results" advises; without
   it the two channels looked alike. "How Cell-ID runs" says that the shape columns come from
   the bright field. C95 names the recombination cuts, not the placement of the nucleus.
