@@ -75,6 +75,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 #include <limits.h>
 #include <errno.h>
+#include <ctype.h>
 #include "nums.h"
 #include "tif_routines.h"
 #include "segment.h"
@@ -92,8 +93,12 @@ End-copyright-notice-for-Libtiff
 #include "oif.h"
 
 int seconds_per_day=86400;
-#define max_files 1000
+#define max_files 1000  //Images per list (B07, checked since 1.5.1)
 #define max_strlen 500
+//Longest name in a list or in -o: what fits in max_strlen with its final '\0'
+//(B15, checked since 1.5.1). The names Cell-ID builds from them add at most
+//17 characters ("_all_masks.tsv.gz"), so those buffers have max_strlen+20.
+#define max_name_length (max_strlen-1)
 
 float *flat_cors=NULL;
 
@@ -176,6 +181,71 @@ static void parameter_error(const char *file, int number, const char *text,
   (*errors)++;
 }
 
+/**
+ * @brief Reads a list of images: names separated by spaces or new lines.
+ *
+ * The list must be a text file (B06: a TIFF image given by mistake is an
+ * error), with at most max_files names (B07), each of at most
+ * max_name_length characters (B15). Every error is printed.
+ *
+ * @param list_name the name of the list.
+ * @param option    the option that names it, for the messages ("-b", "-D"...).
+ * @param files     where the names are stored (max_files places).
+ * @param n         the number of names stored.
+ * @return 0 if the list is valid; 8 if it is not (errors printed); 7 if it
+ *         cannot be opened (nothing printed: each caller says what follows).
+ * @ingroup io
+ */
+static int read_image_list(const char *list_name, const char *option,
+                           char **files, int *n){
+  FILE *fp;
+  char name[max_strlen+1]; //Room to tell a name one character too long
+  unsigned char magic[4];
+  int count=0;
+  int errors=0;
+  int c;
+
+  fp=fopen(list_name,"r");
+  if(fp==NULL){
+    return 7;
+  }
+  if((fread(magic,1,4,fp)==4)&&
+     (((magic[0]=='I')&&(magic[1]=='I')&&(magic[2]==42)&&(magic[3]==0))||
+      ((magic[0]=='M')&&(magic[1]=='M')&&(magic[2]==0)&&(magic[3]==42)))){
+    printf("Error in %s: it is a TIFF image, but %s expects a list of images "
+           "(a text file with one name per line).\n",list_name,option);
+    errors++;
+  }else{
+    rewind(fp);
+    while(fscanf(fp,"%500s",name)==1){ //One more than max_name_length
+      count++;
+      if(strlen(name)>max_name_length){
+        printf("Error in %s: image %i has a name longer than %i characters.\n",
+               list_name,count,max_name_length);
+        errors++;
+        c=fgetc(fp); //Skip the rest of a name longer than the buffer
+        while((c!=EOF)&&(!isspace(c))){
+          c=fgetc(fp);
+        }
+      }else if(count<=max_files){
+        files[count-1]=(char *)malloc(max_strlen*sizeof(char));
+        strcpy(files[count-1],name);
+      }
+    }
+    if(count>max_files){
+      printf("Error in %s: %i images; Cell-ID accepts at most %i per list.\n",
+             list_name,count,max_files);
+      errors++;
+    }
+  }
+  fclose(fp);
+  if(errors>0){
+    printf("%i error(s) in %s: Cell-ID stops.\n",errors,list_name);
+  }
+  *n=(count<max_files) ? count : max_files;
+  return (errors>0) ? 8 : 0;
+}
+
 // rcell2 getopt declarations
 extern char *optarg;
 extern int optind, opterr, optopt;
@@ -250,7 +320,7 @@ int main(int argc, char *argv[]){
   int bf_index[max_files]; //V1.2a Index of the BF file used to find cells,
                            //for each fluorescent file
   FILE *bf_fl_file=NULL;
-  char bf_fl_file_name[500];
+  char bf_fl_file_name[max_strlen+20]; //-o and "_bf_fl_mapping"
 
   char *flat_files[max_files]; //For flattening image
   char *dark_files[max_files]; //For subtracting fixed background
@@ -268,7 +338,8 @@ int main(int argc, char *argv[]){
   char *s2;
   char *s3;
   char *s4;
-  char line[500];
+  char line[max_strlen+20]; //Also a name with a prefix or suffix (B15)
+  int list_status; //What read_image_list() returned
   int i,j,k;
   int n_fluor,n_phase,n_third,n_dark,n_flat;
   int iloop,nloop;
@@ -752,7 +823,7 @@ int main(int argc, char *argv[]){
   if(help_flag==1){
     printf("\n\n");
     printf("CellID help:\n");
-    printf("  -- Usage: cell -b BF/list/file.txt -f FL/list/file.txt -p parameters/list/file.txt -o output/path/prefix/Position4/out [-D <dark.tiff>] [-F <flat.tiff>] [-l] [-i] [-m] [-t] [-w] [-h] \n");
+    printf("  -- Usage: cell -b BF/list/file.txt -f FL/list/file.txt -p parameters/list/file.txt -o output/path/prefix/Position4/out [-D dark/list/file.txt] [-F flat/list/file.txt] [-l] [-i] [-m] [-t] [-w] [-h] \n");
     printf("  -- For detailed usage, visit: https://github.com/darksideoftheshmoo/cellid-linux/tree/mask_mod\n");
     printf("  -- Parameters: \n");
     printf("     -p <path> Path to a text file containing a list of segmentation parameters.\n");
@@ -760,8 +831,8 @@ int main(int argc, char *argv[]){
     printf("     -f <path> Path to a text file containing a list of paths to 'FL' images used for quantification.\n");
     printf("     -o <path> Output path prefix; the relative or absolute path where output files will be saved, including the file prefix (tipically 'out').\n");
     printf("     -g <path> Path to a text file containing a list of paths to 'third' images used for estimating the position of the nucleus or vacuole.\n");
-    printf("     -D <path> Path to a 'dark' image used for background correction (optional, correction skipped by default).\n");
-    printf("     -F <path> Path to a 'flat' image used for flattening correction (optional, correction skipped by default).\n");
+    printf("     -D <path> Path to a list of 'dark' images used for background correction, one name per line (optional, correction skipped by default).\n");
+    printf("     -F <path> Path to a list of 'flat' images used for flattening correction, one name per line (optional, correction skipped by default).\n");
     printf("     -l        Set cell boundary pixel intensities proportional to each cellID, following the relationship 'cellID = 65535 - boundary_intensity - 1'. Also adds cellID numbers to the cells, with maximum pixel intensity (65535). (optional, enabled by default).\n");
     printf("     -i        Set cell boundary and interior pixel intensities proportional to each cellID (optional, disabled by default). This overrides cell labeling with '-l'.\n");
     printf("     -m        Replace contents of the BF.out TIFF files with segmentation masks only, removing image data (optional, disabled by default).\n");
@@ -933,21 +1004,22 @@ int main(int argc, char *argv[]){
 
 
   //Read in the files
+  if ((output_basename!=NULL)&&(strlen(output_basename)>max_name_length)){
+    printf("Error: the output name given with -o is longer than %i characters.\n",
+           max_name_length);
+    return 8;  // Exit code for a list or name beyond Cell-ID's limits (B15).
+  }
+
   n_third=0;
   if (third_list_file!=NULL){//if there is a third image
-    if( (fp_in=fopen(third_list_file,"r"))==NULL ){
-        printf("Couldnt open file %s.\n",third_list_file);
-        return 7;  // Exit code for problems opening a file.
+    list_status=read_image_list(third_list_file,"-g",third_files,&n_third);
+    if(list_status==7){
+      printf("Couldnt open file %s.\n",third_list_file);
+      return 7;  // Exit code for problems opening a file.
     }
-    //Read in names of the third-files to be read in
-    i=0;
-    while(fscanf(fp_in,"%s",line)==1){
-        third_files[i]=(char *)malloc(max_strlen*sizeof(char));
-        strcpy(third_files[i],line);
-        i++;
+    if(list_status==8){
+      return 8;  // Exit code for a list that is not valid (B06, B07, B15).
     }
-    fclose(fp_in);
-    n_third=i;
   }
 
   if ((n_recomb_cuts>0)&&(do_recombination==0)){
@@ -980,32 +1052,24 @@ int main(int argc, char *argv[]){
   printf("\nRead in the names of the phase and fluorescence files.\n");
 
   //loading brightfield file names into array phase_files
-  if( (fp_in=fopen(bright_list_file,"r"))==NULL ){
+  list_status=read_image_list(bright_list_file,"-b",phase_files,&n_phase);
+  if(list_status==7){
     printf("Couldnt open file %s.\n",bright_list_file);
     return 7;  // Exit code for problems opening a file.
   }
-  i=0;
-  while(fscanf(fp_in,"%s",line)==1){ //the 1 means it filled the "%s" part
-    phase_files[i]=(char *)malloc(max_strlen*sizeof(char));
-    strcpy(phase_files[i],line);
-    i++;
+  if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }
-  fclose(fp_in);
-  n_phase=i;
 
   //loading fluorescence file names into array fluor_files
-  if( (fp_in=fopen(fluor_list_file,"r"))==NULL ){
+  list_status=read_image_list(fluor_list_file,"-f",fluor_files,&n_fluor);
+  if(list_status==7){
     printf("Couldnt open file %s.\n",fluor_list_file);
     return 7;  // Exit code for problems opening a file.
   }
-  i=0;
-  while(fscanf(fp_in,"%s",line)==1){ //the 1 means it filled the "%s" part
-    fluor_files[i]=(char *)malloc(max_strlen*sizeof(char));
-    strcpy(fluor_files[i],line);
-    i++;
+  if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }
-  fclose(fp_in);
-  n_fluor=i;
 
   if (treat_brightfield_as_fluorescence==1){
     int phase_exists; //mask_mod
@@ -1073,6 +1137,12 @@ int main(int argc, char *argv[]){
         for(j=0;j<n_phase;j++) if(strstr(phase_unique[i],phase_files[j])!=NULL) insert_pos=j+1;
 
         // This should always be true, but just in case...
+        if((insert_pos>-1)&&(n_phase>=max_files)){
+          printf("Error: with treat_brightfield_as_fluorescence_also the lists "
+                 "have more than %i images; Cell-ID accepts at most %i.\n",
+                 max_files,max_files);
+          return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
+        }
         if(insert_pos>-1){
           // Allocate space at end of phase_files and fluor_files
           phase_files[n_phase]=(char *)malloc(max_strlen*sizeof(char));
@@ -1113,6 +1183,12 @@ int main(int argc, char *argv[]){
         for(j=0;j<n_fluor;j++){
           if(strstr(phase_files[i],fluor_files[j])!=NULL) phase_exists=1;
         }
+        if((phase_exists==0)&&(n_fluor>=max_files)){
+          printf("Error: with treat_brightfield_as_fluorescence_also the "
+                 "fluorescence list has more than %i images; Cell-ID accepts "
+                 "at most %i.\n",max_files,max_files);
+          return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
+        }
         if(phase_exists==0){
           fluor_files[n_fluor]=(char *)malloc(max_strlen*sizeof(char));
           strcpy(fluor_files[n_fluor],phase_files[i]);
@@ -1124,39 +1200,30 @@ int main(int argc, char *argv[]){
   }
 
   //dark files
-  if( (fp_in=fopen(dark_list_file,"r"))==NULL ){
+  list_status=read_image_list(dark_list_file,"-D",dark_files,&n_dark);
+  if(list_status==7){
     printf("%s not found. No dark-field corrections.\n", dark_list_file);
     n_dark=0;
+  }else if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }else{
-    i=0;
-    while(fscanf(fp_in,"%s",line)==1){ //the 1 means it filled the "%s" part
-      dark_files[i]=(char *)malloc(max_strlen*sizeof(char));
-      strcpy(dark_files[i],line);
+    for(i=0;i<n_dark;i++){
       //Get exposure time of each. (Note that we're going to end up
       //reading these in every time, instead of saving them in memory. We
       //only do the correction once and we don't want to have them sitting
       //around in memory probably.)
       exposure[i]=get_exposure(dark_files[i]);
       printf("Found %s with exposure time: %f\n", dark_files[i], exposure[i]);
-      i++;
     }
-    fclose(fp_in);
-    n_dark=i;
   }
 
   //Files to flatten image
-  if( (fp_in=fopen(flat_list_file,"r"))==NULL ){
+  list_status=read_image_list(flat_list_file,"-F",flat_files,&n_flat);
+  if(list_status==7){
     printf("%s not found. No flattening-image corrections.\n",flat_list_file);
     n_flat=0;
-  }else{
-    i=0;
-    while(fscanf(fp_in,"%s",line)==1){ //the 1 means it filled the "%s" part
-      flat_files[i]=(char *)malloc(max_strlen*sizeof(char));
-      strcpy(flat_files[i],line);
-      i++;
-    }
-    fclose(fp_in);
-    n_flat=i;
+  }else if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }
 
   //We're going to keep track of the ordinal number of

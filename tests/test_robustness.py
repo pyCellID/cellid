@@ -3,12 +3,27 @@
 A clean failure (an error message and a positive exit code) is acceptable; a
 crash (killed by a signal, or a memory error reported by a sanitizer) is not.
 Exit codes seen: 3 lists of different length, 4 image that cannot be opened,
-6 images of different size, 7 output that cannot be written.
+6 images of different size, 7 output that cannot be written, 8 a list or a name
+beyond Cell-ID's limits.
 """
 
 import pytest
 
-from cellid_testing import outputs, synth
+from cellid_testing import outputs, runner, synth
+
+
+def path_of_length(length, name):
+    """A path of exactly ``length`` characters ending in ``name``, in folders
+    of at most 100 characters (file systems limit each part to 255)."""
+    folders, left = [], length - len(name)
+    while left > 0:
+        part = min(100, left) - 1
+        if part == 0:  # a single character left: lengthen the previous folder
+            folders[-1] += "d"
+        else:
+            folders.append("d" * part)
+        left -= part + 1
+    return "/".join(folders) + "/" + name
 
 
 @pytest.fixture(scope="module")
@@ -73,17 +88,37 @@ def test_paths_up_to_500_characters_work(run, images):
     assert result.returncode == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B15 (docs/behavior.md): paths longer than 500 characters overflow "
-    "a fixed buffer and Cell-ID aborts",
-)
-def test_long_paths_do_not_crash(run, images):
+def test_paths_of_499_characters_work_with_every_name_built_from_them(run, images):
+    """499 characters is the limit. The longest name Cell-ID builds from an
+    image, COMBINE_ + name + .out.tif, still fits (B15)."""
     bf, fl = images
-    folder = "/".join(["h" * 200] * 5) + "/"  # 1005 characters
-    result = run({folder + "BF.tif": bf, folder + "FL.tif": fl},
-                 [folder + "BF.tif"], [folder + "FL.tif"])
+    bf_path, fl_path = path_of_length(499, "BF.tif"), path_of_length(499, "FL.tif")
+    assert len(bf_path) == len(fl_path) == 499
+    result = run({bf_path: bf, fl_path: fl}, [bf_path], [fl_path],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, do_recombination=True))
+    assert result.returncode == 0
+    combine = result.workdir / bf_path.rsplit("/", 1)[0] / "COMBINE_BF.tif.out.tif"
+    assert combine.exists()
+
+
+def test_longer_paths_are_reported(run, images):
+    """Until 1.5.0 a longer path overflowed a fixed buffer and Cell-ID aborted
+    (B15). Now it stops before reading any image, with exit code 8."""
+    bf, fl = images
+    bf_path = path_of_length(500, "BF.tif")
+    result = run({bf_path: bf, "FL.tif": fl}, [bf_path], ["FL.tif"])
     assert not result.crashed
+    assert result.returncode == 8
+    assert "Error in bf.txt: image 1 has a name longer than 499 characters." in result.log
+
+
+def test_longer_output_name_is_reported(run, images):
+    bf, fl = images
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 extra_args=("-o", "o" * 500))
+    assert not result.crashed
+    assert result.returncode == 8
+    assert "the output name given with -o is longer than 499 characters" in result.log
 
 
 @pytest.fixture(scope="module")
@@ -99,15 +134,27 @@ def test_1000_images_work(run, tiny):
     assert len(outputs.read_out_all(result.out_all)) == 1000
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="Known bug B07 (docs/behavior.md): lists of more than 1000 images are written "
-    "past the end of fixed arrays; whether Cell-ID aborts depends on the system and the build",
-)
-def test_more_than_1000_images_do_not_crash(run, tiny):
+def test_more_than_1000_images_are_reported(run, tiny):
+    """Until 1.5.0 the extra names were written past the end of fixed arrays
+    (B07). Now Cell-ID stops before reading any image, with exit code 8."""
     bf, fl = tiny
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"] * 1001, ["FL.tif"] * 1001)
     assert not result.crashed
+    assert result.returncode == 8
+    assert "Error in bf.txt: 1001 images; Cell-ID accepts at most 1000 per list." in result.log
+
+
+def test_bright_field_as_fluorescence_beyond_1000_images_is_reported(run, tiny):
+    """treat_brightfield_as_fluorescence_also adds the bright fields to the
+    lists, which can take them beyond 1000 images (B07)."""
+    bf, fl = tiny
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"] * 1000, ["FL.tif"] * 1000,
+                 parameters=dict(runner.DEFAULT_PARAMETERS,
+                                 treat_brightfield_as_fluorescence_also=True))
+    assert not result.crashed
+    assert result.returncode == 8
+    assert "with treat_brightfield_as_fluorescence_also the lists have more than 1000" \
+        in result.log
 
 
 def test_missing_image_lists_stop_with_exit_code_7(run, images, cell_binary):
