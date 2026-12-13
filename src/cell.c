@@ -311,7 +311,7 @@ int main(int argc, char *argv[]){
   //name of the file ("myfile.oif") and the second argument is the output
 
   // Welcome message
-  printf("\n\n*** Cell_ID Version 1.5.0 ***");
+  printf("\n\n*** Cell_ID Version 1.5.1 ***");
   printf("** 2022 redistribution. Now with awesome identified masks, and tailored to rcell2's workflow. **\n\n");
 
   int out_mask=0;        // mask_mod: optionally output interior/boundary coords to TSV, default disabled

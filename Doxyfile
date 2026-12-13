@@ -3,7 +3,7 @@
 # Output: docs/build/html/index.html
 
 PROJECT_NAME           = "cellid"
-PROJECT_NUMBER         = 1.5.0
+PROJECT_NUMBER         = 1.5.1
 PROJECT_BRIEF          = "Cell-ID: cell segmentation and quantification for microscopy images"
 OUTPUT_DIRECTORY       = docs/build
 INPUT                  = README.md docs/behavior.md docs/modules.dox src

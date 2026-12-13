@@ -30,8 +30,9 @@ La documentación completa está en **[cellid.readthedocs.io](https://cellid.rea
 
 ## Origen
 
-`src/` es una copia de Cell-ID 1.5.0 tal como está en `rcell2-cellid`
-(`src/cellID`, commit `93e7f09`, 26/06/2025), sin modificaciones.
+`src/` partió de una copia de Cell-ID 1.5.0 tal como está en `rcell2-cellid`
+(`src/cellID`, commit `93e7f09`, 26/06/2025). La 1.5.1 corrige choques y errores sin
+cambiar los resultados; cada cambio está en `CHANGELOG.md`.
 
 ## Compilar y testear
 
@@ -78,7 +79,7 @@ Para construirlo localmente: `pip install -r docs/requirements.txt` y `make site
 
 Las versiones siguen el versionado semántico aplicado a **los resultados de Cell-ID**: una
 versión que cambia las salidas por defecto es una versión mayor. La versión actual es la
-**1.5.0**, con resultados idénticos a Cell-ID 1.5.0 de rcell2. Los cambios de cada versión
+**1.5.1**, con resultados idénticos a Cell-ID 1.5.0 de rcell2 para entradas válidas. Los cambios de cada versión
 están en `CHANGELOG.md`, y la política completa en `CONTRIBUTING.md`.
 
 ## Cómo contribuir
