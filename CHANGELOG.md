@@ -10,6 +10,14 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
+**Results:** unchanged (metadata only).
+
+### Fixed
+
+- `.zenodo.json` gave Zenodo version 1.5.0 and the date of 1.5.0 for the 1.5.1 record. It no
+  longer sets a version or a date: Zenodo takes them from each release. The DOI of 1.5.1
+  (10.5281/zenodo.25169764) is in `CITATION.cff` and the README.
+
 ## [1.5.1] - 2026-12-11
 
 **Results:** unchanged for valid inputs: the golden references pass unchanged. The fixes

@@ -16,6 +16,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.24765092"
     description: "cellid 1.5.0"
+  - type: doi
+    value: "10.5281/zenodo.25169764"
+    description: "cellid 1.5.1"
 authors:
   - family-names: "Gordon"
     given-names: "Andrew"
