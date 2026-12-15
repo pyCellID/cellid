@@ -9,6 +9,7 @@ results without a test that shows it.
 behavior
 lineage
 contributing
+reorganization
 c-reference
 ```
 
