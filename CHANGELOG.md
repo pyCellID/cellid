@@ -20,6 +20,10 @@ stopped at the second time point and now give results (B31).
   calls). The Makefile builds `src/*/*.c` too, Doxygen reads `src/` recursively, and
   `make check-unchanged` recognises files moved to a module folder. The compiled code is
   the same.
+- The other 16 functions of `legacy` moved verbatim from `segment.c`, `fl_dist.c` and
+  `nums.c` to `src/legacy/legacy.c`. The variables and functions they use are declared in
+  the headers of those files, marked as transitional. The build adds `-Isrc`. The compiled
+  code of every function that stays is the same.
 
 ### Fixed
 

@@ -33,7 +33,7 @@ cell: $(OBJ)
 	$(CC) $(CFLAGS) $(FP_FLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
 src/%.o: src/%.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(FP_FLAGS) -c -o $@ $<
+	$(CC) -Isrc $(CPPFLAGS) $(CFLAGS) $(FP_FLAGS) -c -o $@ $<
 
 PYTHON ?= python3
 
@@ -43,7 +43,7 @@ test: cell
 # Line coverage of src/ by the test suite (needs gcovr: pip install --group coverage)
 coverage:
 	mkdir -p build-cov
-	$(CC) -O0 -g --coverage -w $(FP_FLAGS) -o build-cov/cell $(SRC) $(LDLIBS)
+	$(CC) -O0 -g --coverage -w -Isrc $(FP_FLAGS) -o build-cov/cell $(SRC) $(LDLIBS)
 	find build-cov -name '*.gcda' -delete
 	CELLID_BIN=build-cov/cell $(PYTHON) -m pytest -q
 	gcovr --root . --filter src/ --object-directory build-cov \
@@ -55,7 +55,7 @@ coverage:
 # error or undefined behaviour stops Cell-ID and fails the test that ran it.
 sanitize:
 	mkdir -p build-asan
-	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w $(FP_FLAGS) \
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w -Isrc $(FP_FLAGS) \
 	    -o build-asan/cell $(SRC) $(LDLIBS)
 	CELLID_BIN=build-asan/cell ASAN_OPTIONS=detect_leaks=0 \
 	    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(PYTHON) -m pytest -q

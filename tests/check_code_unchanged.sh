@@ -21,7 +21,7 @@ for src in "$ROOT"/src/*.c "$ROOT"/src/*/*.c; do
     rel="${src#"$ROOT"/}"
     name="$(basename "$src" .c)"
     dir="$(dirname "$src")"
-    gcc $FLAGS -I"$dir" -c "$src" -o "$TMP/new_$name.o"
+    gcc $FLAGS -I"$ROOT/src" -I"$dir" -c "$src" -o "$TMP/new_$name.o"
     if [ -f "$TMP/base/$rel" ]; then
         old="$TMP/base/$rel"
         label="$rel"
@@ -33,7 +33,7 @@ for src in "$ROOT"/src/*.c "$ROOT"/src/*/*.c; do
         status=1
         continue
     fi
-    gcc $FLAGS -I"$(dirname "$old")" -c "$old" -o "$TMP/old_$name.o"
+    gcc $FLAGS -I"$TMP/base/src" -I"$(dirname "$old")" -c "$old" -o "$TMP/old_$name.o"
     if cmp -s "$TMP/old_$name.o" "$TMP/new_$name.o"; then
         echo "same     $label"
     else
