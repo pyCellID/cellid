@@ -5025,13 +5025,13 @@ void update_list_of_found_cells(int i_t, int secs, int flag){
 					// mask_mod: the following if statement was commented out as it
 					// causes cellIDs >999 to escape tracking over time frames.
 	        if ((cs[j]->index)>=tmp_j){
-	         //if(have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
-        	 if(have_fret_image==1){
-	           printf("ERROR: Cell with ID %i exceeds the max amount in FRET type images\n", cs[j]->index);
-	           printf("This soft limit can be increased by changing the source code at segment.c\n");
-	           printf("Specifically, the line: #define fret_offset 1000\n");
-	           exit(1);
-        	 }
+	         //With FRET images, numbers from fret_offset on belong to the
+	         //copies of the cells in the other half: a real cell never gets
+	         //one (beyond it, new cells are skipped with "Too many known
+	         //cells" below). Copies are matched through id_fret above, not by
+	         //overlap, so skip them here. Until 1.5.1 this stopped Cell-ID
+	         //with exit code 1 at the second time point (B31).
+	         if(have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
 	        }
 
 	        if (cs[j]->x<0) continue; //A flag for removing cells
