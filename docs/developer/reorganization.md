@@ -1,0 +1,290 @@
+# Reorganizing the code by module (design, 1.6.0)
+
+**Status:** agreed on 2026-12-15, before any code moves. Each step below is its own pull
+request; this page is updated when a decision changes.
+
+From 1.6.0 on, the C code is reorganized by **module**, so that it can be read, tested and
+extended one module at a time, and so that other programs (pyCellID, rcell2) can use it as a
+library. **Results do not change**: the test suite, the golden references and the
+sanitizers check every step, and `out_all` stays what 1.5.1 writes, within the tolerance of
+the golden references (bug fixes apart, each with its catalogue entry).
+
+## Where the code is today
+
+`src/` holds the files of Cell-ID 1.5.0: 16,766 lines in 14 `.c` and 19 `.h` files.
+`segment.c` alone has 8,773 lines and functions of seven modules. The modules exist only in
+the Doxygen comments (`@ingroup`, one page per module in the manual):
+
+| Module | Functions | Files today |
+| --- | --- | --- |
+| `core` | 6 | `cell.c` 5, `segment.c` 1 |
+| `io` | 12 | `date_and_time.c` 6, `nums.c` 3, `tif.c` 2, `cell.c` 1 |
+| `segmentation` | 16 | `contiguous.c` 9, `segment.c` 7 |
+| `geometry` | 22 | `segment.c` 17, `fft.c` 3, `fft_stats.c` 2 |
+| `measurements` | 5 | `segment.c` 3, `fl_dist.c` 2 |
+| `tracking` | 7 | `segment.c` 7 |
+| `corrections` | 8 | `flatten.c` 4, `align_image.c` 2, `segment.c` 2 |
+| `output` | 8 | `segment.c` 7, `nums.c` 1 |
+| `fret` | 4 | `split_and_overlap.c` 3, `segment.c` 1 |
+| `legacy` | 20 | `segment.c` 14, `fit.c` 2, `fl_dist.c` 2, `nums.c` 1, `oif.c` 1 |
+
+Measured on `main` after 1.5.1 (the call graph and the use of global variables were read
+from clang's syntax tree, `clang -Xclang -ast-dump=json`; `legacy` excluded):
+
+- **Calls go mostly down**, to `geometry` and `io`. Six call sites go up or sideways:
+  `find_cells()` calls the FRET functions and `flatten_image()`; the shape statistics and
+  the recombination call `find_interior_points()`; `find_vacuole()` and
+  `find_split_regions()` call `do_contiguous_search()`.
+- **The real coupling is data.** Of 186 global variables used by live code, 37 are used by
+  a single function (they can become local), 58 by a single module (they can stay private
+  to it) and **91 by two or more modules**. Those 91 are: 58 arrays describing the cells of
+  the current image (one array per measurement, indexed by cell), 12 configuration values,
+  8 describing the current image, 5 the cells over time, 4 work arrays and 4 the FRET split.
+
+So ordering the code is, above all, giving each module its own data.
+
+## Modules
+
+The modules of the table stay, with two changes decided by what the code does:
+
+- **`regions`, a new module**: `contiguous.c` (`do_contiguous_search()` and its helpers,
+  9 functions). It groups the neighbouring pixels of an image that meet a criterion
+  (connected-component labelling, Rosenfeld and Pfaltz 1966). It depends on no other file
+  of Cell-ID, and segmentation, the vacuole and FRET use it, so it is not part of
+  segmentation.
+- **`find_interior_points()` moves to `geometry`**: it turns a contour into the pixels
+  inside it, an operation on contours, like the rest of `geometry`.
+
+`core` is the only module that knows the order of the steps. Today `find_cells()` also
+directs steps (it calls FRET and the flattening); that part moves to `core`.
+
+## Target layout
+
+```text
+include/
+  cellid.h       the public interface of the library
+src/
+  core/          main loop, options, parameters file, image lists, the order of the steps
+  io/            TIFF, dates and exposure times, number formatting
+  regions/       connected regions of pixels
+  geometry/      contours and lists of points, interior, radii, perimeter, volumes, FFT
+  segmentation/  threshold, finding and splitting cells, overlaps
+  corrections/   flattening, dark and flat images, alignment
+  measurements/  fluorescence, annuli, nucleus, vacuole, background
+  tracking/      tracking between time points, recombination
+  output/        out_all, masks, PAW, individual cells, annotated images
+  fret/          split images
+  legacy/        code nothing calls (removed in 2.0.0, M16)
+  cell.c         the program: options in, exit code out
+```
+
+- One folder per module (the "merged header" variant of the Pitchfork layout): each folder
+  has its `.c` files and one header, `<module>.h`, with the functions other modules may
+  call. Large modules keep several files; small ones have one.
+- A module includes only the headers of the modules it uses, so the `#include` lines show
+  the dependencies. **Dependencies only go down:** clients → `cellid.h` → `core` → domain
+  modules (`fret`, `corrections`, `segmentation`, `measurements`, `tracking`, `output`) →
+  base modules (`geometry`, `regions`, `io`). No module calls one above it.
+- **A library and a program.** The modules build `libcellid`; `cell` is a short program
+  that reads the options, calls the library and returns its status as the exit code. The
+  program, its options and its outputs do not change. The Makefile stays.
+
+## Data
+
+### What a cell is
+
+Today `struct blob` (80 fields) is one row of `out_all`: one cell, at one time point,
+measured in one channel. Its fields come from three places:
+
+| Fields | What they are | Where they come from |
+| --- | --- | --- |
+| 7 | identity and time: number, channel, time, link to the same cell at the previous time point | `tracking` |
+| 21 | **the cell at a time point**: position, area, perimeter, circularity, axes, volumes, surface (plus the contour and the interior pixels) | the bright field: `segmentation` and `geometry`, once per bright-field image |
+| 52 | **the measurement of a channel**: fluorescence and annuli, local background, nucleus, vacuole, comparison with the previous image | each fluorescence image: `measurements`, once per channel |
+
+The shape is computed once per bright-field image and **copied** into the row of each
+channel (the contour and the interior are shared pointers, not copies). The design keeps
+the cell and its measurements apart:
+
+```text
+cell 1, time 0   (shape, contour, interior pixels)
+ ├─ measurement, channel 0
+ └─ measurement, channel 1
+```
+
+`out_all` is assembled when it is written, one row per measurement, so the file does not
+change. Each datum has one representation (Wilson et al. 2014), and the use cases of the
+library become combinations of the same two pieces. Seven fields of `struct blob` are never
+written to any table (nucleus slots 7–8 and `i_over_u`).
+
+### Where the shared variables go
+
+| Group (shared variables) | Today | Design |
+| --- | --- | --- |
+| Cells of the current image (58) | parallel arrays filled by segmentation, geometry and measurements, copied into `struct blob` by tracking | a cell structure filled by each step |
+| Configuration (12) | written by `core` when reading `parameters.txt` | a read-only structure passed by `core` |
+| Current image (8) | pixels, labels, size | an image structure passed as an argument |
+| Cells over time (5) | the history (`cs`) and the background of each time point | private to `tracking`; others read them through functions |
+| Work arrays (4) | overlap comparison | private to `geometry` |
+| FRET split (4) | how the two halves overlap | private to `fret`, returned by the function that computes it |
+
+**Parameters and state are separated.** Two values that look like configuration change
+during a run: `max_d_over_s_cut` (changed for the first image if asked, and disabled by
+segmentation in `hexagonal_grid`) and `recalculate_internal` (a state flag). Parameters stay
+fixed; state lives with the module that changes it.
+
+## The public interface (`include/cellid.h`)
+
+Use cases first, the interface after (Bloch 2006). In order of priority:
+
+1. **The whole run**, as `cell` does today. By far the most used: the first version of
+   `cellid.h` offers only this.
+2. Masks only, without measurements.
+3. Masks with their interior pixels.
+4. Measure given cells.
+
+Exploring parameters uses 2 and 4: the segmentation parameters need only the bright field,
+and the measurement parameters do not change the cells, so they could be explored without
+segmenting again. Cases 2 to 4 are added when they are needed, not before: a function can
+be added to an interface, not removed.
+
+## Errors and memory
+
+A library must not end the program that calls it: `exit()` inside a function would end a
+whole Python or R session (`R CMD check` warns about it for compiled code).
+
+- **Today:** errors in the inputs (exit codes 2 to 8) already return up to `main()` as
+  values. Eleven `exit(9)` remain for internal errors (`segment.c` 7, `fl_dist.c` 3,
+  `split_and_overlap.c` 1), plus one inside commented code.
+- **Design:** one policy for all the code (SEI CERT C, ERR00-C). Functions return a status
+  whose values are **the exit codes of today**, so `cell` ends exactly as now and the table
+  in [Running Cell-ID](../user/running.md) is its definition:
+
+  ```c
+  typedef enum {
+    CELLID_OK = 0,
+    CELLID_ERR_PARAMETERS = 2,
+    /* 3 to 8 as today */
+    CELLID_ERR_INTERNAL = 9
+  } cellid_status;
+  ```
+
+- When a function fails halfway, it frees what it reserved, in reverse order (SEI CERT C,
+  MEM12-C), and every allocation is checked (today about 6 of some 60 are).
+- This is done in stage 2, module by module; in stage 1 the `exit()` calls stay.
+
+## Tests
+
+The 234 tests run the whole `cell` and read its outputs. They are characterization tests
+(Feathers 2004): they fix what the code does, and the golden references are the contract.
+They do not say which module failed.
+
+- **A test program per module**, in C: it is compiled with the files of its module only
+  (the link seam, Feathers 2004), runs a table of cases and returns 0 or 1. pytest runs it,
+  as it runs `cell`. No new library; the sanitizers work as today.
+- A module can be tested alone when what it receives comes through arguments, not through
+  global variables written by other modules. Inputs through shared globals today: `io` 0,
+  `fret` 4, `geometry` 9, `corrections` 16, `segmentation` 16, `measurements` 23,
+  `tracking` 41. Files that already link alone: `contiguous.c`, `nums.c`, `tif.c`,
+  `date_and_time.c`, `fft.c`, `flatten.c`, `align_image.c`; `fl_dist.c` and
+  `split_and_overlap.c` need only `do_contiguous_search()`.
+- So each module gets its tests when its stage 2 ends: `regions` and `io` first, `tracking`
+  last.
+- Calling the library from Python (`ctypes`) waits until `cellid.h` offers cases 2 and 4.
+
+## Security
+
+Cell-ID does not use the network and runs with the permissions of whoever runs it. The risk
+is in its **inputs**: TIFF images, the parameters file and the lists, which may come from
+other people or be damaged. In C, an input nobody expected can write outside the memory
+reserved for it: Cell-ID may crash or, worse, go on and give wrong results without a
+warning. As a library loaded by other programs, the same error affects the whole process.
+Out-of-bounds writes and reads, unchecked copies, NULL dereferences and poor input
+validation are among the most dangerous weaknesses of 2025 (MITRE CWE Top 25).
+
+- **Already in place:** sanitizers on the whole suite in CI; a strict parameters reader;
+  limits on file names and bounded reads of the lists; no `sprintf` or `gets`; TIFF decoded
+  by libtiff.
+- **Measured on `main`:** 43 `strcpy` and 33 `strcat` into fixed buffers; about 54 of 60
+  allocations unchecked; `gcc -fanalyzer` reports 91 warnings (31 possible NULL
+  dereferences, 18 uninitialized values, 17 memory leaks, 15 file leaks, 8 possibly NULL
+  arguments, 1 out-of-bounds read that looks like a false alarm), to be reviewed one by one;
+  image sizes computed with `int` (`xmax*ymax`), not yet tried with a TIFF that declares
+  huge dimensions.
+- **By design:** inputs are validated at the border (`io`, `core`) and trusted inside;
+  every array that crosses modules travels with its size (`size_t`); every allocation is
+  checked and failures return `cellid_status`.
+- **When:** stage 2 reviews, module by module, the copies, the allocations and the
+  analyzer's warnings, and tries the huge-image case (a crash becomes a catalogue entry).
+  Later: the hardening options of the OpenSSF guide for the distributed binary (checking
+  that the golden references do not change), and fuzzing `io` (libFuzzer, part of clang)
+  once it can be tested alone.
+
+## Stages
+
+**1. Move (one PR per module).** Functions move verbatim to their module's folder: the same
+text, with only `#include` lines, declarations and `@ingroup` changed. Global variables
+move with the module that owns them and are declared `extern` in its header for the others.
+Nothing is rewritten. Each PR shows a diff where the moved code appears as moved (`git diff
+--color-moved`), and the suite, the golden references and the sanitizers pass unchanged.
+
+**2. Own data (one PR per module, after the moves).** The global variables a module shares
+are replaced by arguments or structures passed explicitly; `exit()` becomes a returned
+status; allocations are checked; the module gets its test program and its security review.
+This stage changes code, so each PR is checked with the golden references.
+
+**3. Small functions.** Inside each module, long functions (`find_cells()` has about 1,100
+lines) are split into named steps, only once the module has its own data and its tests.
+
+Separating the stages keeps every PR reviewable: a move is checked by eye as a move, a
+rewrite is small and has its own tests.
+
+### Order of the moves
+
+1. `legacy`: 20 functions nothing calls; about 1,750 lines leave the other files, and
+   removing them in 2.0.0 becomes deleting a folder.
+2. `fret`: 4 functions, almost alone in its own file.
+3. `regions`, `io` and `corrections`: functions already in their own files.
+4. `output`, `tracking`, `measurements`: out of `segment.c`.
+5. `geometry` and `segmentation`: the core of `segment.c`, used by everything else.
+6. `core`: what remains of `cell.c` and `segment.c`.
+
+## Not now
+
+- **Extensions** (new measurements, new image types, the new options M06, M07, M22–M24):
+  after the reorganization, when they are needed. An improvement made too early is a
+  mistake.
+- **Efficiency**: after clarity, and only where a profiler shows the time goes (Knuth 1974;
+  Wilson et al. 2014). Today a 512 × 512 image with 97 cells takes about 0.2 s, mostly
+  segmentation; each extra fluorescence image with the same bright field adds about 0.04 s.
+
+## Open questions
+
+- **Where error messages go.** For now they are printed. For R and Python, the message
+  would be kept and returned on request (as SQLite's `sqlite3_errmsg()`); the same applies
+  to the 600 or so `printf` calls. Decided when a client needs it.
+- **Checking moves beyond the diff:** (a) rely on the diff and the golden references, or
+  (b) extend `make check-unchanged` to compare each function's compiled code instead of
+  each file's (more work, and inlining across files can make identical code compile
+  differently).
+- **When stage 2 starts:** as part of 1.6.0, or after releasing 1.6.0 with the moves only.
+
+## References
+
+- Bloch, J. *How to design a good API and why it matters.* OOPSLA companion, 2006.
+- Feathers, M. *Working Effectively with Legacy Code.* Prentice Hall, 2004.
+- ISO/IEC 25010, *Systems and software quality models* (maintainability).
+- Knuth, D. E. Structured programming with go to statements. *Computing Surveys* 6(4), 1974.
+- Lehman, M. M. Laws of software evolution, 1974–1996.
+- MITRE. *2025 CWE Top 25 Most Dangerous Software Weaknesses.*
+- OpenSSF. *Compiler Options Hardening Guide for C and C++.*
+- Ousterhout, J. *A Philosophy of Software Design.* Yaknyam Press, 2018.
+- Parnas, D. L. On the criteria to be used in decomposing systems into modules.
+  *Communications of the ACM* 15(12), 1972.
+- Rosenfeld, A. and Pfaltz, J. L. Sequential operations in digital picture processing.
+  *Journal of the ACM* 13(4), 1966.
+- SEI CERT C Coding Standard: ERR00-C, MEM12-C.
+- Stevens, W. P., Myers, G. J. and Constantine, L. L. Structured design. *IBM Systems
+  Journal* 13(2), 1974.
+- IEEE Computer Society. *SWEBOK Guide V4.0*, software maintenance.
+- Wilson, G. et al. Best practices for scientific computing. *PLOS Biology* 12(1), 2014.

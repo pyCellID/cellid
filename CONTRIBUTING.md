@@ -90,15 +90,19 @@ module in the manual):
 | `fret` | Split images |
 | `legacy` | Unused code |
 
-**Plan.** From 1.6.0 on, the code will be reorganized along these modules: one file (and header) per module, `core`
-being the only one that knows the order of the steps, and the other modules receiving their
-data as arguments instead of global variables. The aims are code that can be read and
-tested module by module, and functions that pyCellID can call from Python one by one (for
-example, the segmentation alone). It is done one module at a time, each in its own pull
-request; the test suite must pass unchanged, since moving code must not change results (a
-minor version, 1.6.0). It does not wait for rcell2: 1.5.1 is the last release with the file
-structure of Cell-ID 1.5.0, and rcell2 can take its C code from it or join a later
-release.
+**Plan.** From 1.6.0 on, the code is reorganized along these modules, plus `regions`
+(connected regions of pixels, today `contiguous.c`): one folder and one header per module,
+`core` being the only one that knows the order of the steps, the other modules receiving
+their data as arguments instead of global variables, and the modules built as a library
+that the `cell` program calls. The aims are code that can be read, tested and extended
+module by module, and a library that pyCellID and rcell2 can call. It is done in stages,
+one module per pull request: first moving the functions verbatim, then giving each module
+its own data, its error statuses and its tests. Results do not change (a minor version,
+1.6.0). It does not wait for rcell2: 1.5.1 is the last release with the file structure of
+Cell-ID 1.5.0, and rcell2 can take its C code from it or join a later release. The design,
+with the reasons and the sources behind each decision, is in
+`docs/developer/reorganization.md` ("Reorganizing the code by module" in the developer
+guide).
 
 New functions go to their module from the start, with a Doxygen comment and its `@ingroup`.
 
