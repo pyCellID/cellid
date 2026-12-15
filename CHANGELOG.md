@@ -10,9 +10,21 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-**Results:** unchanged (metadata only).
+**Results:** unchanged for valid inputs, except FRET split images over time, which
+stopped at the second time point and now give results (B31).
 
 ### Fixed
+
+- FRET split images over time: at the second time point Cell-ID stopped with *"Cell with
+  ID 1000 exceeds the max amount in FRET type images"* and exit code 1, because tracking
+  compared the cells with their copies in the other half (numbered from 1000). The copies
+  are skipped again, as in the original code; the cells keep their numbers over time
+  (B31).
+
+### Added
+
+- First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the
+  copies are numbered (C101) and tracking over time (B31). Q07 updated.
 
 - `.zenodo.json` gave Zenodo version 1.5.0 and the date of 1.5.0 for the 1.5.1 record. It no
   longer sets a version or a date: Zenodo takes them from each release. The DOI of 1.5.1

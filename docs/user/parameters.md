@@ -613,6 +613,11 @@ bf_bottom_and_top` say where the cells are in the bright field, and `nuclear_top
 `nuclear_bottom` which half holds the nuclear label, one value per line. Any `fret` line
 switches it on.
 
-**Not verified.** A synthetic split image, built as described by Bush et al. 2012, gave no
-cells or failed (Q07), and we have no real split image to check it with. Do not use it
-until it is verified.
+**Not verified.** On a synthetic split image, `fret bf_bottom_and_top` finds the cells in
+both halves: those of the bottom half are numbered from 0, and the same cells in the top
+half get the same number plus 1000 (C101). Over time it works since 1.5.2; until 1.5.1
+Cell-ID stopped at the second time point (B31). `bf_top_only` gives no cells on that image,
+and we have no real split image to check any mode with (Q07). Do not use it until it is
+verified.
+
+**Evidence.** `test_fret.py`.
