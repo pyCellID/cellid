@@ -8,6 +8,8 @@ PROJECT_BRIEF          = "Cell-ID: cell segmentation and quantification for micr
 OUTPUT_DIRECTORY       = docs/build
 INPUT                  = README.md docs/behavior.md docs/modules.dox src
 FILE_PATTERNS          = *.c *.h *.dox
+# src/ has one folder per module (docs/developer/reorganization.md)
+RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = README.md
 OPTIMIZE_OUTPUT_FOR_C  = YES
 

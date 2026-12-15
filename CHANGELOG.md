@@ -13,6 +13,14 @@ differ from the previous release for the same inputs and parameters.
 **Results:** unchanged for valid inputs, except FRET split images over time, which
 stopped at the second time point and now give results (B31).
 
+### Changed
+
+- First step of the reorganization by module (`docs/developer/reorganization.md`):
+  `fit.c` and `oif.c`, with their headers, moved verbatim to `src/legacy/` (code nothing
+  calls). The Makefile builds `src/*/*.c` too, Doxygen reads `src/` recursively, and
+  `make check-unchanged` recognises files moved to a module folder. The compiled code is
+  the same.
+
 ### Fixed
 
 - FRET split images over time: at the second time point Cell-ID stopped with *"Cell with
