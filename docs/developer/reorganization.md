@@ -249,6 +249,15 @@ rewrite is small and has its own tests.
 5. `geometry` and `segmentation`: the core of `segment.c`, used by everything else.
 6. `core`: what remains of `cell.c` and `segment.c`.
 
+## Progress
+
+| Step | Pull request | Checked with |
+| --- | --- | --- |
+| `legacy`, whole files: `fit.c`, `fit.h`, `oif.c`, `oif.h` to `src/legacy/`; `cell.c` and `segment.c` no longer include their headers | 1.6.0 | `make check-unchanged`: same compiled code, file by file |
+| `legacy`, functions inside other files: 13 in `segment.c`, 2 in `fl_dist.c`, 1 in `nums.c`; they share file-level variables, declared in the header of their file (`segment.h`, transitional) | next | |
+
+The build compiles `src/*.c` and `src/*/*.c`; Doxygen reads `src/` recursively.
+
 ## Not now
 
 - **Extensions** (new measurements, new image types, the new options M06, M07, M22–M24):
@@ -263,10 +272,11 @@ rewrite is small and has its own tests.
 - **Where error messages go.** For now they are printed. For R and Python, the message
   would be kept and returned on request (as SQLite's `sqlite3_errmsg()`); the same applies
   to the 600 or so `printf` calls. Decided when a client needs it.
-- **Checking moves beyond the diff:** (a) rely on the diff and the golden references, or
-  (b) extend `make check-unchanged` to compare each function's compiled code instead of
-  each file's (more work, and inlining across files can make identical code compile
-  differently).
+- **Checking moves of single functions.** `make check-unchanged` compares each file's
+  compiled code, and also recognises a whole file moved to a module folder. When functions
+  are taken out of a file (`segment.c`), both files change: rely on the diff and the golden
+  references, or compare each function's compiled code (more work, and inlining across
+  files can make identical code compile differently). To decide with the first such move.
 - **When stage 2 starts:** as part of 1.6.0, or after releasing 1.6.0 with the moves only.
 
 ## References

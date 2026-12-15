@@ -90,7 +90,6 @@ End-copyright-notice-for-Libtiff
 #include "file_type.h"
 
 //V1.2a TEST
-#include "oif.h"
 
 int seconds_per_day=86400;
 #define max_files 1000  //Images per list (B07, checked since 1.5.1)

@@ -26,7 +26,7 @@ LDLIBS   = -ltiff -lz -lm
 FP_FLAGS = -ffp-contract=off
 BASE    ?= origin/main
 
-SRC  = $(wildcard src/*.c)
+SRC  = $(wildcard src/*.c src/*/*.c)
 OBJ  = $(SRC:.c=.o)
 
 cell: $(OBJ)
@@ -124,7 +124,7 @@ ejercicio2:
 	./ejercicios/02_umbral/test_umbral
 
 clean:
-	rm -f cell src/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
+	rm -f cell src/*.o src/*/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
 	rm -rf tests/salida tests/salida_golden docs/build docs/_build docs/_extra build-cov build-asan .pytest_cache
 
 .PHONY: test coverage sanitize bench docs site translations site-es check-unchanged format-check clean ejercicio1 ejercicio2
