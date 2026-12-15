@@ -26,6 +26,8 @@ stopped at the second time point and now give results (B31).
 - Design of the reorganization of the code by module for 1.6.0
   (`docs/developer/reorganization.md`): modules and layout, data, the library interface,
   errors, tests per module and security. CONTRIBUTING points to it.
+- `SECURITY.md`: what counts as a vulnerability, how to report it privately, and which
+  versions get fixes.
 - First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the
   copies are numbered (C101) and tracking over time (B31). Q07 updated.
 
