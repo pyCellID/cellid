@@ -3,7 +3,6 @@
    #include "point.h"
 #endif
 
-int get_data_from_text_file(char *);
 int find_cells(struct point ***,struct point ***);
 void free_pixels_from_earlier_time_points();
 int calculate_fluorescence(void);
@@ -12,7 +11,6 @@ void add_cell_number_to_the_data(int);
 void remove_overlaps(void);
 int overlap(struct point *,int,int);
 float circumference_squared_over_area(int);
-void all_free(void);
 void update_list_of_found_cells(int,int,int);
 int output_cells(char *,char *,int *);
 
@@ -38,6 +36,29 @@ int  output_individual_cells_to_file(int,char *,
 				     float *,
 				     int,int,
 				     int,int,int,int);
-void debug_test(int);
 
 extern int new_phase;
+
+/* Transitional (docs/developer/reorganization.md): definitions of segment.c
+ * that the code moved to src/legacy/legacy.c uses. Each goes to the header of
+ * the module that owns it when that module moves. */
+struct point_mem{
+  struct point p;
+  struct point_mem *next;
+};
+extern float *c;
+extern float *fl;
+extern int xmax,ymax;
+extern int xmax_ymax;
+extern unsigned char *over;
+extern unsigned char overlap_value;
+extern struct point_mem *mem_blocks[];
+extern struct point_mem *pmem_cur;
+extern struct point_mem *pmem_start;
+extern int next_block;
+extern struct point *interior_m1[];
+void point_free(struct point *);
+void point_list_free(struct point *);
+float circumference_of_cell(struct point *);
+void update_overlap_value(void);
+void fill_overlap_array_with_point_list(struct point *);

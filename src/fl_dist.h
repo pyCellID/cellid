@@ -6,11 +6,13 @@
 void maximum_pixels_within_fixed_radius(float *,int,int,
 					struct point *,float,
 					int **,int **, int *,struct point **);
-void maximum_contiguous_pixels(float *,int,int,
-			       struct point *,
-			       int **,int **, int *);
-void get_gauss_2d_parameters(float *,int,int,float,
-			     struct point *,
-			     float *,float *,float *,
-			     int **,int **, int *);
 void find_vacuole(struct point *, float *,int,int, int **,int **,int *);
+
+/* Transitional (docs/developer/reorganization.md): variables of fl_dist.c
+ * that the code moved to src/legacy/legacy.c uses. */
+extern int *work;
+extern int work_xmax;
+extern int work_ymax;
+extern int list_x[];
+extern int list_y[];
+extern int label_cur;

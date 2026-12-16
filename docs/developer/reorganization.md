@@ -254,9 +254,18 @@ rewrite is small and has its own tests.
 | Step | Pull request | Checked with |
 | --- | --- | --- |
 | `legacy`, whole files: `fit.c`, `fit.h`, `oif.c`, `oif.h` to `src/legacy/`; `cell.c` and `segment.c` no longer include their headers | 1.6.0 | `make check-unchanged`: same compiled code, file by file |
-| `legacy`, functions inside other files: 13 in `segment.c`, 2 in `fl_dist.c`, 1 in `nums.c`; they share file-level variables, declared in the header of their file (`segment.h`, transitional) | next | |
+| `legacy`, functions inside other files: 13 in `segment.c`, 2 in `fl_dist.c`, 1 in `nums.c`, to `src/legacy/legacy.c` (1,754 lines with the licence header); their declarations to `src/legacy/legacy.h` | 1.6.0 | compiled code compared function by function: the 60 functions that stay are identical; tests, golden references and sanitizers unchanged |
 
-The build compiles `src/*.c` and `src/*/*.c`; Doxygen reads `src/` recursively.
+The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
+`#include` lines; Doxygen reads `src/` recursively.
+
+**Transitional declarations.** Code moved out of a file may use that file's global
+variables and functions. They are declared, marked as transitional, in the header of the
+file that defines them (`segment.h`, `fl_dist.h`, `nums.h`), which that file includes, so
+the compiler checks that declaration and definition agree (SEI CERT C, DCL40-C). Each one
+goes to the header of the module that owns it when that module moves. Private constants
+(`#define`) are copied, with the same text, into the moved file: putting them in a shared
+header would clash with other files (`fft.c` defines its own `twopi`).
 
 ## Not now
 
