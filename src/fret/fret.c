@@ -73,6 +73,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 
 #include "segment.h"
+#include "geometry/geometry.h"
 #include "fret.h"
 
 /* Line that carries one half of a split image onto the other, found by

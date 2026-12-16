@@ -6,30 +6,23 @@
 int find_cells(struct point ***,struct point ***);
 int calculate_fluorescence(void);
 void remove_overlaps(void);
-int overlap(struct point *,int,int);
 float circumference_squared_over_area(int);
 
 
 float integrate_data_along_cell_boundary(struct point *);
-int do_segments_intersect(float, float,
-                          float, float,
-                          float, float,
-                          float, float,
-                          float *, float *);
 void load_global_arrays(int, float *, int *, int, int);
 
 extern int new_phase;
 
 /* Transitional (docs/developer/reorganization.md): definitions of segment.c
  * that code moved to the module folders (src/legacy/, src/fret/,
- * src/corrections/, src/output/, src/tracking/, src/measurements/) uses. Each goes to the header of the module that owns it
+ * src/corrections/, src/output/, src/tracking/, src/measurements/,
+ * src/geometry/) uses. Each goes to the header of the module that owns it
  * when that module moves. */
 #define max_cells 200000
 extern int n_found;
 extern struct point *interior[], *interior_m2[], *interior_m3[], *interior_p1[];
 extern struct point *boundary[], *boundary_m1[], *boundary_m2[], *boundary_m3[], *boundary_p1[];
-void point_list_adjust(struct point *,int,int);
-void fill_overlap_array_with_point_list_offset(struct point *,int,int);
 #define fret_offset 1000
 extern int *d;
 extern int n_known;
@@ -147,25 +140,11 @@ extern int n_before_fret_copy;
 extern struct point *boundary_p5[], *boundary_phalfminor[];
 extern int *fret_labels;
 extern float *third_image;
-struct point_mem{
-  struct point p;
-  struct point_mem *next;
-};
 extern float *c;
 extern float *fl;
 extern int xmax,ymax;
 extern int xmax_ymax;
 extern unsigned char *over;
 extern unsigned char overlap_value;
-extern struct point_mem *mem_blocks[];
-extern struct point_mem *pmem_cur;
-extern struct point_mem *pmem_start;
-extern int next_block;
 extern struct point *interior_m1[];
-struct point *point_malloc(void);
-struct point *find_interior_points(struct point *);
-void point_free(struct point *);
-void point_list_free(struct point *);
-float circumference_of_cell(struct point *);
-void update_overlap_value(void);
-void fill_overlap_array_with_point_list(struct point *);
+extern int *work_array;

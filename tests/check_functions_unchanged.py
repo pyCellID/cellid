@@ -17,13 +17,18 @@ exchanged in segment.c, found with the moves of output and tracking).
 
 Inlining is turned off (-fno-inline): a function and the one it calls may end
 up in different files, and then the compiler can no longer inline one into
-the other. Temporaries that gcc numbers across the whole file (name.123) are
+the other. For the same reason the analyses across functions are turned off
+(-fno-ipa-...): with the callee in the same file, gcc may learn that it does
+not change a global variable and keep that variable in a register across the
+call; once the callee is in another file it reads it again (found with the
+move of geometry, in find_cells(), make_boundary_list(), remove_overlaps()).
+Temporaries that gcc numbers across the whole file (name.123) are
 renumbered inside each function. Then:
 
 - a function that stays in the same file must have the same code;
 - a function that moved to another file is reported apart, with whether its
   code is the same (it may not be, if its new file gives the compiler a
-  different context, such as the size of an array it uses);
+  different context, such as the size of an array it uses), with its diff;
 - a function that appears or disappears is a difference.
 
 Usage: python3 tests/check_functions_unchanged.py [base]   (default: origin/main)
@@ -38,7 +43,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FLAGS = ["-O2", "-fno-inline", "-w", "-ffp-contract=off", "-fdump-tree-optimized", "-c"]
+IPA = ["-fno-ipa-modref", "-fno-ipa-reference", "-fno-ipa-pure-const", "-fno-ipa-sra",
+       "-fno-ipa-cp", "-fno-ipa-icf", "-fno-ipa-vrp", "-fno-ipa-bit-cp", "-fno-ipa-ra"]
+FLAGS = ["-O2", "-fno-inline", *IPA, "-w", "-ffp-contract=off", "-fdump-tree-optimized", "-c"]
 HEADER = re.compile(r"^;; Function (\S+) \(", re.M)
 TEMPORARY = re.compile(r"(?<![\w.])([A-Za-z_][A-Za-z0-9_]*?)\.(\d+)(?=_\d+\b|\b)")
 
@@ -55,7 +62,8 @@ def functions(dump):
         names = {}
         body = TEMPORARY.sub(
             lambda m: names.setdefault(m.group(0), f"{m.group(1)}.#{len(names)}"), body)
-        result[head.group(1)] = [line for line in body.split("\n") if line.strip()]
+        result[head.group(1)] = [line for line in body.split("\n")
+                                 if line.strip() and not line.startswith("Removing basic block")]
     return result
 
 
@@ -111,6 +119,7 @@ def main():
         print(f"moved    {name}: {a} -> {b}, same code")
     for name, a, b in moved_diff:
         print(f"moved    {name}: {a} -> {b}, different code (other context in its new file)")
+        show_diff(old[name][1], new[name][1])
     for name in gone:
         print(f"GONE     {name} ({old[name][0]})")
     for name in added:

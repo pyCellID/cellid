@@ -69,7 +69,7 @@ End-copyright-notice-for-Libtiff
 #define twopi 3.1415926535*2.0
 
 #include "segment.h"
-#include "fft.h"
+#include "geometry.h"
 
 #define max_log_2 50
 
