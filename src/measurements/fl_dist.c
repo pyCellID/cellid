@@ -67,7 +67,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 #include <math.h>
 
-#include "fl_dist.h"
+#include "measurements.h"
 #include "regions/regions.h"
 
 struct radius_offsets {

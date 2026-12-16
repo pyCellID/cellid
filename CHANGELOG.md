@@ -42,6 +42,9 @@ stopped at the second time point and now give results (B31).
   `output.c`). One header, `output.h`, replaces `nums.h`.
 - Module `tracking` moved to `src/tracking/`: following cells between time points and
   recombining buds, with the variables only it uses (now `tracking.c`, `tracking.h`).
+- Module `measurements` moved to `src/measurements/`: `fl_dist.c` and the functions of
+  `segment.c` that measure fluorescence, annuli, nucleus, vacuole and background (now
+  `measurements.c`). One header, `measurements.h`, replaces `fl_dist.h`.
 
 ### Fixed
 

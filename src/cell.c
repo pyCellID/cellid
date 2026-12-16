@@ -80,6 +80,7 @@ End-copyright-notice-for-Libtiff
 #include "io/io.h"
 #include "segment.h"
 #include "tracking/tracking.h"
+#include "measurements/measurements.h"
 #include "image_type.h"
 #include "corrections/corrections.h"
 #include "fret/fret.h"

@@ -76,7 +76,7 @@ End-copyright-notice-for-Libtiff
 #include <inttypes.h>  // PRIiPTR, as in segment.c
 
 #include "segment.h"
-#include "fl_dist.h"
+#include "measurements/measurements.h"
 #include "output/output.h"
 #include "regions/regions.h"
 #include "fit.h"

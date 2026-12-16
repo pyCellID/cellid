@@ -5,7 +5,6 @@
 
 int find_cells(struct point ***,struct point ***);
 int calculate_fluorescence(void);
-int calculate_fluorescence_with_r_info(void);
 void remove_overlaps(void);
 int overlap(struct point *,int,int);
 float circumference_squared_over_area(int);
@@ -17,15 +16,13 @@ int do_segments_intersect(float, float,
                           float, float,
                           float, float,
                           float *, float *);
-void background_level(int);
-void internal_structure(int,int);
 void load_global_arrays(int, float *, int *, int, int);
 
 extern int new_phase;
 
 /* Transitional (docs/developer/reorganization.md): definitions of segment.c
  * that code moved to the module folders (src/legacy/, src/fret/,
- * src/corrections/, src/output/, src/tracking/) uses. Each goes to the header of the module that owns it
+ * src/corrections/, src/output/, src/tracking/, src/measurements/) uses. Each goes to the header of the module that owns it
  * when that module moves. */
 #define max_cells 200000
 extern int n_found;
@@ -146,6 +143,10 @@ extern float vol_eff_2[], vol_eff_3[], vol_eff_4[], vol_eff_5[], vol_eff_6[];
 extern float vol_rotation[], vol_sphere[];
 extern int fret_copy_type[], n_points[], x_nucl[], y_nucl[];
 extern int n_before_fret_copy;
+#define nbins_for_cut_calculation 1000
+extern struct point *boundary_p5[], *boundary_phalfminor[];
+extern int *fret_labels;
+extern float *third_image;
 struct point_mem{
   struct point p;
   struct point_mem *next;
