@@ -1,3 +1,9 @@
+/* Shared state of Cell-ID (module core): the declarations of the global
+ * variables defined in core/state.c, used by several modules. Formerly
+ * segment.h; transitional until stage 2 (docs/developer/reorganization.md).
+ * The declarations of segmentation functions below go to its own header
+ * when segment.c moves. */
+
 #ifndef _point_
    #define _point_
    #include "point.h"
@@ -14,17 +20,14 @@ void load_global_arrays(int, float *, int *, int, int);
 
 extern int new_phase;
 
-/* Transitional (docs/developer/reorganization.md): definitions of segment.c
- * that code moved to the module folders (src/legacy/, src/fret/,
- * src/corrections/, src/output/, src/tracking/, src/measurements/,
- * src/geometry/) uses. Each goes to the header of the module that owns it
- * when that module moves. */
+/* Shared variables (defined in core/state.c) and the constants they need. */
 #define max_cells 200000
 extern int n_found;
 extern struct point *interior[], *interior_m2[], *interior_m3[], *interior_p1[];
 extern struct point *boundary[], *boundary_m1[], *boundary_m2[], *boundary_m3[], *boundary_p1[];
 #define fret_offset 1000
 extern int *d;
+extern float cut,cut_high,cut_low;
 extern int n_known;
 extern int have_fret_image;
 extern float back_pixels[], back_pixels_1[], back_pixels_2[];

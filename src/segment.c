@@ -69,7 +69,7 @@ End-copyright-notice-for-Libtiff
 #include <zlib.h>
 
 #include "io/io.h"
-#include "segment.h"
+#include "core/state.h"
 #include "tracking/tracking.h"
 #include "output/output.h"
 #include "geometry/geometry.h"
@@ -92,44 +92,15 @@ End-copyright-notice-for-Libtiff
 #define ccd_floor 128.0
 #define ccd_floorp1 129.0
 
-int xmax,ymax;    // Note: made static on contiguous.c
-int xmax_ymax;    // Note: these were made static on contiguous.c
-
-// declare locally thsese "extern" variables from header files, because the compiler failed
-int nucleus_radii[6];              // from parameters.h - will this help with: cellMagick.so: undefined symbol: nucleus_radii ??
-double max_d_over_s_cut;           // from parameters.h
-int max_pixels_per_cell;           // from parameters.h
-int min_pixels_per_cell;           // from parameters.h
-double max_split_d_over_minor;     // from parameters.h
-double background_reject_factor;   // from parameters.h
-double I_over_U_for_match;         // from parameters.h
-int recalculate_internal;          // from image_type.h
-int overall_id_offset;             // from image_type.h
-int third_image_type;              // from image_type.h
-int image_type;                    // from image_type.h - it seems to help and be harmless: https://stackoverflow.com/questions/36040861/multiple-definitions-of-a-global-variable
-// end declare locally
-
-
-//Global Arrays
-float *c=NULL;    //Bright field image array
-float *fl=NULL;   //Fluorescence image array
-float *third_image=NULL;
-int *d=NULL;
-
-int *work_array=NULL;
 
 void calculate_cut(void);
-float cut,cut_high,cut_low,mid; //Cuts from gaussian fit to histogram
-//of pixels.
+float mid; //Cuts from gaussian fit to histogram
+//of pixels (cut, cut_high and cut_low are in core/state.c).
 float max_d_over_s(struct point *, struct point **, struct point **);
 
 
 float smallest_circumference;
 
-//Calculate the mode of the background for each of the time points
-float back_pixels[max_time];
-float back_pixels_1[max_time];
-float back_pixels_2[max_time];
 
 //Pointers to save the pixels which constitute the largest background.
 //These pixels will be used to calculate the background level in the
@@ -138,12 +109,6 @@ unsigned short int *pixels_for_background_x=NULL;
 unsigned short int *pixels_for_background_y=NULL;
 int n_pixels_for_background;
 
-//Use over[] array to record where the cells are for overlap calculation.
-//Put it up here so don't have to keep re-allocating the space.  Will
-//calloc() space for it below, so it must be initialized to NULL otherwise
-//space won't be allocated for it.
-unsigned char *over=NULL;
-unsigned char overlap_value=0;
 //Make maximum overlap_value the maximum for a signed short (ie,
 // 7fff, ie, assume 2-bytes.  This should be by far large enough
 //since at most it needs to be larger than the number of cells found
@@ -151,72 +116,10 @@ unsigned char overlap_value=0;
 //unsigned char (max=255) would probably be too small sometimes.)
 #define overlap_value_max 254
 
-//We define a "cell" as a closed set of segments.
-//struct point *vacuole[max_cells];
-struct point *boundary[max_cells];
-struct point *interior[max_cells];
-struct point *boundary_p1[max_cells];
-struct point *interior_p1[max_cells];
-struct point *boundary_m1[max_cells];
-struct point *interior_m1[max_cells];
-struct point *boundary_m2[max_cells];
-struct point *interior_m2[max_cells];
-struct point *boundary_m3[max_cells];
-struct point *interior_m3[max_cells];
-
-
-
-
-//For "local background correction"
-struct point *boundary_p5[max_cells];
-float back_p5[max_cells];
-float pixels_back_p5[max_cells];
-float pixels_total_p5[max_cells];
-struct point *boundary_phalfminor[max_cells];
-float back_phalfminor[max_cells];
-float pixels_back_phalfminor[max_cells];
-float pixels_total_phalfminor[max_cells];
-
-float mean_x[max_cells],mean_y[max_cells];
-
-float fft_stat[max_cells];
-float vol_rotation[max_cells];
-float vol_cone[max_cells];
-float vol_sphere[max_cells];
-float surface_area[max_cells];
-float vol_eff_1[max_cells];
-float vol_eff_2[max_cells];
-float vol_eff_3[max_cells];
-float vol_eff_4[max_cells];
-float vol_eff_5[max_cells];
-float vol_eff_6[max_cells];
-float circumference[max_cells];
-float major_axis1[max_cells],minor_axis1[max_cells];
-float major_axis2[max_cells],minor_axis2[max_cells];
-int n_points[max_cells];
-float fluorescence[max_cells];
-float fluorescence_p1[max_cells];
-float fluorescence_m1[max_cells];
-float fluorescence_m2[max_cells];
-float fluorescence_m3[max_cells];
 float med_fl[max_cells];
 float mad_fl[max_cells];
 float mcd_fl[max_cells];
 float mcd_rms_fl[max_cells];
-float vacuole_area[max_cells];
-float vacuole_fl[max_cells];
-float cell_area[max_cells];
-float cell_area_p1[max_cells];
-float cell_area_m1[max_cells];
-float cell_area_m2[max_cells];
-float cell_area_m3[max_cells];
-int x_nucl[max_cells];
-int y_nucl[max_cells];
-
-float fl_nucleus[max_cells][nucleus_distribution_types];
-float area_nucleus[max_cells][nucleus_distribution_types];
-float fl_nucleus_from_search[max_cells][nucleus_distribution_types];
-int fret_copy_type[max_cells];
 
 //Some variables for the pixel-by-pixel comparison of current
 //image to the previous
@@ -224,14 +127,9 @@ int fret_copy_type[max_cells];
 
 
 int pixel_list[max_cells];
-int n_found=0;
-int n_before_fret_copy=0;
-//For connection between bottom and top of split images
-int *fret_labels=NULL;
 #define lower_fret_region 1
 #define higher_fret_region 2
 int fret_region_use;
-int have_fret_image=0;
 
 
 #define n_fft_max 100
@@ -242,8 +140,6 @@ int nucleus_offset_y[max_offsets];
 int nucleus_n_offset=0;
 
 
-struct blob *cs[max_cells];
-int n_known=0;
 
 struct point *make_boundary_list(int,int,int);
 int neighboring_points(int, int, int);
@@ -2163,45 +2059,3 @@ float max_d_over_s(struct point *begin,
 // type==2          third_image   //Global Arrays float *third_image=NULL;
 // type==3          d             //Global Arrays int *d=NULL;
 // type==4          fret_labels
-/**
- * @brief Registers an image for the segmentation and measurement functions.
- *
- * Copies the pointer (not the data) into the global array for its role: the
- * bright field (c), the fluorescence (fl) or the third image.
- *
- * @param type     Role of the image.
- * @param v1       Image (floats).
- * @param v2       Label array, when used.
- * @param xmax_in  Width.
- * @param ymax_in  Height.
- *
- * @ingroup core
- */
-void load_global_arrays(int type, float *v1, int *v2,int xmax_in, int ymax_in){
-  // load_global_arrays() just copies the pointer
-  xmax=xmax_in;
-  ymax=ymax_in;
-  xmax_ymax=xmax*ymax;
-  over_array_max=xmax_ymax;
-  if (work_array==NULL){
-    work_array=(int *)malloc(xmax_ymax*sizeof(int));
-  }
-  if (over==NULL){
-    update_overlap_value(); //Will malloc over() if over==NULL
-  }
-  if (type==0){
-    c=v1;
-  }else if (type==1){
-    fl=v1;
-  }else if (type==2){
-    third_image=v1;
-  }else if (type==3){
-    d=v2;
-  }else if (type==4){
-    fret_labels=v2;
-  }else{
-    printf("Unknown global array type in load_global_arrays()\n");
-    fflush(stdout);
-    exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
-  }
-}

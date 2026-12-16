@@ -50,6 +50,9 @@ stopped at the second time point and now give results (B31).
   `geometry.c`). One header, `geometry.h`, replaces `fft.h` and `fft_stats.h`. `make
   check-moved` turns off gcc's analyses across functions, which changed the code of
   functions whose callees moved to another file.
+- The shared state moved to `src/core/`: the global variables that several modules use and
+  `load_global_arrays()`, which reserves them (now `state.c`), and their declarations
+  (`segment.h`, now `state.h`).
 
 ### Fixed
 

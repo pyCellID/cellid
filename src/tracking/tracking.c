@@ -73,7 +73,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 #include <string.h>
 
-#include "segment.h"
+#include "core/state.h"
 #include "geometry/geometry.h"
 #include "image_type.h"
 #include "parameters.h"
