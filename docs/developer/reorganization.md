@@ -263,6 +263,7 @@ rewrite is small and has its own tests.
 | `tracking`: its 7 functions from `segment.c` to `src/tracking/tracking.c`, with the 16 variables only they use (the location of each cell in the history, the next number, the previous fluorescence image…); their declarations to `tracking.h`. The arrays of measurements they copy into `struct blob` are declared in `segment.h` (transitional), with `max_time` and `nucleus_distribution_types` | 1.6.0 | `make check-moved`: every function that stays has the same code |
 | `measurements`: `fl_dist.c` to `src/measurements/`; `internal_structure()`, `background_level()` and `calculate_fluorescence_with_r_info()` from `segment.c` to `src/measurements/measurements.c`, with the two variables only they use (`back_cur`, `p_nuclear_center`); one header, `measurements.h`, replaces `fl_dist.h` | 1.6.0 | `make check-moved`: every function that stays has the same code |
 | `geometry`: `fft.c`, `fft_stats.c` and `complex.h` to `src/geometry/`; 18 functions from `segment.c` to `src/geometry/geometry.c`, `find_interior_points()` among them (its `@ingroup` changes from segmentation to geometry, as decided); one header, `geometry.h`, replaces `fft.h` and `fft_stats.h`. Move with the module: the pool of points (`struct point_mem`, `mem_blocks`, `pmem_cur`, `pmem_start`, `next_block`), the radii by angle (`r_vs_theta`), the Gaussian integral table, `over_array_max` | 1.6.0 | `make check-moved`, with gcc's analyses across functions turned off: every function that stays has the same code, and the 23 moved too |
+| `core`, shared state: the 88 variables of `segment.c` used by other modules or reserved by `load_global_arrays()`, and that function, to `src/core/state.c`; `segment.h` renamed `src/core/state.h` (`git mv`). The line `float cut,cut_high,cut_low,mid;` is split: `mid`, used only by `calculate_cut()`, stays in `segment.c`. Done before `segmentation`, so that `segment.c` can then be moved whole and keep its history | 1.6.0 | `make check-moved` (gcc's code before optimization): the 107 functions have the same code |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.
@@ -290,6 +291,15 @@ the compiler checks that declaration and definition agree (SEI CERT C, DCL40-C).
 goes to the header of the module that owns it when that module moves. Private constants
 (`#define`) are copied, with the same text, into the moved file: putting them in a shared
 header would clash with other files (`fft.c` defines its own `twopi`).
+
+**Shared state.** The variables that several modules use (the arrays of the cells of the
+current image, the images, the parameters read from the file, the history of cells) are
+defined in `src/core/state.c` and declared in `src/core/state.h` (formerly `segment.h`),
+with `load_global_arrays()`, which reserves them. They stay there until stage 2 turns them
+into arguments and structures. Nine variables of `segment.c` are used by no function
+(`pixels_for_background_x`, `_y`, `med_fl`, `mad_fl`, `mcd_fl`, `mcd_rms_fl`,
+`nucleus_offset_x`, `_y`, `nucleus_n_offset`): they stay where they are, to be removed
+with the rest of the unused code in 2.0.0.
 
 ## Not now
 

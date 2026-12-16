@@ -72,7 +72,7 @@ End-copyright-notice-for-Libtiff
 #include <stdlib.h>
 #include <math.h>
 
-#include "segment.h"
+#include "core/state.h"
 #include "geometry/geometry.h"
 #include "fret.h"
 

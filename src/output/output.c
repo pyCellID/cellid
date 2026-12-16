@@ -74,7 +74,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 #include <zlib.h>
 
-#include "segment.h"
+#include "core/state.h"
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "image_type.h"

@@ -74,7 +74,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 #include <inttypes.h>  // PRIiPTR, as in segment.c
 
-#include "segment.h"
+#include "core/state.h"
 #include "geometry.h"
 
 /* Copies of constants of segment.c, with the same text: fft.c has its own

@@ -78,7 +78,7 @@ End-copyright-notice-for-Libtiff
 #include <ctype.h>
 #include "output/output.h"
 #include "io/io.h"
-#include "segment.h"
+#include "core/state.h"
 #include "tracking/tracking.h"
 #include "measurements/measurements.h"
 #include "image_type.h"
