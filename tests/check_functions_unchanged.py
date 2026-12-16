@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Compare the compiled code of src/ with a base revision, function by function.
+
+Use it when functions move from one file to another (the reorganization by
+module, docs/developer/reorganization.md). ``make check-unchanged`` compares
+whole files, so it cannot tell a moved function from a changed one.
+
+Every .c file of src/ (and of its module folders) is compiled to assembly, in
+the base revision and in the working tree. In the assembly of each function,
+constants (.LCn) are replaced by the bytes the instruction reads and local
+labels are renumbered, so the comparison does not depend on how the compiler
+numbers them in each file. Then:
+
+- a function that stays in the same file must compile to the same code;
+- a function that moved to another file is reported apart: it may compile
+  differently, because the compiler no longer sees the functions it calls in
+  its old file and cannot inline them;
+- a function that appears or disappears is a difference.
+
+Usage: python3 tests/check_functions_unchanged.py [base]   (default: origin/main)
+Exit status: 0 when nothing but moves differ, 1 otherwise.
+"""
+
+import ast
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FLAGS = ["-O2", "-g0", "-w", "-ffp-contract=off", "-ffunction-sections", "-S"]
+DATA = re.compile(r"^\s+\.(long|quad|byte|value|word|string|ascii|zero|align)\b")
+
+
+def to_bytes(directive):
+    """Bytes produced by one data directive of the assembler."""
+    op, _, arg = directive.replace("\t", " ").partition(" ")
+    arg = arg.strip()
+    if op == ".string":
+        return ast.literal_eval(arg).encode("latin-1") + b"\0"
+    if op == ".ascii":
+        return ast.literal_eval(arg).encode("latin-1")
+    if op == ".zero":
+        return bytes(int(arg))
+    sizes = {".byte": 1, ".value": 2, ".word": 2, ".long": 4, ".quad": 8}
+    return (int(arg, 0) % (1 << (8 * sizes[op]))).to_bytes(sizes[op], "little")
+
+
+def width(instruction):
+    """Bytes a floating-point or vector instruction reads from a constant."""
+    op = instruction.split()[0] if instruction.split() else ""
+    if op.endswith("ss") or op == "movd":
+        return 4
+    if op.endswith("sd") or op == "movq":
+        return 8
+    if op.endswith(("ps", "pd", "dqa", "dqu")) or op.startswith("p"):
+        return 16
+    return None
+
+
+def functions(path):
+    """Normalized assembly of each function in one `gcc -S` output."""
+    lines = Path(path).read_text().split("\n")
+    consts, alias, bodies = {}, {}, {}
+    current, i = None, 0
+    while i < len(lines):
+        line = lines[i]
+        m = re.match(r"^\s+\.set\s+(\.LC\d+),\s*(\.LC\d+)(?:\+(\d+))?$", line)
+        if m:
+            alias[m.group(1)] = (m.group(2), int(m.group(3) or 0))
+            i += 1
+            continue
+        m = re.match(r"^(\.LC\d+):$", line)
+        if m:
+            data, j = b"", i + 1
+            while j < len(lines) and DATA.match(lines[j]):
+                if ".align" not in lines[j]:
+                    data += to_bytes(lines[j].strip())
+                j += 1
+            consts[m.group(1)] = data
+            i = j
+            continue
+        m = re.match(r"^([A-Za-z_]\w*):$", line)
+        if m and current is None and ".LFB" in "".join(lines[i + 1:i + 3]):
+            current = m.group(1)
+            bodies[current] = []
+        elif current and re.match(r"^\s+\.size\s+" + re.escape(current) + ",", line):
+            current = None
+        elif current:
+            text = line.strip()
+            if text and not text.startswith((".cfi", ".p2align", ".loc", ".file", ".LFB", ".LFE")):
+                bodies[current].append(text)
+        i += 1
+
+    def constant(name, size):
+        offset = 0
+        while name in alias:
+            name, extra = alias[name]
+            offset += extra
+        if name not in consts:
+            return name
+        data = consts[name][offset:]
+        return "[" + (data[:size] if size else data).hex() + "]"
+
+    result = {}
+    for name, body in bodies.items():
+        labels = {}
+
+        def label(match):
+            return labels.setdefault(match.group(0), ".L%d" % len(labels))
+
+        out = []
+        for text in body:
+            text = re.sub(r"\.LC\d+", lambda m, w=width(text): constant(m.group(0), w), text)
+            out.append(re.sub(r"\.L\d+\b", label, text))
+        result[name] = out
+    return result
+
+
+def compile_tree(src, workdir):
+    """{function: (file, assembly)} for every .c file under src/."""
+    found = {}
+    for c_file in sorted(list(src.glob("*.c")) + list(src.glob("*/*.c"))):
+        rel = c_file.relative_to(src.parent)
+        out = Path(workdir) / (str(rel).replace("/", "_") + ".s")
+        subprocess.run(["gcc", *FLAGS, "-I", str(src), "-I", str(c_file.parent),
+                        str(c_file), "-o", str(out)], check=True)
+        for name, body in functions(out).items():
+            found[name] = (str(rel), body)
+    return found
+
+
+def main():
+    base = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = Path(tmp) / "base"
+        subprocess.run(["git", "-C", str(ROOT), "worktree", "add", "--quiet", "--detach",
+                        str(tree), base], check=True)
+        try:
+            os.makedirs(Path(tmp) / "old")
+            os.makedirs(Path(tmp) / "new")
+            old = compile_tree(tree / "src", Path(tmp) / "old")
+            new = compile_tree(ROOT / "src", Path(tmp) / "new")
+        finally:
+            subprocess.run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(tree)])
+
+    same, moved, moved_diff, changed = [], [], [], []
+    for name in sorted(set(old) & set(new)):
+        (old_file, old_code), (new_file, new_code) = old[name], new[name]
+        if old_file == new_file:
+            (same if old_code == new_code else changed).append(name)
+        else:
+            (moved if old_code == new_code else moved_diff).append((name, old_file, new_file))
+    gone = sorted(set(old) - set(new))
+    added = sorted(set(new) - set(old))
+
+    for name in changed:
+        print(f"CHANGED  {name} ({new[name][0]})")
+    for name, a, b in moved:
+        print(f"moved    {name}: {a} -> {b}, same code")
+    for name, a, b in moved_diff:
+        print(f"moved    {name}: {a} -> {b}, compiled differently (its new file gives the compiler a different context, e.g. no inlining)")
+    for name in gone:
+        print(f"GONE     {name} ({old[name][0]})")
+    for name in added:
+        print(f"NEW      {name} ({new[name][0]})")
+
+    ok = not (changed or gone or added)
+    print(f"{'OK  ' if ok else 'FAIL'} check_functions_unchanged: {len(same)} functions with the "
+          f"same code in the same file, {len(moved) + len(moved_diff)} moved, "
+          f"{len(changed) + len(gone) + len(added)} other differences (base {base})")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
