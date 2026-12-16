@@ -68,7 +68,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 
 #include "fl_dist.h"
-#include "contiguous.h"
+#include "regions/regions.h"
 
 struct radius_offsets {
   float radius;

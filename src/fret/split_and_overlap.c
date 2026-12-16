@@ -69,7 +69,7 @@ End-copyright-notice-for-Libtiff
 
 #include "tif_routines.h"
 #include "fret.h"
-#include "contiguous.h"
+#include "regions/regions.h"
 
 float diff_stat_reg1_reg2(float,float,float,float,float,int *,
 			  float *,int,int);

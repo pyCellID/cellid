@@ -37,6 +37,17 @@ Finding the cells in the bright field.
    :content-only:
 ```
 
+## Regions
+
+Grouping the neighbouring pixels of an image that meet a criterion (connected-component
+labelling), used by segmentation, the vacuole and FRET.
+
+```{eval-rst}
+.. doxygengroup:: regions
+   :project: cellid
+   :content-only:
+```
+
 ## Geometry
 
 Lists of points, radii, perimeter, circularity, volumes and overlaps.

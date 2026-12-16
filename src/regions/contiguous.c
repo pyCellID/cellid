@@ -65,7 +65,7 @@ End-copyright-notice-for-Libtiff
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "contiguous.h"
+#include "regions.h"
 
 int list_cur;
 int *history=NULL;
@@ -133,7 +133,7 @@ int check_label_cut_high(int);
  * @param csearch Settings of the search (image, size, criterion) and, on
  *                return, the lists of pixels of each region.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 void do_contiguous_search(struct contiguous_search *csearch){
 
@@ -283,7 +283,7 @@ void do_contiguous_search(struct contiguous_search *csearch){
  * @brief Advances the marker that tells visited pixels apart in successive
  * region searches.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 void update_cur_history_value(){
   cur_history_value++;
@@ -306,7 +306,7 @@ void update_cur_history_value(){
  * visited, so the stack never holds more than one place per pixel plus the
  * neighbour on top; do_contiguous_search() sizes it for that (B20).
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 void make_contiguous_list(int istart, int jstart, int (*check)(int)){
   //Do the contiguous search in a non-recursive manner.
@@ -418,7 +418,7 @@ void make_contiguous_list(int istart, int jstart, int (*check)(int)){
  * @brief Criterion for make_contiguous_list(): true if the pixel is below the
  * lower threshold.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
   int check_cut_low(int u){
   if(c_array[u]>=cut_low){
@@ -432,7 +432,7 @@ void make_contiguous_list(int istart, int jstart, int (*check)(int)){
  * @brief Criterion for make_contiguous_list(): true if the pixel is above the
  * upper threshold.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 int check_cut_high(int u){
   if(c_array[u]<=cut_high){
@@ -445,7 +445,7 @@ int check_cut_high(int u){
  * @brief Criterion for make_contiguous_list(): true if the pixel lies between
  * the two thresholds.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 int check_cut_between(int u){
   if((c_array[u]>=cut_high)||(c_array[u]<=cut_low)){
@@ -458,7 +458,7 @@ int check_cut_between(int u){
  * @brief Criterion for make_contiguous_list(): true if the pixel has the label
  * being searched.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 int check_label(int u){
   if (d_array[u]!=label_value){
@@ -471,7 +471,7 @@ int check_label(int u){
  * @brief Criterion for make_contiguous_list(): true if the pixel has the label
  * being searched and is below the lower threshold.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 int check_label_cut_low(int u){
   if((d_array[u]!=label_value)||(c_array[u]>=cut_low)){
@@ -484,7 +484,7 @@ int check_label_cut_low(int u){
  * @brief Criterion for make_contiguous_list(): true if the pixel has the label
  * being searched and is above the upper threshold.
  *
- * @ingroup segmentation
+ * @ingroup regions
  */
 int check_label_cut_high(int u){
   if((d_array[u]!=label_value)||(c_array[u]<=cut_high)){

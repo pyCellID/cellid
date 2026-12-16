@@ -14,7 +14,13 @@
 
 /**
  * @defgroup segmentation Segmentation
- * @brief Finding the cells in the bright field: threshold, regions, contours, splitting.
+ * @brief Finding the cells in the bright field: threshold, contours, splitting.
+ */
+
+/**
+ * @defgroup regions Connected regions of pixels
+ * @brief Grouping the neighbouring pixels of an image that meet a criterion
+ * (connected-component labelling).
  */
 
 /**

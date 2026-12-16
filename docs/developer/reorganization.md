@@ -256,6 +256,7 @@ rewrite is small and has its own tests.
 | `legacy`, whole files: `fit.c`, `fit.h`, `oif.c`, `oif.h` to `src/legacy/`; `cell.c` and `segment.c` no longer include their headers | 1.6.0 | `make check-unchanged`: same compiled code, file by file |
 | `legacy`, functions inside other files: 13 in `segment.c`, 2 in `fl_dist.c`, 1 in `nums.c`, to `src/legacy/legacy.c` (1,754 lines with the licence header); their declarations to `src/legacy/legacy.h` | 1.6.0 | `make check-moved`: every function that stays has the same code, and 9 of the 16 moved too; tests, golden references and sanitizers unchanged |
 | `fret`: `split_and_overlap.c` to `src/fret/`, its header renamed `fret.h`; `copy_cell_for_split_regions()` from `segment.c` to `src/fret/fret.c`, with the four variables of the split line (`fret_mx`, `fret_bx`, `fret_my`, `fret_by`), declared in `fret.h` | 1.6.0 | `make check-moved`: every function that stays has the same code; tests, golden references and sanitizers unchanged |
+| `regions`: `contiguous.c` to `src/regions/`, its header renamed `regions.h`; its 9 functions change from `@ingroup segmentation` to `regions` | 1.6.0 | `make check-moved`: the same code for every function |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.

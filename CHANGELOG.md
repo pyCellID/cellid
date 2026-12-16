@@ -28,6 +28,9 @@ stopped at the second time point and now give results (B31).
   `copy_cell_for_split_regions()` from `segment.c`, with the four variables of the split
   line. `make check-moved` compares with inlining turned off, since a move across files
   changes what the compiler can inline.
+- Module `regions` moved to `src/regions/`: `contiguous.c` and its header (now
+  `regions.h`). Its functions have their own page in the C reference, apart from
+  segmentation.
 
 ### Fixed
 
