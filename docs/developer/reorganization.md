@@ -260,6 +260,7 @@ rewrite is small and has its own tests.
 | `io`: `date_and_time.c` and `tif.c` to `src/io/`; their headers (`date_and_time.h`, `tif_routines.h`) joined in `io.h`; `digits_to_string()`, `date_stamp()` and `time_stamp()` from `nums.c` to `src/io/format.c`. `nums.c` keeps `add_numbers_to_data()`, which belongs to `output`. `read_image_list()` stays in `cell.c` and changes from `@ingroup io` to `core`, which reads the lists | 1.6.0 | `make check-moved`: the same code for every function |
 | `corrections`: `flatten.c` and `align_image.c` to `src/corrections/`, their headers joined in `corrections.h`; `align_found_cells_to_fl()` and `re_align_cell()` from `segment.c` to `src/corrections/corrections.c`, with the shifts they save (`save_realign_offset_x`, `_y`), which only they use. `max_cells` and the contour arrays they read are declared in `segment.h` (transitional) | 1.6.0 | `make check-moved`: every function that stays has the same code |
 | `output`: `nums.c` (drawing numbers into images) to `src/output/`; 7 functions from `segment.c` (out_all, masks, individual cells, annotated images) to `src/output/output.c`, with the two mask_mod lists only they use; one header, `output.h`, replaces `nums.h`. `struct blob`, the history `cs`, `n_known` and the background arrays are declared in `segment.h` (transitional) | 1.6.0 | `make check-moved`: the same code for every function |
+| `tracking`: its 7 functions from `segment.c` to `src/tracking/tracking.c`, with the 16 variables only they use (the location of each cell in the history, the next number, the previous fluorescence image…); their declarations to `tracking.h`. The arrays of measurements they copy into `struct blob` are declared in `segment.h` (transitional), with `max_time` and `nucleus_distribution_types` | 1.6.0 | `make check-moved`: every function that stays has the same code |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.
@@ -296,6 +297,11 @@ header would clash with other files (`fft.c` defines its own `twopi`).
 - **Efficiency**: after clarity, and only where a profiler shows the time goes (Knuth 1974;
   Wilson et al. 2014). Today a 512 × 512 image with 97 cells takes about 0.2 s, mostly
   segmentation; each extra fluorescence image with the same bright field adds about 0.04 s.
+  As far ahead as possible. When it comes: `make bench` compared against `main` the way
+  `make check-moved` is, several runs per version on the same machine, and gcc's reports
+  on which loops it vectorized (`-fopt-info-vec`). Looking at compiled code earlier is only
+  for a design decision that needs it, such as finding duplicated instructions or checking
+  that code is correct, as `make check-moved` does.
 
 ## Open questions
 

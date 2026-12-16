@@ -40,6 +40,8 @@ stopped at the second time point and now give results (B31).
 - Module `output` moved to `src/output/`: `nums.c` and the functions of `segment.c` that
   write out_all, the masks, the individual cells and the annotated images (now
   `output.c`). One header, `output.h`, replaces `nums.h`.
+- Module `tracking` moved to `src/tracking/`: following cells between time points and
+  recombining buds, with the variables only it uses (now `tracking.c`, `tracking.h`).
 
 ### Fixed
 

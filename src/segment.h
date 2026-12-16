@@ -4,13 +4,11 @@
 #endif
 
 int find_cells(struct point ***,struct point ***);
-void free_pixels_from_earlier_time_points();
 int calculate_fluorescence(void);
 int calculate_fluorescence_with_r_info(void);
 void remove_overlaps(void);
 int overlap(struct point *,int,int);
 float circumference_squared_over_area(int);
-void update_list_of_found_cells(int,int,int);
 
 
 float integrate_data_along_cell_boundary(struct point *);
@@ -21,15 +19,13 @@ int do_segments_intersect(float, float,
                           float *, float *);
 void background_level(int);
 void internal_structure(int,int);
-void next_prev_fl_comparison(void);
 void load_global_arrays(int, float *, int *, int, int);
-int recombination_check(int,int,int *,int *,float *);
 
 extern int new_phase;
 
 /* Transitional (docs/developer/reorganization.md): definitions of segment.c
  * that code moved to the module folders (src/legacy/, src/fret/,
- * src/corrections/, src/output/) uses. Each goes to the header of the module that owns it
+ * src/corrections/, src/output/, src/tracking/) uses. Each goes to the header of the module that owns it
  * when that module moves. */
 #define max_cells 200000
 extern int n_found;
@@ -133,6 +129,23 @@ struct blob {
   struct blob *prev;
 };
 extern struct blob *cs[];
+#define max_time 50000
+#define nucleus_distribution_types 6
+extern float area_nucleus[][nucleus_distribution_types];
+extern float fl_nucleus[][nucleus_distribution_types];
+extern float fl_nucleus_from_search[][nucleus_distribution_types];
+extern float back_p5[], back_phalfminor[], cell_area[], cell_area_m1[];
+extern float cell_area_m2[], cell_area_m3[], cell_area_p1[], circumference[];
+extern float fft_stat[], fluorescence[], fluorescence_m1[];
+extern float fluorescence_m2[], fluorescence_m3[], fluorescence_p1[];
+extern float major_axis1[], major_axis2[], mean_x[], mean_y[], minor_axis1[];
+extern float minor_axis2[], pixels_back_p5[], pixels_back_phalfminor[];
+extern float pixels_total_p5[], pixels_total_phalfminor[], surface_area[];
+extern float vacuole_area[], vacuole_fl[], vol_cone[], vol_eff_1[];
+extern float vol_eff_2[], vol_eff_3[], vol_eff_4[], vol_eff_5[], vol_eff_6[];
+extern float vol_rotation[], vol_sphere[];
+extern int fret_copy_type[], n_points[], x_nucl[], y_nucl[];
+extern int n_before_fret_copy;
 struct point_mem{
   struct point p;
   struct point_mem *next;
@@ -149,6 +162,7 @@ extern struct point_mem *pmem_start;
 extern int next_block;
 extern struct point *interior_m1[];
 struct point *point_malloc(void);
+struct point *find_interior_points(struct point *);
 void point_free(struct point *);
 void point_list_free(struct point *);
 float circumference_of_cell(struct point *);
