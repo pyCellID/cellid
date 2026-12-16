@@ -37,6 +37,9 @@ stopped at the second time point and now give results (B31).
 - Module `corrections` moved to `src/corrections/`: `flatten.c`, `align_image.c` and the
   alignment of cells to the fluorescence image from `segment.c` (now `corrections.c`).
   One header, `corrections.h`, replaces `flatten.h` and `align_image.h`.
+- Module `output` moved to `src/output/`: `nums.c` and the functions of `segment.c` that
+  write out_all, the masks, the individual cells and the annotated images (now
+  `output.c`). One header, `output.h`, replaces `nums.h`.
 
 ### Fixed
 

@@ -259,6 +259,7 @@ rewrite is small and has its own tests.
 | `regions`: `contiguous.c` to `src/regions/`, its header renamed `regions.h`; its 9 functions change from `@ingroup segmentation` to `regions` | 1.6.0 | `make check-moved`: the same code for every function |
 | `io`: `date_and_time.c` and `tif.c` to `src/io/`; their headers (`date_and_time.h`, `tif_routines.h`) joined in `io.h`; `digits_to_string()`, `date_stamp()` and `time_stamp()` from `nums.c` to `src/io/format.c`. `nums.c` keeps `add_numbers_to_data()`, which belongs to `output`. `read_image_list()` stays in `cell.c` and changes from `@ingroup io` to `core`, which reads the lists | 1.6.0 | `make check-moved`: the same code for every function |
 | `corrections`: `flatten.c` and `align_image.c` to `src/corrections/`, their headers joined in `corrections.h`; `align_found_cells_to_fl()` and `re_align_cell()` from `segment.c` to `src/corrections/corrections.c`, with the shifts they save (`save_realign_offset_x`, `_y`), which only they use. `max_cells` and the contour arrays they read are declared in `segment.h` (transitional) | 1.6.0 | `make check-moved`: every function that stays has the same code |
+| `output`: `nums.c` (drawing numbers into images) to `src/output/`; 7 functions from `segment.c` (out_all, masks, individual cells, annotated images) to `src/output/output.c`, with the two mask_mod lists only they use; one header, `output.h`, replaces `nums.h`. `struct blob`, the history `cs`, `n_known` and the background arrays are declared in `segment.h` (transitional) | 1.6.0 | `make check-moved`: the same code for every function |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.
@@ -271,7 +272,9 @@ a moved function is listed apart, since its new file gives the compiler a differ
 context. The comparison turns inlining off: once a function and the one it calls are in
 different files the compiler cannot inline one into the other, and that changes the
 caller's code without changing what it does (found with the `fret` move, where
-`find_cells()` had inlined `copy_cell_for_split_regions()`). The moved text itself is
+`find_cells()` had inlined `copy_cell_for_split_regions()`). Some versions of gcc also swap independent instructions when the rest of
+the file changes (found with the `output` move): a function whose blocks have the same
+instructions in another order is reported as reordered, with its diff, without failing. The moved text itself is
 checked in the diff (`git diff --color-moved`).
 
 **Transitional declarations.** Code moved out of a file may use that file's global

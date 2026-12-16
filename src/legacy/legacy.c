@@ -77,7 +77,7 @@ End-copyright-notice-for-Libtiff
 
 #include "segment.h"
 #include "fl_dist.h"
-#include "nums.h"
+#include "output/output.h"
 #include "regions/regions.h"
 #include "fit.h"
 #include "legacy.h"

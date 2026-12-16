@@ -64,7 +64,7 @@ End-copyright-notice-for-Libtiff
 */
 #include <stdio.h>
 #include <string.h>
-#include "nums.h"
+#include "output.h"
 #include "io/io.h"
 
 #define xdim 4

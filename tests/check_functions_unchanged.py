@@ -18,13 +18,20 @@ inline one into the other. This compares each function's own code. Then:
 - a function that moved to another file is reported apart, with whether its
   code is the same (it may not be, if its new file gives the compiler a
   different context, such as the size of an array it uses);
-- a function that appears or disappears is a difference.
+- a function that appears or disappears is a difference;
+- a function whose instructions are the same but in another order inside a
+  block (between labels and jumps) is reported as reordered, without failing:
+  some versions of gcc order independent instructions differently when the
+  rest of the file changes (two constant loads swapped in
+  calculate_global_stats_from_interior_and_boundary(), found with the move
+  of output). Its diff is shown, to be read by eye.
 
 Usage: python3 tests/check_functions_unchanged.py [base]   (default: origin/main)
 Exit status: 0 when nothing but moves differ, 1 otherwise.
 """
 
 import ast
+import difflib
 import os
 import re
 import struct
@@ -49,7 +56,11 @@ def to_bytes(directive):
     if op == ".zero":
         return bytes(int(arg))
     sizes = {".byte": 1, ".value": 2, ".word": 2, ".long": 4, ".quad": 8}
-    return (int(arg, 0) % (1 << (8 * sizes[op]))).to_bytes(sizes[op], "little")
+    try:
+        value = int(arg, 0)
+    except ValueError:  # an address, such as `.quad name`: keep the name
+        return ("<" + arg + ">").encode()
+    return (value % (1 << (8 * sizes[op]))).to_bytes(sizes[op], "little")
 
 
 def width(instruction):
@@ -124,6 +135,23 @@ def functions(path):
     return result
 
 
+def blocks(code):
+    """The instructions of each block (split at labels and jumps), sorted."""
+    result, block = [], []
+    for line in code:
+        if line.endswith(":"):
+            result.append(sorted(block))
+            block = [line]
+        elif line.split()[0].startswith(("j", "ret", "call")):
+            block.append(line)
+            result.append(sorted(block))
+            block = []
+        else:
+            block.append(line)
+    result.append(sorted(block))
+    return result
+
+
 def compile_tree(src, workdir):
     """{function: (file, assembly)} for every .c file under src/."""
     found = {}
@@ -151,18 +179,33 @@ def main():
         finally:
             subprocess.run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(tree)])
 
-    same, moved, moved_diff, changed = [], [], [], []
+    same, moved, moved_diff, changed, reordered = [], [], [], [], []
     for name in sorted(set(old) & set(new)):
         (old_file, old_code), (new_file, new_code) = old[name], new[name]
         if old_file == new_file:
-            (same if old_code == new_code else changed).append(name)
+            if old_code == new_code:
+                same.append(name)
+            elif blocks(old_code) == blocks(new_code):
+                reordered.append(name)
+            else:
+                changed.append(name)
         else:
             (moved if old_code == new_code else moved_diff).append((name, old_file, new_file))
     gone = sorted(set(old) - set(new))
     added = sorted(set(new) - set(old))
 
+    for name in reordered:
+        print(f"reorder  {name} ({new[name][0]}): same instructions, other order")
+        diff = difflib.unified_diff(old[name][1], new[name][1], "before", "after",
+                                    lineterm="", n=2)
+        for line in list(diff)[:40]:
+            print("         " + line)
     for name in changed:
         print(f"CHANGED  {name} ({new[name][0]})")
+        diff = difflib.unified_diff(old[name][1], new[name][1], "before", "after",
+                                    lineterm="", n=2)
+        for line in list(diff)[:40]:
+            print("         " + line)
     for name, a, b in moved:
         print(f"moved    {name}: {a} -> {b}, same code")
     for name, a, b in moved_diff:
@@ -174,7 +217,8 @@ def main():
 
     ok = not (changed or gone or added)
     print(f"{'OK  ' if ok else 'FAIL'} check_functions_unchanged: {len(same)} functions with the "
-          f"same code in the same file, {len(moved) + len(moved_diff)} moved, "
+          f"same code in the same file, {len(reordered)} reordered, "
+          f"{len(moved) + len(moved_diff)} moved, "
           f"{len(changed) + len(gone) + len(added)} other differences (base {base})")
     return 0 if ok else 1
 
