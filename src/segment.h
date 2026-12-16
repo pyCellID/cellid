@@ -30,7 +30,6 @@ void load_global_arrays(int, float *, int *, int, int);
 void add_boundary_points_to_data(struct point *);
 void add_cell_mask_data(struct point *, int, int, int, int);
 void add_points_to_data(struct point *, int);
-void align_found_cells_to_fl(int);
 int recombination_check(int,int,int *,int *,float *);
 int  output_individual_cells_to_file(int,char *,
 				     float *,
@@ -40,8 +39,15 @@ int  output_individual_cells_to_file(int,char *,
 extern int new_phase;
 
 /* Transitional (docs/developer/reorganization.md): definitions of segment.c
- * that the code moved to src/legacy/legacy.c uses. Each goes to the header of
- * the module that owns it when that module moves. */
+ * that code moved to the module folders (src/legacy/, src/fret/,
+ * src/corrections/) uses. Each goes to the header of the module that owns it
+ * when that module moves. */
+#define max_cells 200000
+extern int n_found;
+extern struct point *interior[], *interior_m2[], *interior_m3[], *interior_p1[];
+extern struct point *boundary[], *boundary_m1[], *boundary_m2[], *boundary_m3[], *boundary_p1[];
+void point_list_adjust(struct point *,int,int);
+void fill_overlap_array_with_point_list_offset(struct point *,int,int);
 struct point_mem{
   struct point p;
   struct point_mem *next;

@@ -65,7 +65,7 @@ End-copyright-notice-for-Libtiff
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "flatten.h"
+#include "corrections.h"
 
 float get_slope(float *,int,int,int,int,int,int,int);
 void flatten_image_linear(float *,int,int,enum flatten_action_xy);

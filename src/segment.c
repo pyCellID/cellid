@@ -78,7 +78,7 @@ End-copyright-notice-for-Libtiff
 #include "fft.h"
 #include "fl_dist.h"
 #include "parameters.h"
-#include "flatten.h"
+#include "corrections/corrections.h"
 
 #include <inttypes.h>  // Include this header for PRIiPTR
 
@@ -120,7 +120,6 @@ int *d=NULL;
 int *work_array=NULL;
 
 int total_overlap_of_all_cells(int,int);
-void point_list_adjust(struct point *,int,int);
 struct point *find_interior_points(struct point *);
 void calculate_cut(void);
 float cut,cut_high,cut_low,mid; //Cuts from gaussian fit to histogram
@@ -165,7 +164,6 @@ int n_pixels_for_background;
 //space won't be allocated for it.
 unsigned char *over=NULL;
 int over_array_max=0;
-void fill_overlap_array_with_point_list_offset(struct point *,int,int);
 unsigned char overlap_value=0;
 //Make maximum overlap_value the maximum for a signed short (ie,
 // 7fff, ie, assume 2-bytes.  This should be by far large enough
@@ -175,7 +173,6 @@ unsigned char overlap_value=0;
 #define overlap_value_max 254
 
 //We define a "cell" as a closed set of segments.
-#define max_cells 200000
 //struct point *vacuole[max_cells];
 struct point *boundary[max_cells];
 struct point *interior[max_cells];
@@ -188,9 +185,6 @@ struct point *interior_m2[max_cells];
 struct point *boundary_m3[max_cells];
 struct point *interior_m3[max_cells];
 
-int save_realign_offset_x[max_cells];
-int save_realign_offset_y[max_cells];
-void re_align_cell(struct point *,int *,int *);
 
 int calculate_volume(struct point *,struct point *,
 		     float *,float *,
@@ -6190,128 +6184,6 @@ return 1;
 
 
 
-/**********************************************************/
-/**
- * @brief Moves each cell's contour to follow the cell in the fluorescence
- *        image (align_individual_cells).
- *
- * Each cell is shifted on its own, up to 10 pixels in x and y, to where it
- * gathers the most fluorescence, without changing its shape (C44, C45). It
- * also moves cells that did not move: dim cells are pulled towards bright
- * neighbours (C48). The boundary variant lowers the signal of uniformly
- * filled cells (C46, Q03). The shifts stay applied until the call with
- * flag 1, after tracking, so tracking sees the moved contours (B25).
- *
- * @param flag Which alignment criterion to use (interior or boundary).
- *
- * @ingroup corrections
- */
-void align_found_cells_to_fl(int flag){
-
-  int i;
-  int itmpx,itmpy;
-  int offx[max_cells];
-  int offy[max_cells];
-  int overlap_value_save;
-  int change;
-  int max_trials=10;
-  int i_trials;
-
-  printf("In align\n");fflush(stdout);
-  if (flag==1){ //Just re-set the originals and return
-    for(i=0;i<n_found;i++){
-      itmpx=(-save_realign_offset_x[i]); //Re-set
-      itmpy=(-save_realign_offset_y[i]);
-      point_list_adjust(interior[i],itmpx,itmpy);
-      point_list_adjust(interior_m1[i],itmpx,itmpy);
-      point_list_adjust(interior_m2[i],itmpx,itmpy);
-      point_list_adjust(interior_m3[i],itmpx,itmpy);
-      point_list_adjust(interior_p1[i],itmpx,itmpy);
-      point_list_adjust(boundary[i],itmpx,itmpy);
-      point_list_adjust(boundary_m1[i],itmpx,itmpy);
-      point_list_adjust(boundary_m2[i],itmpx,itmpy);
-      point_list_adjust(boundary_m3[i],itmpx,itmpy);
-      point_list_adjust(boundary_p1[i],itmpx,itmpy);
-    }
-
-    return;
-  }
-
-  //For each cell, calculate new set of interior points
-
-  //Initialize offsets to 0
-  for(i=0;i<n_found;i++){
-    offx[i]=0;
-    offy[i]=0;
-    save_realign_offset_x[i]=0;
-    save_realign_offset_y[i]=0;
-  }
-
-  i_trials=0;
-  do{
-    i_trials++;
-    if (i_trials>max_trials){
-      printf("Too many trials for individual-cell re-alignment:%i>%i\n",
-	     i_trials,max_trials);
-      break;
-    }
-
-    change=0;//Change will be set if any offset has changed
-
-    //Set overlap array with current positions
-    update_overlap_value();
-    overlap_value_save=overlap_value;
-    for(i=0;i<n_found;i++){
-      fill_overlap_array_with_point_list_offset(interior[i],
-						offx[i],
-						offy[i]);
-    }
-    for(i=0;i<n_found;i++){
-      //Remove this one from the overlap list
-      overlap_value=0;
-      fill_overlap_array_with_point_list_offset(interior[i],
-						offx[i],
-						offy[i]);
-      overlap_value=overlap_value_save;
-      itmpx=offx[i];
-      itmpy=offy[i];
-      if (flag==0) {
-	       re_align_cell(interior[i],(offx+i),(offy+i));
-      }else{
-	       re_align_cell(boundary[i],(offx+i),(offy+i));
-      }
-      if ((offx[i]!=itmpx)||(offy[i]!=itmpy)) change=1;
-      //Add it back
-      fill_overlap_array_with_point_list_offset(interior[i],
-						offx[i],
-						offy[i]);
-    }
-  } while(change>0);
-
-  //Done with re-alignment
-  //Save the offsets for returning to original, and
-  //adjust all lists with the offset
-  for(i=0;i<n_found;i++){
-    save_realign_offset_x[i]=offx[i];
-    save_realign_offset_y[i]=offy[i];
-    itmpx=offx[i];
-    itmpy=offy[i];
-    point_list_adjust(interior[i],itmpx,itmpy);
-    point_list_adjust(interior_m1[i],itmpx,itmpy);
-    point_list_adjust(interior_m2[i],itmpx,itmpy);
-    point_list_adjust(interior_m3[i],itmpx,itmpy);
-    point_list_adjust(interior_p1[i],itmpx,itmpy);
-    point_list_adjust(boundary[i],itmpx,itmpy);
-    point_list_adjust(boundary_m1[i],itmpx,itmpy);
-    point_list_adjust(boundary_m2[i],itmpx,itmpy);
-    point_list_adjust(boundary_m3[i],itmpx,itmpy);
-    point_list_adjust(boundary_p1[i],itmpx,itmpy);
-
-
-  }
-
-  return;
-}
 
 /****************************************************/
 /**
@@ -6332,143 +6204,6 @@ void point_list_adjust(struct point *p_in,int offx,int offy){
   return;
 }
 
-/****************************************************/
-/**
- * @brief Best offset for one cell's contour in the fluorescence image,
- * searched in one-pixel steps (align_individual_cells).
- *
- * @ingroup corrections
- */
-void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
-
-  //Just look left and right, minimum one pixels steps
-  int offx,offy;
-
-  struct point *p;
-
-  int u,ix,iy;
-  int offxmax,offymax;
-  int offxstart,offystart;
-  double totmax;
-  double tot;
-
-  //(*offx_out)=0;
-  //(*offy_out)=0;
-
-  if (p_in==NULL){
-    return;
-  }
-
-  totmax=-1.0e30;
-  offxmax=10;
-  offymax=10;
-
-  offxstart=(*offx_out);
-  offystart=(*offy_out);
-
-  offy=offystart;
-  offx=offxstart-1;
-
- top:
-
-  //First to the right
-  for(offx=(offxstart+1);offx<=offxmax;offx++){
-    tot=0.0;
-    for(p=p_in;p!=NULL;p=p->next){
-      ix=(p->i)+offx;
-      iy=(p->j)+offy;
-      if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	       u=(iy*xmax+ix);
-	       if (over[u]!=overlap_value){
-	         tot+=(fl[u]);
-	       }
-      }
-    }
-    if (tot>totmax){
-      totmax=tot;
-    }else{
-      break;
-    }
-  }
-  offx--;
-  if (offx==offxstart){ //Check to the left
-    for(offx=(offxstart-1);offx>=(-offxmax);offx--){
-      tot=0.0;
-      for(p=p_in;p!=NULL;p=p->next){
-	     ix=(p->i)+offx;
-	     iy=(p->j)+offy;
-	       if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	         u=(iy*xmax+ix);
-	         if (over[u]!=overlap_value){
-	           tot+=(fl[u]);
-	         }
-	       }
-      }
-      if (tot>totmax){
-	     totmax=tot;
-      }else{
-	     break;
-      }
-    }
-    offx++;
-  }
-
-  //Now check up
-  for(offy=(offystart+1);offy<=offymax;offy++){
-    tot=0.0;
-    for(p=p_in;p!=NULL;p=p->next){
-      ix=(p->i)+offx;
-      iy=(p->j)+offy;
-      if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	u=(iy*xmax+ix);
-	if (over[u]!=overlap_value){
-	  tot+=(fl[u]);
-	}
-      }
-    }
-    if (tot>totmax){
-      totmax=tot;
-    }else{
-      break;
-    }
-  }
-  offy--;
-  if (offy==offystart){ //Check to the left
-    for(offy=(offystart-1);offy>=(-offymax);offy--){
-      tot=0.0;
-      for(p=p_in;p!=NULL;p=p->next){
-	ix=(p->i)+offx;
-	iy=(p->j)+offy;
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=(iy*xmax+ix);
-	  if (over[u]!=overlap_value){
-	    tot+=(fl[u]);
-	  }
-	}
-      }
-      if (tot>totmax){
-	totmax=tot;
-      }else{
-	break;
-      }
-    }
-    offy++;
-  }
-
-  //printf("(%i,%i)-->(%i,%i)\n",offxstart,offystart,offx,offy);fflush(stdout);
-
-
-  if ((offx!=offxstart)||(offy!=offystart)){
-    offxstart=offx;
-    offystart=offy;
-    goto top;
-  }
-
-  (*offx_out)=offxstart;
-  (*offy_out)=offystart;
-
-  return;
-}
 /****************************************************/
 /**
  * @brief Draws contours into the annotated image (one cell, or all of them).

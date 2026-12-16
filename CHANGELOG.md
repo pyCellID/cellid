@@ -34,6 +34,9 @@ stopped at the second time point and now give results (B31).
 - Module `io` moved to `src/io/`: `date_and_time.c`, `tif.c`, and the functions of `nums.c`
   that write numbers and dates as text (now `format.c`). One header, `io.h`, replaces
   `tif_routines.h` and `date_and_time.h`. `read_image_list()` is documented under `core`.
+- Module `corrections` moved to `src/corrections/`: `flatten.c`, `align_image.c` and the
+  alignment of cells to the fluorescence image from `segment.c` (now `corrections.c`).
+  One header, `corrections.h`, replaces `flatten.h` and `align_image.h`.
 
 ### Fixed
 

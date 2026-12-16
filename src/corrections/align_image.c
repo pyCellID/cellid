@@ -64,7 +64,7 @@ End-copyright-notice-for-Libtiff
 */
 #include <stdio.h>
 #include <stdlib.h>
-#include "align_image.h"
+#include "corrections.h"
 
 float *f_save=NULL;
 int xdim=-999;
