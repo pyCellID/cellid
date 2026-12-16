@@ -82,7 +82,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
-#include "date_and_time.h"
+#include "io.h"
 
 #define UIC1Tag 33628
 #define STACK_TAG 33629

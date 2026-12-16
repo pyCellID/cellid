@@ -67,7 +67,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 #include <string.h>
 
-#include "tif_routines.h"
+#include "io/io.h"
 #include "fret.h"
 #include "regions/regions.h"
 
