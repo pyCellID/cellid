@@ -255,6 +255,7 @@ rewrite is small and has its own tests.
 | --- | --- | --- |
 | `legacy`, whole files: `fit.c`, `fit.h`, `oif.c`, `oif.h` to `src/legacy/`; `cell.c` and `segment.c` no longer include their headers | 1.6.0 | `make check-unchanged`: same compiled code, file by file |
 | `legacy`, functions inside other files: 13 in `segment.c`, 2 in `fl_dist.c`, 1 in `nums.c`, to `src/legacy/legacy.c` (1,754 lines with the licence header); their declarations to `src/legacy/legacy.h` | 1.6.0 | `make check-moved`: every function that stays has the same code, and 9 of the 16 moved too; tests, golden references and sanitizers unchanged |
+| `fret`: `split_and_overlap.c` to `src/fret/`, its header renamed `fret.h`; `copy_cell_for_split_regions()` from `segment.c` to `src/fret/fret.c`, with the four variables of the split line (`fret_mx`, `fret_bx`, `fret_my`, `fret_by`), declared in `fret.h` | 1.6.0 | `make check-moved`: every function that stays has the same code; tests, golden references and sanitizers unchanged |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.
@@ -263,8 +264,12 @@ The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps
 recognises a whole file moved to a module folder. When functions are taken out of a file,
 `make check-moved` compares the compiled code function by function (decided with the
 second `legacy` move): every function that stays in its file must compile to the same code;
-a moved function is listed apart, since in its new file the compiler may inline
-differently. The moved text itself is checked in the diff (`git diff --color-moved`).
+a moved function is listed apart, since its new file gives the compiler a different
+context. The comparison turns inlining off: once a function and the one it calls are in
+different files the compiler cannot inline one into the other, and that changes the
+caller's code without changing what it does (found with the `fret` move, where
+`find_cells()` had inlined `copy_cell_for_split_regions()`). The moved text itself is
+checked in the diff (`git diff --color-moved`).
 
 **Transitional declarations.** Code moved out of a file may use that file's global
 variables and functions. They are declared, marked as transitional, in the header of the

@@ -68,7 +68,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 
 #include "tif_routines.h"
-#include "split_and_overlap.h"
+#include "fret.h"
 #include "contiguous.h"
 
 float diff_stat_reg1_reg2(float,float,float,float,float,int *,

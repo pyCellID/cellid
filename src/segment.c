@@ -73,7 +73,7 @@ End-copyright-notice-for-Libtiff
 #include "nums.h"
 #include "fft_stats.h"
 #include "image_type.h"
-#include "split_and_overlap.h"
+#include "fret/fret.h"
 #include "contiguous.h"
 #include "fft.h"
 #include "fl_dist.h"
@@ -120,14 +120,12 @@ int *d=NULL;
 int *work_array=NULL;
 
 int total_overlap_of_all_cells(int,int);
-struct point *point_malloc(void);
 void point_list_adjust(struct point *,int,int);
 struct point *find_interior_points(struct point *);
 void calculate_cut(void);
 float cut,cut_high,cut_low,mid; //Cuts from gaussian fit to histogram
 //of pixels.
 float max_d_over_s(struct point *, struct point **, struct point **);
-struct point *copy_cell_for_split_regions(struct point *,int);
 int combine_cells_in_cs_array(int,int,int);
 
 #define n_points_r_vs_theta 128
@@ -282,7 +280,6 @@ int pixel_list[max_cells];
 int n_found=0;
 int n_before_fret_copy=0;
 //For connection between bottom and top of split images
-float fret_mx,fret_my,fret_bx,fret_by;
 int *fret_labels=NULL;
 #define fret_offset 1000
 #define lower_fret_region 1
@@ -7448,73 +7445,6 @@ void statistics_from_r_vs_theta(int flag,
 
 
 
-/**************************************************************/
-/**
- * @brief Copies a contour from one half of a split image to the other, using
- * the offset of calculate_split_offset().
- *
- * @ingroup fret
- */
-struct point *copy_cell_for_split_regions(
-					  struct point *p_in,
-					  int flag){
-
-  struct point *ptmp;
-  struct point *p;
-  int fret_offx;
-  int fret_offy;
-  float tmpx;
-  struct point *p_return;
-
-  //Assume fret_bx, etc, already calculated. Use them to move pixel
-  //list by linear offset function.
-
-  if (p_in==NULL) return NULL;
-
-  p_return=point_malloc();
-  p_return->prev=NULL;
-
-  ptmp=p_return; //start of new list
-
-  if (flag==0){ //Go from bottom to top
-    for(p=p_in;p!=NULL;p=p->next){
-      tmpx=((float)(p->i));
-      fret_offx=((int)(fret_bx+fret_mx*tmpx+0.5));
-      fret_offy=((int)(fret_by+fret_my*tmpx+0.5));
-      (ptmp->i)=(p->i)+fret_offx; //Note it may not be in image!
-      (ptmp->j)=(p->j)+fret_offy;
-      ptmp->next=point_malloc();
-      (ptmp->next)->prev=ptmp;
-      ptmp=ptmp->next;
-    }
-  }else if (flag==1){ //Go from top to bottom
-    //Inverting the fret_offx,y function for going from top to bottom
-    for(p=p_in;p!=NULL;p=p->next){
-      tmpx=(((float)(p->i))-fret_bx)/(1.0+fret_mx);
-      fret_offy=((int)(fret_by+fret_my*tmpx+0.5));
-      (ptmp->i)=((int)(tmpx+0.5));
-      (ptmp->j)=(p->j)-fret_offy;
-      ptmp->next=point_malloc();
-      (ptmp->next)->prev=ptmp;
-      ptmp=ptmp->next;
-    }
-
-  }else{
-    //Unknown flag type
-    return NULL;
-  }
-
-  //One too many points, free last
-  if ((ptmp->prev)!=NULL){
-    (ptmp->prev)->next=NULL;
-  }else{
-    printf("Pointer screw-up in copy_cell_for_split_regions().\n");
-    exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
-  }
-  point_free(ptmp); //One too many points
-
-  return p_return;
-}
 
 /**************************************************************/
 // First argument, array to load

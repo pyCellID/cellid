@@ -24,6 +24,10 @@ stopped at the second time point and now give results (B31).
   `nums.c` to `src/legacy/legacy.c`. The variables and functions they use are declared in
   the headers of those files, marked as transitional. The build adds `-Isrc`. The compiled
   code of every function that stays is the same.
+- Module `fret` moved to `src/fret/`: `split_and_overlap.c`, its header (now `fret.h`) and
+  `copy_cell_for_split_regions()` from `segment.c`, with the four variables of the split
+  line. `make check-moved` compares with inlining turned off, since a move across files
+  changes what the compiler can inline.
 
 ### Fixed
 
