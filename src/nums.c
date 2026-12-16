@@ -65,7 +65,7 @@ End-copyright-notice-for-Libtiff
 #include <stdio.h>
 #include <string.h>
 #include "nums.h"
-#include "tif_routines.h"
+#include "io/io.h"
 
 #define xdim 4
 #define ydim 6
@@ -200,94 +200,6 @@ void add_numbers_to_data(int n, int x, int y, int *d, int xmax, int ymax){
     //digits of n first
   } while(k>0);
 
-
-return;
-}
-
-
-
-/****************************************************/
-/**
- * @brief Appends a number to a string, zero-padded so that all numbers up to a
- * maximum have the same width (7 becomes 007 when the maximum is 102).
- *
- * @ingroup io
- */
-void digits_to_string(char *s, int n, int max){
-  //Change a number n to a string.  Do it so that all the numbers from
-  //0 to max contain the same number of digits.  Ie, if max is 102, then
-  //the number 7 would become 007, etc.
-  //append the result to s
-
-  int i,j;
-  int ten;
-  char s2[]=" "; //Initialize like this so it has a '\0' at the end
-
-  *s='\0';
-  i=max;
-  ten=10;
-  while((i/ten)>0){
-    ten=ten*10;
-  }
-  ten=ten/10;
-
-  for(j=ten;j>0;j=j/10){
-    s2[0]=(n/j)+'0';
-    strcat(s,s2);
-    n=(n%j);
-  }
-
-return;
-}
-
-/*************************************************************/
-/**
- * @brief Formats a date as year/month/day text for the log.
- *
- * @ingroup io
- */
-void date_stamp(int year, int month, int day){
-  //just printf() a year/month/day format.  Do it so using
-  //digits_to_string() so that say 1 appears as 01 for the month, etc.
-
-  char stamp[10];
-
-  stamp[0]='\0'; //digits_to_string() appends digits to the passed string
-  //so be sure to clear it by setting first element to '\0'
-  digits_to_string(stamp,year,9999);
-  printf("%s/",stamp);
-  stamp[0]='\0';
-  digits_to_string(stamp,month,12);
-  printf("%s/",stamp);
-  stamp[0]='\0';
-  digits_to_string(stamp,day,31);
-  printf("%s",stamp);
-
-return;
-}
-
-/*************************************************************/
-/**
- * @brief Formats a time as hh:mm:ss text for the log.
- *
- * @ingroup io
- */
-void time_stamp(int hours, int minutes, int seconds){
-  //just printf() a hh:mm:ss format.  Do it so using
-  //digits_to_string() so that say 1 appears as 01, etc.
-
-  char stamp[10];
-
-  stamp[0]='\0'; //digits_to_string() appends digits to the passed string
-  //so be sure to clear it by setting first element to '\0'
-  digits_to_string(stamp,hours,24);
-  printf("%s:",stamp);
-  stamp[0]='\0';
-  digits_to_string(stamp,minutes,60);
-  printf("%s:",stamp);
-  stamp[0]='\0';
-  digits_to_string(stamp,seconds,60);
-  printf("%s",stamp);
 
 return;
 }

@@ -77,9 +77,8 @@ End-copyright-notice-for-Libtiff
 #include <errno.h>
 #include <ctype.h>
 #include "nums.h"
-#include "tif_routines.h"
+#include "io/io.h"
 #include "segment.h"
-#include "date_and_time.h"
 #include "image_type.h"
 #include "align_image.h"
 #include "fret/fret.h"
@@ -199,7 +198,7 @@ static void parameter_error(const char *file, int number, const char *text,
  * @param n         the number of names stored.
  * @return 0 if the list is valid; 8 if it is not (errors printed); 7 if it
  *         cannot be opened (nothing printed: each caller says what follows).
- * @ingroup io
+ * @ingroup core
  */
 static int read_image_list(const char *list_name, const char *option,
                            char **files, int *n){

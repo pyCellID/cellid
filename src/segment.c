@@ -68,7 +68,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 #include <zlib.h>
 
-#include "tif_routines.h"
+#include "io/io.h"
 #include "segment.h"
 #include "nums.h"
 #include "fft_stats.h"

@@ -68,7 +68,7 @@ End-copyright-notice-for-Libtiff
 #include <stdint.h>
 #include <tiffio.h>
 #include <time.h>
-#include "tif_routines.h"
+#include "io.h"
 
 
 //We'll write the data into c[][] and fl[][].  These are declared
