@@ -262,6 +262,7 @@ rewrite is small and has its own tests.
 | `output`: `nums.c` (drawing numbers into images) to `src/output/`; 7 functions from `segment.c` (out_all, masks, individual cells, annotated images) to `src/output/output.c`, with the two mask_mod lists only they use; one header, `output.h`, replaces `nums.h`. `struct blob`, the history `cs`, `n_known` and the background arrays are declared in `segment.h` (transitional) | 1.6.0 | `make check-moved`: the same code for every function |
 | `tracking`: its 7 functions from `segment.c` to `src/tracking/tracking.c`, with the 16 variables only they use (the location of each cell in the history, the next number, the previous fluorescence image…); their declarations to `tracking.h`. The arrays of measurements they copy into `struct blob` are declared in `segment.h` (transitional), with `max_time` and `nucleus_distribution_types` | 1.6.0 | `make check-moved`: every function that stays has the same code |
 | `measurements`: `fl_dist.c` to `src/measurements/`; `internal_structure()`, `background_level()` and `calculate_fluorescence_with_r_info()` from `segment.c` to `src/measurements/measurements.c`, with the two variables only they use (`back_cur`, `p_nuclear_center`); one header, `measurements.h`, replaces `fl_dist.h` | 1.6.0 | `make check-moved`: every function that stays has the same code |
+| `geometry`: `fft.c`, `fft_stats.c` and `complex.h` to `src/geometry/`; 18 functions from `segment.c` to `src/geometry/geometry.c`, `find_interior_points()` among them (its `@ingroup` changes from segmentation to geometry, as decided); one header, `geometry.h`, replaces `fft.h` and `fft_stats.h`. Move with the module: the pool of points (`struct point_mem`, `mem_blocks`, `pmem_cur`, `pmem_start`, `next_block`), the radii by angle (`r_vs_theta`), the Gaussian integral table, `over_array_max` | 1.6.0 | `make check-moved`, with gcc's analyses across functions turned off: every function that stays has the same code, and the 23 moved too |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.
@@ -274,7 +275,10 @@ a moved function is listed apart, since its new file gives the compiler a differ
 context. The comparison turns inlining off: once a function and the one it calls are in
 different files the compiler cannot inline one into the other, and that changes the
 caller's code without changing what it does (found with the `fret` move, where
-`find_cells()` had inlined `copy_cell_for_split_regions()`). It compares gcc's
+`find_cells()` had inlined `copy_cell_for_split_regions()`). For the same reason it turns
+off gcc's analyses across functions: with a callee in the same file, gcc may learn that it
+does not change a global variable and skip reading it again after the call (found with the
+`geometry` move). It compares gcc's
 intermediate code after its optimizations (GIMPLE, `-fdump-tree-optimized`), not the
 assembly: the assembly also carries choices for the machine, such as which register holds
 a value or the order of two independent instructions, that gcc may make differently when

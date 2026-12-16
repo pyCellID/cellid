@@ -45,6 +45,11 @@ stopped at the second time point and now give results (B31).
 - Module `measurements` moved to `src/measurements/`: `fl_dist.c` and the functions of
   `segment.c` that measure fluorescence, annuli, nucleus, vacuole and background (now
   `measurements.c`). One header, `measurements.h`, replaces `fl_dist.h`.
+- Module `geometry` moved to `src/geometry/`: `fft.c`, `fft_stats.c` and the functions of
+  `segment.c` on contours and lists of points, `find_interior_points()` included (now
+  `geometry.c`). One header, `geometry.h`, replaces `fft.h` and `fft_stats.h`. `make
+  check-moved` turns off gcc's analyses across functions, which changed the code of
+  functions whose callees moved to another file.
 
 ### Fixed
 

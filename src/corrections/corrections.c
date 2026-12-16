@@ -73,6 +73,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 
 #include "segment.h"
+#include "geometry/geometry.h"
 #include "corrections.h"
 
 /* Shift applied to each cell by align_found_cells_to_fl(), undone by the call
