@@ -6,7 +6,8 @@
   results is a scientific decision: discuss it first, document it, and update the golden
   reference in the same pull request.
 - **Documentation first, changes later.** Documenting `src/` must not change the compiled
-  code. Check it with `make check-unchanged`.
+  code. Check it with `make check-unchanged`. When functions move between files (the
+  reorganization by module), check it function by function with `make check-moved`.
 - **Every change goes through a branch and a pull request**, with the CI green before merging.
 - **Every finding goes to `docs/behavior.md`**: bugs (`B`), characterized behaviour (`C`), open
   questions (`Q`) and proposed improvements (`M`), each with the evidence that supports it.

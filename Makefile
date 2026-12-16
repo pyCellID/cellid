@@ -10,6 +10,7 @@
 #   make translations     update the Spanish translation files (docs/locale/es)
 #   make site-es          build the Spanish site (docs/_build/html-es/index.html)
 #   make check-unchanged  check that src/ compiles to the same code as main
+#   make check-moved      the same, function by function, for functions moved between files
 #   make format-check     check the formatting of new code (clang-format)
 #   make clean            remove build outputs
 #
@@ -105,6 +106,9 @@ site-es: docs
 check-unchanged:
 	./tests/check_code_unchanged.sh $(BASE)
 
+check-moved:
+	$(PYTHON) tests/check_functions_unchanged.py $(BASE)
+
 # New code only: src/ is the original Cell-ID code and keeps its own format
 FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c)
 format-check:
@@ -127,4 +131,4 @@ clean:
 	rm -f cell src/*.o src/*/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
 	rm -rf tests/salida tests/salida_golden docs/build docs/_build docs/_extra build-cov build-asan .pytest_cache
 
-.PHONY: test coverage sanitize bench docs site translations site-es check-unchanged format-check clean ejercicio1 ejercicio2
+.PHONY: test coverage sanitize bench docs site translations site-es check-unchanged check-moved format-check clean ejercicio1 ejercicio2

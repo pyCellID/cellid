@@ -59,7 +59,8 @@ sobre imágenes de referencia. Incluye los errores conocidos como tests marcados
 `CONTRIBUTING.md`.
 
 `make check-unchanged` verifica que `src/` compile al mismo código que `main`: sirve para
-comprobar que un cambio solo agrega documentación.
+comprobar que un cambio solo agrega documentación. `make check-moved` hace lo mismo función
+por función, para cuando se mueven funciones de un archivo a otro.
 
 ## Documentación
 
