@@ -80,10 +80,9 @@ End-copyright-notice-for-Libtiff
 #include "io/io.h"
 #include "segment.h"
 #include "image_type.h"
-#include "align_image.h"
+#include "corrections/corrections.h"
 #include "fret/fret.h"
 #include "parameters.h"
-#include "flatten.h"
 
 //V1.2a
 #include "file_type.h"
