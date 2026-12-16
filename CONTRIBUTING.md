@@ -82,7 +82,8 @@ module in the manual):
 | --- | --- |
 | `core` | The pipeline: configuration, the loop over the images, the order of the steps |
 | `io` | TIFF images, dates and exposure times |
-| `segmentation` | Threshold, regions, contours, splitting |
+| `segmentation` | Threshold, contours, splitting |
+| `regions` | Connected regions of pixels (connected-component labelling) |
 | `geometry` | Lists of points, radii, perimeter, circularity, volumes, overlaps |
 | `measurements` | Fluorescence, annuli, nucleus, vacuole, background |
 | `tracking` | Tracking between time points, recombination |
@@ -91,8 +92,8 @@ module in the manual):
 | `fret` | Split images |
 | `legacy` | Unused code |
 
-**Plan.** From 1.6.0 on, the code is reorganized along these modules, plus `regions`
-(connected regions of pixels, today `contiguous.c`): one folder and one header per module,
+**Plan.** From 1.6.0 on, the code is reorganized along these modules: one folder and one
+header per module,
 `core` being the only one that knows the order of the steps, the other modules receiving
 their data as arguments instead of global variables, and the modules built as a library
 that the `cell` program calls. The aims are code that can be read, tested and extended

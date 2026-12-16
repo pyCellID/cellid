@@ -74,7 +74,7 @@ End-copyright-notice-for-Libtiff
 #include "fft_stats.h"
 #include "image_type.h"
 #include "fret/fret.h"
-#include "contiguous.h"
+#include "regions/regions.h"
 #include "fft.h"
 #include "fl_dist.h"
 #include "parameters.h"
