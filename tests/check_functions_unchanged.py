@@ -7,14 +7,17 @@ whole files, so it cannot tell a moved function from a changed one.
 
 Every .c file of src/ (and of its module folders) is compiled to assembly, in
 the base revision and in the working tree. In the assembly of each function,
-constants (.LCn) are replaced by the bytes the instruction reads and local
-labels are renumbered, so the comparison does not depend on how the compiler
-numbers them in each file. Then:
+constants (.LCn) are replaced by the bytes the instruction reads, local labels
+are renumbered, and calls through the PLT are written as plain calls, so the
+comparison does not depend on how the compiler numbers or reaches things in
+each file. Inlining is turned off (-fno-inline): a function and the one it
+calls may end up in different files, and then the compiler can no longer
+inline one into the other. This compares each function's own code. Then:
 
 - a function that stays in the same file must compile to the same code;
-- a function that moved to another file is reported apart: it may compile
-  differently, because the compiler no longer sees the functions it calls in
-  its old file and cannot inline them;
+- a function that moved to another file is reported apart, with whether its
+  code is the same (it may not be, if its new file gives the compiler a
+  different context, such as the size of an array it uses);
 - a function that appears or disappears is a difference.
 
 Usage: python3 tests/check_functions_unchanged.py [base]   (default: origin/main)
@@ -31,7 +34,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FLAGS = ["-O2", "-g0", "-w", "-ffp-contract=off", "-ffunction-sections", "-S"]
+FLAGS = ["-O2", "-fno-inline", "-g0", "-w", "-ffp-contract=off", "-ffunction-sections", "-S"]
 DATA = re.compile(r"^\s+\.(long|quad|byte|value|word|string|ascii|zero|align)\b")
 
 
@@ -115,6 +118,7 @@ def functions(path):
         out = []
         for text in body:
             text = re.sub(r"\.LC\d+", lambda m, w=width(text): constant(m.group(0), w), text)
+            text = text.replace("@PLT", "")
             out.append(re.sub(r"\.L\d+\b", label, text))
         result[name] = out
     return result
@@ -162,7 +166,7 @@ def main():
     for name, a, b in moved:
         print(f"moved    {name}: {a} -> {b}, same code")
     for name, a, b in moved_diff:
-        print(f"moved    {name}: {a} -> {b}, compiled differently (its new file gives the compiler a different context, e.g. no inlining)")
+        print(f"moved    {name}: {a} -> {b}, compiled differently (different context in its new file)")
     for name in gone:
         print(f"GONE     {name} ({old[name][0]})")
     for name in added:

@@ -82,7 +82,7 @@ End-copyright-notice-for-Libtiff
 #include "date_and_time.h"
 #include "image_type.h"
 #include "align_image.h"
-#include "split_and_overlap.h"
+#include "fret/fret.h"
 #include "parameters.h"
 #include "flatten.h"
 

@@ -57,6 +57,7 @@ extern struct point_mem *pmem_cur;
 extern struct point_mem *pmem_start;
 extern int next_block;
 extern struct point *interior_m1[];
+struct point *point_malloc(void);
 void point_free(struct point *);
 void point_list_free(struct point *);
 float circumference_of_cell(struct point *);
