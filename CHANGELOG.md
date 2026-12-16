@@ -66,8 +66,9 @@ stopped at the second time point and now give results (B31).
   errors, tests per module and security. CONTRIBUTING points to it.
 - `make check-moved` (`tests/check_functions_unchanged.py`): compares the compiled code of
   `src/` with `main` function by function, so that moving functions between files can be
-  checked. It compares gcc's intermediate code after optimization (GIMPLE), which does not
-  depend on the register and instruction order gcc picks for each file.
+  checked. It compares gcc's intermediate code before optimization (GIMPLE, as gcc reads
+  each function), which depends only on the function's own text and declarations, not on
+  the rest of the file; moved functions must have the same code too.
 - `SECURITY.md`: what counts as a vulnerability, how to report it privately, and which
   versions get fixes.
 - First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the

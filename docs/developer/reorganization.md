@@ -269,22 +269,19 @@ The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps
 
 **Checking a move.** `make check-unchanged` compares each file's compiled code and
 recognises a whole file moved to a module folder. When functions are taken out of a file,
-`make check-moved` compares the compiled code function by function (decided with the
-second `legacy` move): every function that stays in its file must compile to the same code;
-a moved function is listed apart, since its new file gives the compiler a different
-context. The comparison turns inlining off: once a function and the one it calls are in
-different files the compiler cannot inline one into the other, and that changes the
-caller's code without changing what it does (found with the `fret` move, where
-`find_cells()` had inlined `copy_cell_for_split_regions()`). For the same reason it turns
-off gcc's analyses across functions: with a callee in the same file, gcc may learn that it
-does not change a global variable and skip reading it again after the call (found with the
-`geometry` move). It compares gcc's
-intermediate code after its optimizations (GIMPLE, `-fdump-tree-optimized`), not the
-assembly: the assembly also carries choices for the machine, such as which register holds
-a value or the order of two independent instructions, that gcc may make differently when
-the rest of the file changes. That happened with the `output` move (two constant loads
-swapped, with one version of gcc) and with the `tracking` move (two registers exchanged in
-`find_cells()`). The moved text itself is checked in the diff (`git diff --color-moved`).
+`make check-moved` compares the code function by function (decided with the second
+`legacy` move). It compares gcc's intermediate code right after reading each function,
+before any optimization (GIMPLE, `-fdump-tree-gimple`): macros are expanded, constants
+folded and types resolved there, so a changed constant, type or call shows, but nothing
+depends on the rest of the file. Every function, moved or not, must have the same code.
+
+It took four tries to get there, each one comparing a later stage and stumbling on
+something that depends on the rest of the file without being a change to the function:
+inlining (`fret`), the registers and the order of instructions in the assembly (`output`,
+`tracking`), and gcc's optimized code reading a global variable again after a call once the
+callee or the variable's definition was in another file (`geometry`, the shared state).
+With the early stage, all the moves made so far compare equal, moved functions included.
+The moved text itself is also visible in the diff (`git diff --color-moved`).
 
 **Transitional declarations.** Code moved out of a file may use that file's global
 variables and functions. They are declared, marked as transitional, in the header of the
