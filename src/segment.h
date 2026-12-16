@@ -7,15 +7,11 @@ int find_cells(struct point ***,struct point ***);
 void free_pixels_from_earlier_time_points();
 int calculate_fluorescence(void);
 int calculate_fluorescence_with_r_info(void);
-void add_cell_number_to_the_data(int);
 void remove_overlaps(void);
 int overlap(struct point *,int,int);
 float circumference_squared_over_area(int);
 void update_list_of_found_cells(int,int,int);
-int output_cells(char *,char *,int *);
 
-//V1.2a
-int output_cells_single_file(char *,char *,int *, int);
 
 float integrate_data_along_cell_boundary(struct point *);
 int do_segments_intersect(float, float,
@@ -27,20 +23,13 @@ void background_level(int);
 void internal_structure(int,int);
 void next_prev_fl_comparison(void);
 void load_global_arrays(int, float *, int *, int, int);
-void add_boundary_points_to_data(struct point *);
-void add_cell_mask_data(struct point *, int, int, int, int);
-void add_points_to_data(struct point *, int);
 int recombination_check(int,int,int *,int *,float *);
-int  output_individual_cells_to_file(int,char *,
-				     float *,
-				     int,int,
-				     int,int,int,int);
 
 extern int new_phase;
 
 /* Transitional (docs/developer/reorganization.md): definitions of segment.c
  * that code moved to the module folders (src/legacy/, src/fret/,
- * src/corrections/) uses. Each goes to the header of the module that owns it
+ * src/corrections/, src/output/) uses. Each goes to the header of the module that owns it
  * when that module moves. */
 #define max_cells 200000
 extern int n_found;
@@ -48,6 +37,102 @@ extern struct point *interior[], *interior_m2[], *interior_m3[], *interior_p1[];
 extern struct point *boundary[], *boundary_m1[], *boundary_m2[], *boundary_m3[], *boundary_p1[];
 void point_list_adjust(struct point *,int,int);
 void fill_overlap_array_with_point_list_offset(struct point *,int,int);
+#define fret_offset 1000
+extern int *d;
+extern int n_known;
+extern int have_fret_image;
+extern float back_pixels[], back_pixels_1[], back_pixels_2[];
+// Declare the cell "blob"
+struct blob {
+  int index;      //A unique number to label this cell list
+  int flag;       //for whatever use
+  float x,y;      //mean of interior points to cell
+  float a;        //Area of interior of cell
+  int n;          //Number of interior pixels to cell
+  float fluor;    //Sum of fluorescence from fluorescence picture
+  float fluor_p1; //Sum of fluorescence from fluorescene picture
+  float fluor_m1; //Sum of fluorescence from fluorescence picture
+  float fluor_m2; //Sum of fluorescence from fluorescence picture
+  float fluor_m3; //Sum of fluorescence from fluorescence picture
+  float area_p1;
+  float area_m1;
+  float area_m2;
+  float area_m3;
+  float vacuole_area;
+  float vacuole_fl;
+
+  //Some local background stuff
+  float back_p5;
+  float pixels_back_p5;
+  float pixels_total_p5;
+  float back_phalfminor;
+  float pixels_back_phalfminor;
+  float pixels_total_phalfminor;
+
+  int i_time; //Which loop was this found in
+  int secs; //Time in seconds, starting at first image.  Time stamp is
+  //take from metamorph's tag in the tiff file
+  float i_over_u; //Intersection over Union with previous time point
+  float fft_stat;
+	int x_nucleus, y_nucleus; //V1.4.5
+  float area_nucleus1;
+  float area_nucleus2;
+  float area_nucleus3;
+  float area_nucleus4;
+  float area_nucleus5;
+  float area_nucleus6;
+  float area_nucleus7;
+  float area_nucleus8;
+  float fl_nucleus1;
+  float fl_nucleus2;
+  float fl_nucleus3;
+  float fl_nucleus4;
+  float fl_nucleus5;
+  float fl_nucleus6;
+  float fl_nucleus7;
+  float fl_nucleus8;
+  float fl_nucleus_from_search1;
+  float fl_nucleus_from_search2;
+  float fl_nucleus_from_search3;
+  float fl_nucleus_from_search4;
+  float fl_nucleus_from_search5;
+  float fl_nucleus_from_search6;
+  float fl_nucleus_from_search7;
+  float fl_nucleus_from_search8;
+
+  //Some variables for the measure of the comparison of the current
+  //fluorescence with the previous image.
+  float pos_sig_mean_x;
+  float pos_sig_mean_y;
+  float pos_sig_mean_r;
+  float pos_sig_rms_r;
+  float neg_sig_mean_x;
+  float neg_sig_mean_y;
+  float neg_sig_mean_r;
+  float neg_sig_rms_r;
+
+  float vol_rotation;
+  float vol_cone;
+  float vol_sphere;
+  float surface_area;
+  float vol_eff_1;
+  float vol_eff_2;
+  float vol_eff_3;
+  float vol_eff_4;
+  float vol_eff_5;
+  float vol_eff_6;
+  float circumference;
+  float major_axis_length1;
+  float minor_axis_length1;
+  float major_axis_length2;
+  float minor_axis_length2;
+
+  struct point *boundary;
+  struct point *interior;
+  struct blob *next;
+  struct blob *prev;
+};
+extern struct blob *cs[];
 struct point_mem{
   struct point p;
   struct point_mem *next;

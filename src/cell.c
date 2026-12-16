@@ -76,7 +76,7 @@ End-copyright-notice-for-Libtiff
 #include <limits.h>
 #include <errno.h>
 #include <ctype.h>
-#include "nums.h"
+#include "output/output.h"
 #include "io/io.h"
 #include "segment.h"
 #include "image_type.h"

@@ -1,0 +1,28 @@
+/* Module output (docs/developer/reorganization.md): out_all, masks, PAW,
+ * individual cells and annotated images. Joins the former nums.h and the
+ * output functions declared in segment.h. */
+
+#ifndef _point_
+   #define _point_
+   #include "point.h"
+#endif
+
+/* From segment.h */
+void add_cell_number_to_the_data(int);
+int output_cells(char *,char *,int *);
+//V1.2a
+int output_cells_single_file(char *,char *,int *, int);
+void add_boundary_points_to_data(struct point *);
+void add_cell_mask_data(struct point *, int, int, int, int);
+void add_points_to_data(struct point *, int);
+int  output_individual_cells_to_file(int,char *,
+				     float *,
+				     int,int,
+				     int,int,int,int);
+
+/* From nums.h */
+void add_numbers_to_data(int,int,int, int *, int, int);
+
+/* Transitional (docs/developer/reorganization.md): variable of nums.c that
+ * the code moved to src/legacy/legacy.c uses. */
+extern char *numbers[];
