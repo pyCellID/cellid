@@ -272,10 +272,13 @@ a moved function is listed apart, since its new file gives the compiler a differ
 context. The comparison turns inlining off: once a function and the one it calls are in
 different files the compiler cannot inline one into the other, and that changes the
 caller's code without changing what it does (found with the `fret` move, where
-`find_cells()` had inlined `copy_cell_for_split_regions()`). Some versions of gcc also swap independent instructions when the rest of
-the file changes (found with the `output` move): a function whose blocks have the same
-instructions in another order is reported as reordered, with its diff, without failing. The moved text itself is
-checked in the diff (`git diff --color-moved`).
+`find_cells()` had inlined `copy_cell_for_split_regions()`). It compares gcc's
+intermediate code after its optimizations (GIMPLE, `-fdump-tree-optimized`), not the
+assembly: the assembly also carries choices for the machine, such as which register holds
+a value or the order of two independent instructions, that gcc may make differently when
+the rest of the file changes. That happened with the `output` move (two constant loads
+swapped, with one version of gcc) and with the `tracking` move (two registers exchanged in
+`find_cells()`). The moved text itself is checked in the diff (`git diff --color-moved`).
 
 **Transitional declarations.** Code moved out of a file may use that file's global
 variables and functions. They are declared, marked as transitional, in the header of the
