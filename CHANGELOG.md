@@ -100,6 +100,10 @@ stopped at the second time point and now give results (B31).
   temporary folder. Two bugs found and documented (B32, B33).
 - Test program of module `fret` (`tests/c/test_fret.c`), compiled with `regions`. One bug
   found and documented (B34).
+- Exit code 5, which was in no document: a flat image (`-F`) without acquisition time when
+  pairing by time. Now in the exit codes of the manual (English and Spanish), in C06, in
+  `cellid_status` (`CELLID_ERR_TIME`) and in a test; open question Q08 on whether a flat
+  needs a time (processed flats may lose their metadata).
 - `SECURITY.md`: what counts as a vulnerability, how to report it privately, and which
   versions get fixes.
 - First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the
