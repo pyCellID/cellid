@@ -5,9 +5,15 @@ Each test program is compiled together with the files of its module only
 anything else, it would not link. The program prints one line per check and
 exits with 0 when all of them pass (docs/developer/reorganization.md, "Tests").
 
+Every program is compiled as the Makefile compiles Cell-ID: with
+``-ffp-contract=off`` (FP_FLAGS, C81) and linked with its libraries (LIBS, as
+LDLIBS), which a module may not need. The program runs in a temporary folder,
+where it can write its files.
+
 The compiler is $CC (default ``cc``) and the flags are $CELLID_TEST_CFLAGS
 (default ``-O2 -g``); ``make sanitize`` sets them to build with the
-sanitizers.
+sanitizers. $CPPFLAGS and $LDFLAGS are used as ``make`` uses them, for
+libraries in a non-standard place (Homebrew on macOS).
 """
 
 import os
@@ -19,6 +25,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAMS = sorted((ROOT / "tests" / "c").glob("test_*.c"))
+FP_FLAGS = ["-ffp-contract=off"]
+LIBS = ["-ltiff", "-lz", "-lm"]
 
 
 def module_of(program):
@@ -31,12 +39,14 @@ def test_module(program, tmp_path):
     assert sources, f"no sources in src/{module_of(program)}/"
     cc = os.environ.get("CC", "cc")
     flags = shlex.split(os.environ.get("CELLID_TEST_CFLAGS", "-O2 -g"))
+    cppflags = shlex.split(os.environ.get("CPPFLAGS", ""))
+    ldflags = shlex.split(os.environ.get("LDFLAGS", ""))
     binary = tmp_path / program.stem
     build = subprocess.run(
-        [cc, *flags, "-I", str(ROOT / "src"), str(program), *map(str, sources),
-         "-o", str(binary)],
+        [cc, *flags, *FP_FLAGS, "-I", str(ROOT / "src"), *cppflags, str(program), *map(str, sources),
+         *ldflags, "-o", str(binary), *LIBS],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stderr
     env = dict(os.environ, ASAN_OPTIONS=os.environ.get("ASAN_OPTIONS", "detect_leaks=0"))
-    run = subprocess.run([str(binary)], capture_output=True, text=True, env=env)
+    run = subprocess.run([str(binary)], capture_output=True, text=True, env=env, cwd=tmp_path)
     assert run.returncode == 0, run.stdout + run.stderr

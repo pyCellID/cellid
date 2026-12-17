@@ -275,8 +275,10 @@ run as a rough reference.
 it also checks that the module needs nothing else to link. It builds small inputs by hand,
 calls the module's functions and prints one line per check (`ok` or `FAIL`), returning 1
 if any check fails. No test library: a `check()` function of a few lines is enough.
-`tests/test_modules.py` compiles each program with `$CC` and `$CELLID_TEST_CFLAGS` and runs
-it; `make sanitize` compiles them with the sanitizers. A module gets its program when its
+`tests/test_modules.py` compiles each program with `$CC` and `$CELLID_TEST_CFLAGS` (plus
+`-ffp-contract=off`, `$CPPFLAGS`, `$LDFLAGS` and the libraries of Cell-ID, as the Makefile)
+and runs it in a temporary folder, where it can write files; `make sanitize` compiles them
+with the sanitizers. A module gets its program when its
 data come through arguments (stage 2 of docs/developer/reorganization.md). The code follows
 `.clang-format` (`make format-check`).
 

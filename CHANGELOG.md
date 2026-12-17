@@ -78,6 +78,9 @@ stopped at the second time point and now give results (B31).
 - Tests of a single module, in C (`tests/c/test_<module>.c`, run by
   `tests/test_modules.py`), compiled with the files of that module only. The first one is
   for `regions`. `make sanitize` builds them with the sanitizers.
+- Test program of module `io` (`tests/c/test_io.c`): dates and times, TIFF images written
+  and read back, exposure. The module tests are linked with libtiff and run in a
+  temporary folder. Two bugs found and documented (B32, B33).
 - `SECURITY.md`: what counts as a vulnerability, how to report it privately, and which
   versions get fixes.
 - First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the
