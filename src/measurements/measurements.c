@@ -110,7 +110,7 @@ struct point *p_nuclear_center[max_cells];
  *
  * @ingroup measurements
  */
-void internal_structure(const struct parameters *parameters,const struct images *images,int flag,int flag2){
+void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
   //of the fluorescence in that cell.
@@ -256,11 +256,11 @@ void internal_structure(const struct parameters *parameters,const struct images 
 				//*(p_nuclear_center) contains new value if started out NULL.
 
 				if(itype==0){
-					x_nucl[i]=p_nuclear_center[i]->i;
-					y_nucl[i]=p_nuclear_center[i]->j;
+					cell_fl->x_nucl[i]=p_nuclear_center[i]->i;
+					cell_fl->y_nucl[i]=p_nuclear_center[i]->j;
 				}
 
-				area_nucleus[i][itype]=((float)n_list);
+				cell_fl->area_nucleus[i][itype]=((float)n_list);
 				sum1=0.0;
 				sum2=0.0;
 				for (k=0;k<n_list;k++){
@@ -268,8 +268,8 @@ void internal_structure(const struct parameters *parameters,const struct images 
 	  			sum1+=images->fl[u];
 	  			sum2+=array[u];
 				}
-				fl_nucleus[i][itype]=sum1; //Value from fluorescence array
-				fl_nucleus_from_search[i][itype]=sum2; //The value from search image
+				cell_fl->fl_nucleus[i][itype]=sum1; //Value from fluorescence array
+				cell_fl->fl_nucleus_from_search[i][itype]=sum2; //The value from search image
 
 				if ((array==images->third_image)&&(parameters->third_image_type==nuclear_label)&&
 	    		(itype==0)){
@@ -325,9 +325,9 @@ void internal_structure(const struct parameters *parameters,const struct images 
 	      			if (itype==0)(images->d[u]=cell_nucleus);
 	    			}
 	  			}
-	  			area_nucleus[icopy][itype]=((float)npoints);
-	  			fl_nucleus[icopy][itype]=sum1;
-	  			fl_nucleus_from_search[icopy][itype]=sum2;
+	  			cell_fl->area_nucleus[icopy][itype]=((float)npoints);
+	  			cell_fl->fl_nucleus[icopy][itype]=sum1;
+	  			cell_fl->fl_nucleus_from_search[icopy][itype]=sum2;
 				}
 
 
@@ -873,7 +873,7 @@ void background_level(const struct images *images,int i_time){
  *
  * @ingroup measurements
  */
-int calculate_fluorescence_with_r_info(const struct images *images){
+int calculate_fluorescence_with_r_info(const struct images *images,struct cell_fluorescence *cell_fl){
 
   int i,j;
   struct point *p;
@@ -940,8 +940,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  }
 	}
       }
-      fluorescence[i]=((float)total);
-      cell_area[i]=count; //See comment above in calculate_fluorecence()
+      cell_fl->fluorescence[i]=((float)total);
+      cell_fl->cell_area[i]=count; //See comment above in calculate_fluorecence()
 
       //radius increased by 1
       total=0.0;
@@ -957,8 +957,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  }
 	}
       }
-      fluorescence_p1[i]=((float)total);
-      cell_area_p1[i]=count;
+      cell_fl->fluorescence_p1[i]=((float)total);
+      cell_fl->cell_area_p1[i]=count;
 
       //radius decreased by 1
       total=0.0;
@@ -974,8 +974,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  }
 	}
       }
-      fluorescence_m1[i]=((float)total);
-      cell_area_m1[i]=count;
+      cell_fl->fluorescence_m1[i]=((float)total);
+      cell_fl->cell_area_m1[i]=count;
 
       //radius decreased by 2
       total=0.0;
@@ -991,8 +991,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  }
 	}
       }
-      fluorescence_m2[i]=((float)total);
-      cell_area_m2[i]=count;
+      cell_fl->fluorescence_m2[i]=((float)total);
+      cell_fl->cell_area_m2[i]=count;
 
       //radius decreased by 3
       total=0.0;
@@ -1008,8 +1008,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  }
 	}
       }
-      fluorescence_m3[i]=((float)total);
-      cell_area_m3[i]=count;
+      cell_fl->fluorescence_m3[i]=((float)total);
+      cell_fl->cell_area_m3[i]=count;
 
     }
 
@@ -1028,8 +1028,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  count+=1.0;
 	}
       }
-      fluorescence[i]=((float)total);
-      cell_area[i]=count; //See comment above in calculate_fluorecence()
+      cell_fl->fluorescence[i]=((float)total);
+      cell_fl->cell_area[i]=count; //See comment above in calculate_fluorecence()
 
       //radius increased by 1
       total=0.0;
@@ -1043,8 +1043,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  count+=1.0;
 	}
       }
-      fluorescence_p1[i]=((float)total);
-      cell_area_p1[i]=count;
+      cell_fl->fluorescence_p1[i]=((float)total);
+      cell_fl->cell_area_p1[i]=count;
 
       //radius decreased by 1
       total=0.0;
@@ -1058,8 +1058,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  count+=1.0;
 	}
       }
-      fluorescence_m1[i]=((float)total);
-      cell_area_m1[i]=count;
+      cell_fl->fluorescence_m1[i]=((float)total);
+      cell_fl->cell_area_m1[i]=count;
 
       //radius decreased by 2
       total=0.0;
@@ -1073,8 +1073,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  count+=1.0;
 	}
       }
-      fluorescence_m2[i]=((float)total);
-      cell_area_m2[i]=count;
+      cell_fl->fluorescence_m2[i]=((float)total);
+      cell_fl->cell_area_m2[i]=count;
 
       //radius decreased by 3
       total=0.0;
@@ -1088,8 +1088,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	  count+=1.0;
 	}
       }
-      fluorescence_m3[i]=((float)total);
-      cell_area_m3[i]=count;
+      cell_fl->fluorescence_m3[i]=((float)total);
+      cell_fl->cell_area_m3[i]=count;
 
       find_vacuole(interior_m3[i],images->fl,images->xmax,images->ymax,
 		   &clist_x,
@@ -1108,8 +1108,8 @@ int calculate_fluorescence_with_r_info(const struct images *images){
 	}
       }
 
-      vacuole_area[i]=count;
-      vacuole_fl[i]=((float)total);
+      cell_fl->vacuole_area[i]=count;
+      cell_fl->vacuole_fl[i]=((float)total);
 
     }
 
@@ -1127,14 +1127,14 @@ int calculate_fluorescence_with_r_info(const struct images *images){
   //take the difference from interior_p4, but this should do the same.
   //Put the pointers into an array so can use the same code.
 
-  flback[0]=back_p5;
-  pixelsback[0]=pixels_back_p5;
-  pixelstotal[0]=pixels_total_p5;
+  flback[0]=cell_fl->back_p5;
+  pixelsback[0]=cell_fl->pixels_back_p5;
+  pixelstotal[0]=cell_fl->pixels_total_p5;
   bstart[0]=boundary_p5;
 
-  flback[1]=back_phalfminor;
-  pixelsback[1]=pixels_back_phalfminor;
-  pixelstotal[1]=pixels_total_phalfminor;
+  flback[1]=cell_fl->back_phalfminor;
+  pixelsback[1]=cell_fl->pixels_back_phalfminor;
+  pixelstotal[1]=cell_fl->pixels_total_phalfminor;
   bstart[1]=boundary_phalfminor;
 
   for (i=0;i<n_found;i++){

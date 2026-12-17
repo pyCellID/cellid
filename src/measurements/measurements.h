@@ -9,6 +9,50 @@
 #endif
 #include "core/parameters.h"
 #include "core/images.h"
+#include "core/limits.h"
+
+/**
+ * @brief What module measurements measures in each cell of the current image:
+ * fluorescence, areas, nucleus, vacuole and local background.
+ *
+ * One array per measurement, indexed by the cell (0 to n_found-1, the cells
+ * found by segmentation): the cell i is the same in every structure of the
+ * cells. Only measurements writes it; tracking copies it into the cells'
+ * records (struct blob) through a pointer to const. Formerly global variables
+ * of core/state.c; main() has one, static, because it is large (about 30 MB).
+ * Stage 2 of docs/developer/reorganization.md.
+ *
+ * @ingroup measurements
+ */
+struct cell_fluorescence {
+  //For "local background correction"
+  float back_p5[max_cells];
+  float pixels_back_p5[max_cells];
+  float pixels_total_p5[max_cells];
+  float back_phalfminor[max_cells];
+  float pixels_back_phalfminor[max_cells];
+  float pixels_total_phalfminor[max_cells];
+
+  float fluorescence[max_cells];
+  float fluorescence_p1[max_cells];
+  float fluorescence_m1[max_cells];
+  float fluorescence_m2[max_cells];
+  float fluorescence_m3[max_cells];
+
+  float vacuole_area[max_cells];
+  float vacuole_fl[max_cells];
+  float cell_area[max_cells];
+  float cell_area_p1[max_cells];
+  float cell_area_m1[max_cells];
+  float cell_area_m2[max_cells];
+  float cell_area_m3[max_cells];
+  int x_nucl[max_cells];
+  int y_nucl[max_cells];
+
+  float fl_nucleus[max_cells][nucleus_distribution_types];
+  float area_nucleus[max_cells][nucleus_distribution_types];
+  float fl_nucleus_from_search[max_cells][nucleus_distribution_types];
+};
 
 void maximum_pixels_within_fixed_radius(float *,int,int,
 					struct point *,float,
@@ -25,6 +69,6 @@ extern int list_y[];
 extern int label_cur;
 
 /* From segment.h */
-int calculate_fluorescence_with_r_info(const struct images *);
+int calculate_fluorescence_with_r_info(const struct images *,struct cell_fluorescence *);
 void background_level(const struct images *,int);
-void internal_structure(const struct parameters *,const struct images *,int,int);
+void internal_structure(const struct parameters *,const struct images *,struct cell_fluorescence *,int,int);

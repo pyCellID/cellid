@@ -25,7 +25,7 @@ extern double max_split_d_over_minor;
 extern int recalculate_internal;
 
 /* Shared variables (defined in core/state.c) and the constants they need. */
-#define max_cells 200000
+#include "core/limits.h"  // max_cells, nucleus_distribution_types
 extern int n_found;
 extern struct point *interior[], *interior_m2[], *interior_m3[], *interior_p1[];
 extern struct point *boundary[], *boundary_m1[], *boundary_m2[], *boundary_m3[], *boundary_p1[];
@@ -126,21 +126,14 @@ struct blob {
 };
 extern struct blob *cs[];
 #define max_time 50000
-#define nucleus_distribution_types 6
-extern float area_nucleus[][nucleus_distribution_types];
-extern float fl_nucleus[][nucleus_distribution_types];
-extern float fl_nucleus_from_search[][nucleus_distribution_types];
-extern float back_p5[], back_phalfminor[], cell_area[], cell_area_m1[];
-extern float cell_area_m2[], cell_area_m3[], cell_area_p1[], circumference[];
-extern float fft_stat[], fluorescence[], fluorescence_m1[];
-extern float fluorescence_m2[], fluorescence_m3[], fluorescence_p1[];
+extern float circumference[];
+extern float fft_stat[];
 extern float major_axis1[], major_axis2[], mean_x[], mean_y[], minor_axis1[];
-extern float minor_axis2[], pixels_back_p5[], pixels_back_phalfminor[];
-extern float pixels_total_p5[], pixels_total_phalfminor[], surface_area[];
-extern float vacuole_area[], vacuole_fl[], vol_cone[], vol_eff_1[];
+extern float minor_axis2[], surface_area[];
+extern float vol_cone[], vol_eff_1[];
 extern float vol_eff_2[], vol_eff_3[], vol_eff_4[], vol_eff_5[], vol_eff_6[];
 extern float vol_rotation[], vol_sphere[];
-extern int fret_copy_type[], n_points[], x_nucl[], y_nucl[];
+extern int fret_copy_type[], n_points[];
 extern int n_before_fret_copy;
 #define nbins_for_cut_calculation 1000
 extern struct point *boundary_p5[], *boundary_phalfminor[];

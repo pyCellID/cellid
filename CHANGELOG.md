@@ -68,6 +68,9 @@ stopped at the second time point and now give results (B31).
   `output`, `measurements`, `tracking`, `corrections` and `segmentation` read it instead of
   the global variables. The global `d` and `third_image` are removed; the size stays for
   `geometry`, and `c` and `fl` for two functions of `legacy` (M16).
+- What module `measurements` measures in each cell (fluorescence, areas, nucleus, vacuole,
+  local background: 23 arrays) is a structure, `struct cell_fluorescence`, instead of
+  global variables; module `tracking` reads it as `const`.
 
 ### Fixed
 
