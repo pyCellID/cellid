@@ -63,6 +63,9 @@ stopped at the second time point and now give results (B31).
   are `struct parameters` (`src/core/parameters.h`, with the constants of `image_type.h`),
   which `main()` fills and passes as `const` to the functions that read them.
   `parameters.h` and `image_type.h` are removed.
+- The images of the current time point and their size start to be passed as a structure,
+  `struct images` (`src/core/images.h`), filled by `load_global_arrays()`: module
+  `output` reads it instead of the global variables, which remain for the other modules.
 
 ### Fixed
 

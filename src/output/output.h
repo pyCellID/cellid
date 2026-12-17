@@ -7,15 +7,16 @@
    #include "point.h"
 #endif
 #include "core/parameters.h"
+#include "core/images.h"
 
 /* From segment.h */
-void add_cell_number_to_the_data(const struct parameters *,int);
+void add_cell_number_to_the_data(const struct parameters *,const struct images *,int);
 int output_cells(char *,char *,int *);
 //V1.2a
-int output_cells_single_file(char *,char *,int *, int);
-void add_boundary_points_to_data(struct point *);
-void add_cell_mask_data(const struct parameters *,struct point *, int, int, int, int);
-void add_points_to_data(struct point *, int);
+int output_cells_single_file(const struct images *,char *,char *,int *, int);
+void add_boundary_points_to_data(const struct images *,struct point *);
+void add_cell_mask_data(const struct parameters *,const struct images *,struct point *, int, int, int, int);
+void add_points_to_data(const struct images *,struct point *, int);
 int  output_individual_cells_to_file(int,char *,
 				     float *,
 				     int,int,

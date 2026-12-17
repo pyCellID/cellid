@@ -9,7 +9,9 @@
 
 
 
-void load_global_arrays(int, float *, int *, int, int);
+#include "core/images.h"
+
+void load_global_arrays(struct images *, int, float *, int *, int, int);
 
 extern int new_phase;
 
