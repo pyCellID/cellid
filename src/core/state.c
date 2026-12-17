@@ -115,8 +115,8 @@ float cut,cut_high,cut_low; //Cuts from gaussian fit to histogram
 //For connection between bottom and top of split images: images->fret_labels
 //(core/images.h).
 
-struct blob *cs[max_cells];
-int n_known=0;
+//The cells followed over time (cs, n_known): struct cell_history
+//(tracking/tracking.h).
 
 /**
  * @brief Registers an image for the segmentation and measurement functions.

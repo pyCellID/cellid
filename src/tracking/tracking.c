@@ -100,7 +100,7 @@ int next_index=0;
 int total_time=0;
 
 /* Declarations moved from segment.c (used only inside this module). */
-int combine_cells_in_cs_array(const struct images *,struct found_cells *,int,int,int);
+int combine_cells_in_cs_array(const struct images *,struct found_cells *,const struct cell_history *,int,int,int);
 float diff_fl_prev(const struct images *,int,int); //For calculating offset
 int total_overlap_of_all_cells(const struct overlap_map *,const struct found_cells *,int,int);
 
@@ -123,7 +123,7 @@ int total_overlap_of_all_cells(const struct overlap_map *,const struct found_cel
  *
  * @ingroup tracking
  */
-int recombination_check(const struct images *images,struct overlap_map *map,struct found_cells *cells,const struct time_background *background,int i_t0,
+int recombination_check(const struct images *images,struct overlap_map *map,struct found_cells *cells,const struct time_background *background,struct cell_history *tracked,int i_t0,
 			                  int n_cuts,
 			                  int *cut_type,
 			                  int *cut_flag,
@@ -166,19 +166,19 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
   int *cell_marker;
   int recombination_min_pixels=75;
 
-  if (n_known<=0) return 0; //It would drop through anyway, but
+  if (tracked->n_known<=0) return 0; //It would drop through anyway, but
   //what will malloc(0) do?!?!?!?
 
-  cell_marker=(int *)malloc(n_known*sizeof(int));
+  cell_marker=(int *)malloc(tracked->n_known*sizeof(int));
 
   //Loop over every cell in the cs[] and decide where it's a good cell
   //and has a nucleus. Examine all the cuts, etc.
   //cell_marker[]=0-->bad cell
   //cell_marker[]=1-->good cell, no nucleus
   //cell_marker[]=2-->good cell, has nucleus
-  for(j=0;j<n_known;j++){
+  for(j=0;j<tracked->n_known;j++){
     cell_marker[j]=2; //default to good cell with nucleus.
-    b0=cs[j];
+    b0=tracked->cs[j];
     //We're going to consider all previous times for this cell back to
     //and including i_t0.
     //We're looking for a good cell that has no nucleus. Keep going backwards
@@ -269,16 +269,16 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
   } //end loop over all known cells
 
   printf("RECOMBINATION INFO: {ID,(0=bad,1=good, no nuc, 2=good, nuc)}\n");
-  for(j=0;j<n_known;j++){
-    printf("{%i,%i} ", cs[j]->index, cell_marker[j]);
+  for(j=0;j<tracked->n_known;j++){
+    printf("{%i,%i} ", tracked->cs[j]->index, cell_marker[j]);
   }
   printf("\n");
 
   //Now compare all {good cell, no nucleus} with {good cell, has nucleus}
   //to try to match who should be combined up.
-  for(j=0;j<n_known;j++){
+  for(j=0;j<tracked->n_known;j++){
     if (cell_marker[j]!=1) continue; //1==>good_cell, no nucleus
-    b0=cs[j];
+    b0=tracked->cs[j];
     //See if b0 should be attached to b1 (assigned below)
     //Try seeing if boundary+1 overlaps any point of boundary+1 of b1.
     //This is probably faster to do by hand rather than doing the
@@ -322,9 +322,9 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
     tmp_n=((float)(b0->n));
     max_overlap=0.0;
     k_remove=0;
-    for(k=0;k<n_known;k++){
+    for(k=0;k<tracked->n_known;k++){
       if (cell_marker[k]!=2) continue; //2=good_cell, has nucleus
-      b1=cs[k];
+      b1=tracked->cs[k];
       //Start with cells which are at the current time point
       if ((b0->i_time)!=(b1->i_time)) continue;
 
@@ -338,7 +338,7 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
       }
       if (b1->i_time!=(i_t0-1)){ //We broke out of loop above because
 	//we reached the end. Reset it to current time
-	b1=cs[k];
+	b1=tracked->cs[k];
       }
       isection=overlap(map,b1->interior,0,0);
       tmp=( (float) isection )/tmp_n;
@@ -390,13 +390,13 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
 
     if (max_overlap>overlap_cut){
       printf("Looking to combine %i with %i (%e)\n",
-	           b0->index, cs[k_remove]->index, max_overlap);
-      icombine=combine_cells_in_cs_array(images,cells,j,k_remove,i_t0);
+	           b0->index, tracked->cs[k_remove]->index, max_overlap);
+      icombine=combine_cells_in_cs_array(images,cells,tracked,j,k_remove,i_t0);
       if (icombine==0){ //We totally deleted cell j
-	cs[j]=cs[n_known-1];
-	cell_marker[j]=cell_marker[n_known-1];
+	tracked->cs[j]=tracked->cs[tracked->n_known-1];
+	cell_marker[j]=cell_marker[tracked->n_known-1];
 	j--;
-	n_known--;
+	tracked->n_known--;
       }
     }
 
@@ -428,7 +428,7 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
  *
  * @ingroup tracking
  */
-int combine_cells_in_cs_array(const struct images *images,struct found_cells *cells,int i0, int i1, int i_t0){
+int combine_cells_in_cs_array(const struct images *images,struct found_cells *cells,const struct cell_history *tracked,int i0, int i1, int i_t0){
   //Take cell cs[i0] and attach it to cs[i1]. Do it all the way back
   //to i_t0. After attaching for each time, delete that cell. If the
   //cell is totally deleted return 0 otherwise return 1;
@@ -459,8 +459,8 @@ int combine_cells_in_cs_array(const struct images *images,struct found_cells *ce
 
   unsigned int ix1,iy1,dx,dy,d,dmin,dmax;
 
-  b0=cs[i0];
-  b1=cs[i1];
+  b0=tracked->cs[i0];
+  b1=tracked->cs[i1];
 
   if ((b0==NULL)||(b1==NULL)){
     printf("**************************************\n");
@@ -983,7 +983,7 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,struct cell_history *tracked,int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
@@ -1019,7 +1019,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
   printf("Number found: %i\n",cells->n_found);
 
   total_time++; //Keep track of how many pictures we've checked
-  loop_total=n_known;
+  loop_total=tracked->n_known;
   //Use loop_total because n_known will change as we add cells, and we
   //only want to compare the cells we just found with cells we found in
   //previous times.  We don't want to compare cells from the same times.
@@ -1042,7 +1042,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
       //Note that we just incremented total_time above
       update_overlap_value(map);
       for(j=0;j<loop_total;j++){
-	      b=cs[j];  //cs[j] is the previous time point found for cell j
+	      b=tracked->cs[j];  //cs[j] is the previous time point found for cell j
 	      if (b->x<=0) continue; //As a flag
 	      if((b->i_time)==(i_t-1)){ //We only want the previous image
 	        i++;
@@ -1257,13 +1257,13 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	        free(bnew);
 	        continue; //This cell was skipped
 	      }
-	      id_fret=cs[j]->index;
+	      id_fret=tracked->cs[j]->index;
 	      id_fret+=fret_offset; //For the >fret_offset cells
 	      //Now find the cs[] element that has this id number.
 	      j_max=-1;
 	      I_over_U_max=-1.0; //To signal below for new cell
-	      for(j=(n_known-1);j>=0;j--){
-	        if((cs[j]->index)==id_fret){
+	      for(j=(tracked->n_known-1);j>=0;j--){
+	        if((tracked->cs[j]->index)==id_fret){
 	          j_max=j; //Where we should put this cell
 	          I_over_U_max=999.0; //Will always pass cut below for match
 	          break;
@@ -1293,7 +1293,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 
 					// mask_mod: the following if statement was commented out as it
 					// causes cellIDs >999 to escape tracking over time frames.
-	        if ((cs[j]->index)>=tmp_j){
+	        if ((tracked->cs[j]->index)>=tmp_j){
 	         //With FRET images, numbers from fret_offset on belong to the
 	         //copies of the cells in the other half: a real cell never gets
 	         //one (beyond it, new cells are skipped with "Too many known
@@ -1303,8 +1303,8 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	         if(cells->have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
 	        }
 
-	        if (cs[j]->x<0) continue; //A flag for removing cells
-	        for(b=cs[j];(b!=NULL)&&(b->i_time==i_t);b=b->prev);
+	        if (tracked->cs[j]->x<0) continue; //A flag for removing cells
+	        for(b=tracked->cs[j];(b!=NULL)&&(b->i_time==i_t);b=b->prev);
 	        if(b==NULL){ //Should never happen
 	          printf("Chose a list that had no previous elements!!!\n");
 	          printf("!!!!!!!!!! (%i, %i) !!!!!!!!!\n",i_t,j);
@@ -1341,7 +1341,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
       add_new_cell=1;
     }
     if (add_new_cell==0){ //Not a new cell since matched to previous time
-      b=cs[j_max]; //Add new cell just after this one in linked list
+      b=tracked->cs[j_max]; //Add new cell just after this one in linked list
       //Check if we've already added a cell at this time point
       if(b->i_time==i_t){ //Already matched a cell here
 	      add_new_cell=1; //For check below
@@ -1353,7 +1353,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	        (b->prev)->next=bnew;
 	        bnew->prev=(b->prev); //b now removed from list
 	        bnew->index=(b->prev)->index;
-	        cs[j_max]=bnew; //cs[] always points to latest time point
+	        tracked->cs[j_max]=bnew; //cs[] always points to latest time point
 	        //Find index that we're replacing
 	        for(iloc=0;iloc<i;iloc++){
 	          if (location_in_cs_array[iloc]==j_max) break;
@@ -1368,13 +1368,13 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
       (b->next)=bnew;
       bnew->prev=b;
       bnew->index=b->index;
-      cs[j_max]=bnew; //cs[] always points to latest time point
+      tracked->cs[j_max]=bnew; //cs[] always points to latest time point
       location_in_cs_array[i]=j_max; //Save this location
     }else{
-      if (n_known<max_cells){
+      if (tracked->n_known<max_cells){
 	      //Add a new cell to the list
-	      location_in_cs_array[iloc]=n_known; //Save this location
-	      cs[n_known]=bnew;
+	      location_in_cs_array[iloc]=tracked->n_known; //Save this location
+	      tracked->cs[tracked->n_known]=bnew;
 	      bnew->prev=NULL;
 	      //bnew->index=n_known+overall_id_offset;
 	      if ((cells->have_fret_image==1)&&(i>=cells->n_before_fret_copy)){
@@ -1385,15 +1385,15 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	          bnew->index=next_index+parameters->overall_id_offset;
 	          next_index++; //Will be different from n_known for fret guys
 	        }else{ //Skip this cell
-	          printf("************** Too many known cells*****: %i.\n",n_known);
+	          printf("************** Too many known cells*****: %i.\n",tracked->n_known);
 	          location_in_cs_array[iloc]=-999;
 	          free(bnew);
 	          continue;
 	        }
 	      }
-	      n_known++;
+	      tracked->n_known++;
       }else{ //Skip this cell
-	      printf("************** Too many known cells*****: %i.\n",n_known);
+	      printf("************** Too many known cells*****: %i.\n",tracked->n_known);
 	      location_in_cs_array[iloc]=-999;
 	      free(bnew);
 	      continue;
@@ -1401,7 +1401,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
     }
   } //End loop over found cells
 
-  printf("Currently found total of %i separate cells.\n",n_known);
+  printf("Currently found total of %i separate cells.\n",tracked->n_known);
 
   return;
 }
@@ -1413,7 +1413,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
  *
  * @ingroup tracking
  */
-void free_pixels_from_earlier_time_points(){
+void free_pixels_from_earlier_time_points(const struct cell_history *tracked){
   //Go through all the known cells and free interior[] and boundary[]
   //points from the cs[]... array. Keep the latest points but free
   //all the previous. (Note that they might point to the same list if
@@ -1422,9 +1422,9 @@ void free_pixels_from_earlier_time_points(){
   struct point *p;
   struct blob *b;
 
-  for(j=0;j<n_known;j++){
-    p=cs[j]->interior;
-    for(b=cs[j];(b!=NULL)&&((b->interior)==p);b=b->prev);
+  for(j=0;j<tracked->n_known;j++){
+    p=tracked->cs[j]->interior;
+    for(b=tracked->cs[j];(b!=NULL)&&((b->interior)==p);b=b->prev);
     if (b!=NULL){
       point_list_free(b->interior);
       point_list_free(b->boundary);

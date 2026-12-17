@@ -83,8 +83,8 @@ read them. The images of the current time point and their size are becoming anot
 `struct images` in `src/core/images.h`, module by module. The measurements of the cells go
 into one structure per module that produces them, defined in that module's header (the
 first, `struct cell_fluorescence` in `src/measurements/measurements.h`, `struct cell_shape`
-in `src/geometry/geometry.h` and `struct found_cells` in
-`src/segmentation/segmentation.h`). `include/cellid.h` is the public interface of the future library; for
+in `src/geometry/geometry.h`, `struct found_cells` in `src/segmentation/segmentation.h`,
+`struct time_background` and `struct cell_history`). `include/cellid.h` is the public interface of the future library; for
 now it has `cellid_status`, the status that functions return instead of calling `exit()`,
 with the exit codes as values. The Doxygen comments group the functions the same way
 (`@ingroup`; one page per module in the manual):

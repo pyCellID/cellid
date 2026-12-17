@@ -29,7 +29,6 @@ extern int recalculate_internal;
 #include "core/limits.h"  // max_cells, nucleus_distribution_types, max_time
 #define fret_offset 1000
 extern float cut,cut_high,cut_low;
-extern int n_known;
 // Declare the cell "blob"
 struct blob {
   int index;      //A unique number to label this cell list
@@ -120,7 +119,6 @@ struct blob {
   struct blob *next;
   struct blob *prev;
 };
-extern struct blob *cs[];
 #define nbins_for_cut_calculation 1000
 extern float *c;   // only get_data_from_text_file() of legacy uses it (2.0.0, M16)
 extern float *fl;  // only sort_list_by_fl() of legacy reads it (2.0.0, M16)
