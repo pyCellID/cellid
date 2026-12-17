@@ -15,4 +15,5 @@ float *flatten_image(float *,int,int,
 void align_image(float *,int,int,int);
 
 /* From segment.c */
-void align_found_cells_to_fl(int);
+#include "core/images.h"
+void align_found_cells_to_fl(const struct images *,int);

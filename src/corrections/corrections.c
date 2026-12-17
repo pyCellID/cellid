@@ -81,7 +81,7 @@ End-copyright-notice-for-Libtiff
 int save_realign_offset_x[max_cells];
 int save_realign_offset_y[max_cells];
 
-void re_align_cell(struct point *,int *,int *);
+void re_align_cell(const struct images *,struct point *,int *,int *);
 
 /**********************************************************/
 /**
@@ -99,7 +99,7 @@ void re_align_cell(struct point *,int *,int *);
  *
  * @ingroup corrections
  */
-void align_found_cells_to_fl(int flag){
+void align_found_cells_to_fl(const struct images *images,int flag){
 
   int i;
   int itmpx,itmpy;
@@ -169,9 +169,9 @@ void align_found_cells_to_fl(int flag){
       itmpx=offx[i];
       itmpy=offy[i];
       if (flag==0) {
-	       re_align_cell(interior[i],(offx+i),(offy+i));
+	       re_align_cell(images,interior[i],(offx+i),(offy+i));
       }else{
-	       re_align_cell(boundary[i],(offx+i),(offy+i));
+	       re_align_cell(images,boundary[i],(offx+i),(offy+i));
       }
       if ((offx[i]!=itmpx)||(offy[i]!=itmpy)) change=1;
       //Add it back
@@ -213,7 +213,7 @@ void align_found_cells_to_fl(int flag){
  *
  * @ingroup corrections
  */
-void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
+void re_align_cell(const struct images *images,struct point *p_in,int *offx_out, int *offy_out){
 
   //Just look left and right, minimum one pixels steps
   int offx,offy;
@@ -251,10 +251,10 @@ void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
     for(p=p_in;p!=NULL;p=p->next){
       ix=(p->i)+offx;
       iy=(p->j)+offy;
-      if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	       u=(iy*xmax+ix);
+      if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	       u=(iy*images->xmax+ix);
 	       if (over[u]!=overlap_value){
-	         tot+=(fl[u]);
+	         tot+=(images->fl[u]);
 	       }
       }
     }
@@ -271,10 +271,10 @@ void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
       for(p=p_in;p!=NULL;p=p->next){
 	     ix=(p->i)+offx;
 	     iy=(p->j)+offy;
-	       if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	         u=(iy*xmax+ix);
+	       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	         u=(iy*images->xmax+ix);
 	         if (over[u]!=overlap_value){
-	           tot+=(fl[u]);
+	           tot+=(images->fl[u]);
 	         }
 	       }
       }
@@ -293,10 +293,10 @@ void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
     for(p=p_in;p!=NULL;p=p->next){
       ix=(p->i)+offx;
       iy=(p->j)+offy;
-      if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	u=(iy*xmax+ix);
+      if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	u=(iy*images->xmax+ix);
 	if (over[u]!=overlap_value){
-	  tot+=(fl[u]);
+	  tot+=(images->fl[u]);
 	}
       }
     }
@@ -313,10 +313,10 @@ void re_align_cell(struct point *p_in,int *offx_out, int *offy_out){
       for(p=p_in;p!=NULL;p=p->next){
 	ix=(p->i)+offx;
 	iy=(p->j)+offy;
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=(iy*xmax+ix);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=(iy*images->xmax+ix);
 	  if (over[u]!=overlap_value){
-	    tot+=(fl[u]);
+	    tot+=(images->fl[u]);
 	  }
 	}
       }

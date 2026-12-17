@@ -1951,9 +1951,9 @@ int main(int argc, char *argv[]){
     // mask_mod: This bit aligns/offsets points in many arrays such as boundary[i], for each "n_found"
     if (align_individual_cells==1){
       if (align_individual_cells_boundary==1){
-        align_found_cells_to_fl(2); //2 to use boundary
+        align_found_cells_to_fl(&images,2); //2 to use boundary
       }else{
-        align_found_cells_to_fl(0);
+        align_found_cells_to_fl(&images,0);
       }
     }
 
@@ -2095,7 +2095,7 @@ int main(int argc, char *argv[]){
   }
 
   if (align_individual_cells==1){
-    align_found_cells_to_fl(1); //Re-set the BF boundaries, etc
+    align_found_cells_to_fl(&images,1); //Re-set the BF boundaries, etc
   }
 
   if(new_phase==1){ //Haven't written out yet
