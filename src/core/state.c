@@ -188,8 +188,11 @@ int n_known=0;
  * @brief Registers an image for the segmentation and measurement functions.
  *
  * Copies the pointer (not the data) into the global array for its role: the
- * bright field (c), the fluorescence (fl) or the third image.
+ * bright field (c), the fluorescence (fl) or the third image. It also copies
+ * the size and the pointer into images, which replaces those global variables
+ * module by module (stage 2 of docs/developer/reorganization.md).
  *
+ * @param images   The images of the current time point (core/images.h).
  * @param type     Role of the image.
  * @param v1       Image (floats).
  * @param v2       Label array, when used.
@@ -198,11 +201,14 @@ int n_known=0;
  *
  * @ingroup core
  */
-void load_global_arrays(int type, float *v1, int *v2,int xmax_in, int ymax_in){
+void load_global_arrays(struct images *images, int type, float *v1, int *v2,int xmax_in, int ymax_in){
   // load_global_arrays() just copies the pointer
   xmax=xmax_in;
   ymax=ymax_in;
   xmax_ymax=xmax*ymax;
+  images->xmax=xmax;
+  images->ymax=ymax;
+  images->xmax_ymax=xmax_ymax;
   over_array_max=xmax_ymax;
   if (work_array==NULL){
     work_array=(int *)malloc(xmax_ymax*sizeof(int));
@@ -212,12 +218,16 @@ void load_global_arrays(int type, float *v1, int *v2,int xmax_in, int ymax_in){
   }
   if (type==0){
     c=v1;
+    images->c=v1;
   }else if (type==1){
     fl=v1;
+    images->fl=v1;
   }else if (type==2){
     third_image=v1;
+    images->third_image=v1;
   }else if (type==3){
     d=v2;
+    images->d=v2;
   }else if (type==4){
     fret_labels=v2;
   }else{

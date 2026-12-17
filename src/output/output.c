@@ -78,6 +78,7 @@ End-copyright-notice-for-Libtiff
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "core/parameters.h"
+#include "core/images.h"
 #include "output.h"
 
 // mask_mod: declare point linked lists for boundary output
@@ -217,7 +218,7 @@ int output_individual_cells_to_file(int i_t,
  *
  * @ingroup output
  */
-void add_cell_number_to_the_data(const struct parameters *parameters,int i_t){
+void add_cell_number_to_the_data(const struct parameters *parameters,const struct images *images,int i_t){
   //Loop over the list of known cells and add to the data a number label
   //based on the cells location in the known list.  Only do those cells
   //that were found during iteration i_t.
@@ -247,7 +248,7 @@ void add_cell_number_to_the_data(const struct parameters *parameters,int i_t){
 	         add_numbers_to_data(b->index,
 			                         ((int)((b->x))),
 			                         ((int)((b->y))),
-			                         d,xmax,ymax);
+			                         images->d,images->xmax,images->ymax);
 	       }
       }
       count++;
@@ -279,7 +280,7 @@ void add_cell_number_to_the_data(const struct parameters *parameters,int i_t){
  *
  * @ingroup output
  */
-int output_cells_single_file(char *basename, char *append, int *time_index, int out_mask){
+int output_cells_single_file(const struct images *images,char *basename, char *append, int *time_index, int out_mask){
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
   printf("\noutput_cells_single_file: initializing...\n");
@@ -617,8 +618,8 @@ int output_cells_single_file(char *basename, char *append, int *time_index, int 
             // a2 and b2 are within image boundaries
             if(((mask_mod_a!=mask_mod_a2)||(mask_mod_b!=mask_mod_b2))
             	 && (mask_mod_a2>=0)
-            	 && (mask_mod_a2<xmax)&&(mask_mod_b2>=0)
-            	 && (mask_mod_b2<ymax)){
+            	 && (mask_mod_a2<images->xmax)&&(mask_mod_b2>=0)
+            	 && (mask_mod_b2<images->ymax)){
               //New point
               mask_mod_a=mask_mod_a2;  // x value
               mask_mod_b=mask_mod_b2;  // y value
@@ -990,7 +991,7 @@ int output_cells(char *basename, char *append, int *time_index){
  *
  * @ingroup output
  */
-void add_boundary_points_to_data(struct point *p_in){
+void add_boundary_points_to_data(const struct images *images,struct point *p_in){
 
   struct point *p1;
   struct point *p2;
@@ -1031,11 +1032,11 @@ void add_boundary_points_to_data(struct point *p_in){
 	      a2=(int) x;
         b2=(int) y;
 				//if(count%5!=3&&count%5!=4){ //mask_mod: uncomment for dashed boundaries
-					if(((a!=a2)||(b!=b2))&&(a2>=0)&&(a2<xmax)&&(b2>=0)&&(b2<ymax)){
+					if(((a!=a2)||(b!=b2))&&(a2>=0)&&(a2<images->xmax)&&(b2>=0)&&(b2<images->ymax)){
 						//New point
 						a=a2;
 						b=b2;
-						d[(b*xmax+a)]=border;  // border=found_border; tif_routines.h: #define found_border 5
+						images->d[(b*images->xmax+a)]=border;  // border=found_border; tif_routines.h: #define found_border 5
 					}
 				//} //mask_mod: uncomment for dashed boundaries
       }
@@ -1055,7 +1056,7 @@ void add_boundary_points_to_data(struct point *p_in){
  *
  * @ingroup output
  */
-void add_points_to_data(struct point *p_start, int cell_id){
+void add_points_to_data(const struct images *images,struct point *p_start, int cell_id){
 	// mask_mod: this is a helper function for "add_boundary_and_interior_points_to_data".
 	// It is called with a p_start pointer as argument, which points to the first
 	// point (pixel) in a linked list of either boundary or interior points.
@@ -1093,14 +1094,14 @@ void add_points_to_data(struct point *p_start, int cell_id){
 			a2=(int) x;
 			b2=(int) y;
 
-			if(((a!=a2)||(b!=b2))&&(a2>=0)&&(a2<xmax)&&(b2>=0)&&(b2<ymax)){
+			if(((a!=a2)||(b!=b2))&&(a2>=0)&&(a2<images->xmax)&&(b2>=0)&&(b2<images->ymax)){
 				//New point
 				a=a2;
 				b=b2;
 				//Add to image array (b*xmax since it's a 1-dim array)
 				// mask_mod: d>=cellid_offset is the offset to trigger the tif.c write
 				// border with cell-identifying intensity
-				d[(b*xmax+a)]=cell_id+cellid_offset;
+				images->d[(b*images->xmax+a)]=cell_id+cellid_offset;
 			}
 		}
 	}
@@ -1115,7 +1116,7 @@ void add_points_to_data(struct point *p_start, int cell_id){
  *
  * @ingroup output
  */
-void add_cell_mask_data(const struct parameters *parameters, struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
+void add_cell_mask_data(const struct parameters *parameters, const struct images *images, struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
 	// mask_mod: this is a modification of the "add_boundary_points_to_data" function.
 	// Instead of simply adding the boundaries with a flat intensity value, this
 	// function adds both boundaries and (optionall) interior points, with
@@ -1141,7 +1142,7 @@ void add_cell_mask_data(const struct parameters *parameters, struct point *p_in,
   //if p_in==NULL then do all n_known borders.
   //add found_border to d[] array in appropriate place.
 
-	if(label_cells==1) add_cell_number_to_the_data(parameters,i_t);
+	if(label_cells==1) add_cell_number_to_the_data(parameters,images,i_t);
 
   for(i=0;i<n_known;i++){ //Loop over all cells
     cellblob=cs[i]; 			// cs is defined above as "struct blob *cs[max_cells];"
@@ -1160,10 +1161,10 @@ void add_cell_mask_data(const struct parameters *parameters, struct point *p_in,
       if (p_in==NULL){															// mask_mod: cellblob is cs[i] which in turn is one "blob", so we'll use its boundary element
 				// mask_mod: fill interior
 		  	if(fill_interior==1){
-		  		add_points_to_data(cellblob->interior,border+interior_offset);
+		  		add_points_to_data(images,cellblob->interior,border+interior_offset);
 		  	}
 				// mask_mod: add boundary
-				add_points_to_data(cellblob->boundary,border);
+				add_points_to_data(images,cellblob->boundary,border);
 		  }
     }
   }

@@ -406,6 +406,7 @@ int main(int argc, char *argv[]){
   double max_split_d_over_minor_t0,max_split_d_over_minor_save;
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
+  struct images images={0};     //Filled by load_global_arrays() (core/images.h)
 
 
   #define n_recomb_cuts_max 100
@@ -1666,7 +1667,7 @@ int main(int argc, char *argv[]){
     }
     skip_flat:
 
-    load_global_arrays(1,fl,NULL,xmax,ymax); //Add new fl image to
+    load_global_arrays(&images,1,fl,NULL,xmax,ymax); //Add new fl image to
     //global arrays (won't use FL until after find_cells() unless we're
     //doing a FRET image since we use the fl array to do the alignment)
     //so add it here also (also do it below in case we re-align the
@@ -1750,7 +1751,7 @@ int main(int argc, char *argv[]){
           recalculate_internal=1; //Must re-calculate centers
           output_third_image=1; //Haven't written it out yet
           //Make sure to add new array to global variables in segment.
-          load_global_arrays(2,third_image,NULL,xmax,ymax);
+          load_global_arrays(&images,2,third_image,NULL,xmax,ymax);
       }
     }
 
@@ -1812,16 +1813,16 @@ int main(int argc, char *argv[]){
                             recombination_cuts);
         if (first!=0){
           //Make output with re-combined data
-          load_global_arrays(3,NULL,bf_fl_labels,xmax,ymax);  // "just in case"
+          load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);  // "just in case"
                                                               // con type==3, bf_fl_labels se _asocia_ con el array "d"
                                                               // bf_fl_labels is declared above as "int *bf_fl_labels=NULL;" and not used in other files
 
           memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
 
           if(label_cells==1){                  // mask_mod
-            add_cell_number_to_the_data(&parameters,i-1);  // its argument is "int i_t", maybe its the "time"
+            add_cell_number_to_the_data(&parameters,&images,i-1);  // its argument is "int i_t", maybe its the "time"
           }
-          add_boundary_points_to_data(NULL);   // only executed for enabled do_recombination (default disabled)
+          add_boundary_points_to_data(&images,NULL);   // only executed for enabled do_recombination (default disabled)
 
           //Write out the files
           strcpy(line,"COMBINE_");
@@ -1884,7 +1885,7 @@ int main(int argc, char *argv[]){
       }
 
       //Make sure to add new array to global variables in segment.
-      load_global_arrays(0,bf,NULL,xmax,ymax);
+      load_global_arrays(&images,0,bf,NULL,xmax,ymax);
 
       //In case of aligning to bf, load the current bf image
       if (align_fl==2){
@@ -1900,7 +1901,7 @@ int main(int argc, char *argv[]){
         bf_fl_labels=(int *)malloc(xmax*ymax*sizeof(int));  // declarar bf_fl_labels como un array para los pixeles
       }                                                     // ver: www.geeksforgeeks.org/dynamic-memory-allocation-in-c-using-malloc-calloc-free-and-realloc
       memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));       // luego lo llena de ceros (porque se inicializa con "junk")
-      load_global_arrays(3,NULL,bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
+      load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
 
       //Now if we have a fret image, find the split between the
       //upper and lower using the current fluorescence image.
@@ -1909,9 +1910,9 @@ int main(int argc, char *argv[]){
          cellid_status status=find_split_regions(fl,xmax,ymax,&fret_label_array); //using FL[] array
          if (status!=CELLID_OK) return status;  // exit code 9 (M18)
          //fret_labels() calculates top and bottom regions using fl[] array.
-         load_global_arrays(4,NULL,fret_label_array,xmax,ymax);
+         load_global_arrays(&images,4,NULL,fret_label_array,xmax,ymax);
       }else{
-         load_global_arrays(4,NULL,NULL,xmax,ymax);//just in case to
+         load_global_arrays(&images,4,NULL,NULL,xmax,ymax);//just in case to
          //force a crash if there's something weird going on.
       }
 
@@ -1941,7 +1942,7 @@ int main(int argc, char *argv[]){
       }
 
     }
-    load_global_arrays(1,fl,NULL,xmax,ymax); // Make sure to add new fl[] array to global variables in segment.c
+    load_global_arrays(&images,1,fl,NULL,xmax,ymax); // Make sure to add new fl[] array to global variables in segment.c
                                              // se pasa fl a v1, y despues fl=v1; o sea que fl = fl ?? no entiendo
 
     //Each cell may have wiggled a bit. If the correction option was
@@ -1958,7 +1959,7 @@ int main(int argc, char *argv[]){
 
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));  // mask_mod: reset bf_fl_labels to 0
 
-    add_boundary_points_to_data(NULL); // mask_mod: this is the key call to add boundaries to FL.out images
+    add_boundary_points_to_data(&images,NULL); // mask_mod: this is the key call to add boundaries to FL.out images
 
     //Check for nucleus or vacuole, etc, using third image.
     if ((parameters.third_image_type!=no_third_image)||(fret_image==1)){
@@ -1971,7 +1972,7 @@ int main(int argc, char *argv[]){
 
       //The third_labels[] may be used in calculate_fluorescence...
       //to determine which pixels to ignore.
-      load_global_arrays(3,NULL,third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
+      load_global_arrays(&images,3,NULL,third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
       memset(third_labels,0,(xmax*ymax*sizeof(int)));
 
       //If there is no third image, then we use the top part of the fret
@@ -2104,7 +2105,7 @@ int main(int argc, char *argv[]){
     //fluorescence stuff already.
     //Label each cell in the tiff file with a number
 
-    load_global_arrays(3,NULL,bf_fl_labels,xmax,ymax);  //just in case
+    load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
 
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
@@ -2112,11 +2113,11 @@ int main(int argc, char *argv[]){
 
     // mask_mod:
     if(mask_output>0){
-      add_cell_mask_data(&parameters, NULL, i, fill_interior, label_cells, interior_offset);
+      add_cell_mask_data(&parameters, &images, NULL, i, fill_interior, label_cells, interior_offset);
     }
     else{
-      add_cell_number_to_the_data(&parameters,i);  // its argument is "int i_t"
-      add_boundary_points_to_data(NULL);
+      add_cell_number_to_the_data(&parameters,&images,i);  // its argument is "int i_t"
+      add_boundary_points_to_data(&images,NULL);
     }
 
     if (output_individual_cells==1){
@@ -2163,14 +2164,14 @@ int main(int argc, char *argv[]){
                         recombination_cuts);
 
     //Make output with re-combined data
-    load_global_arrays(3,NULL,bf_fl_labels,xmax,ymax);  //just in case
+    load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 
     if(label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
-      add_cell_number_to_the_data(&parameters,i-1);  // mask_mod: its argument is "int i_t"
+      add_cell_number_to_the_data(&parameters,&images,i-1);  // mask_mod: its argument is "int i_t"
     }
-    add_boundary_points_to_data(NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
+    add_boundary_points_to_data(&images,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
     //Write out the files, next to the bright-field image:
     //images/BF.tif gives images/COMBINE_BF.tif.out.tif (B29, fixed in 1.5.1).
@@ -2215,7 +2216,7 @@ int main(int argc, char *argv[]){
     }
   } else {
     printf("Output file in R format.\n");
-    if(output_cells_single_file(output_basename,append,time_index, out_mask)==0){
+    if(output_cells_single_file(&images,output_basename,append,time_index, out_mask)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   }

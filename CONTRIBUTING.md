@@ -79,7 +79,8 @@ more than 7000 lines, and most functions communicating through global variables.
 header `<module>.h`); the global variables shared by several modules are in
 `src/core/state.c`, and the parameters that do not change during a run are a structure,
 `struct parameters` in `src/core/parameters.h`, passed as `const` to the functions that
-read them. `include/cellid.h` is the public interface of the future library; for
+read them. The images of the current time point and their size are becoming another,
+`struct images` in `src/core/images.h`, module by module. `include/cellid.h` is the public interface of the future library; for
 now it has `cellid_status`, the status that functions return instead of calling `exit()`,
 with the exit codes as values. The Doxygen comments group the functions the same way
 (`@ingroup`; one page per module in the manual):
