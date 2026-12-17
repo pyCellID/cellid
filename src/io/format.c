@@ -74,8 +74,11 @@ End-copyright-notice-for-Libtiff
 
 /****************************************************/
 /**
- * @brief Appends a number to a string, zero-padded so that all numbers up to a
+ * @brief Writes a number into a string, zero-padded so that all numbers up to a
  * maximum have the same width (7 becomes 007 when the maximum is 102).
+ *
+ * It replaces what the string had, although the comment below says it
+ * appends.
  *
  * @ingroup io
  */

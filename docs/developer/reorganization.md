@@ -325,6 +325,7 @@ parameters as a read-only structure, with the two that change (`max_d_over_s_cut
 | Step | Pull request | Checked with |
 | --- | --- | --- |
 | `regions`: its test program, `tests/c/test_regions.c` (four neighbours, strict thresholds, scan order and first pixel (C20), labels, starting points, a region filling the image (B20), size change, unknown criterion) | 1.6.0 | the program, also under the sanitizers: with the stack one place short, as before 1.5.1, AddressSanitizer reports the overflow |
+| `io`: its test program, `tests/c/test_io.c` (zero padding, seconds to hh:mm:ss (B32), the DateTime tag (B10, B11), 16-bit and 8-bit images written and read back, dark and inversion, mask labels (C70, C72), files that cannot be read or written (B29), exposure (C04)). `tests/test_modules.py` links with libtiff and runs each program in a temporary folder. Found: B32, B33 | 1.6.0 | the program, also under the sanitizers; B33 confirmed with AddressSanitizer on a separate program |
 
 ## Not now
 
