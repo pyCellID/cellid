@@ -81,7 +81,7 @@ End-copyright-notice-for-Libtiff
 int save_realign_offset_x[max_cells];
 int save_realign_offset_y[max_cells];
 
-void re_align_cell(const struct images *,struct point *,int *,int *);
+void re_align_cell(const struct images *,const struct overlap_map *,struct point *,int *,int *);
 
 /**********************************************************/
 /**
@@ -99,7 +99,7 @@ void re_align_cell(const struct images *,struct point *,int *,int *);
  *
  * @ingroup corrections
  */
-void align_found_cells_to_fl(const struct images *images,int flag){
+void align_found_cells_to_fl(const struct images *images,struct overlap_map *map,int flag){
 
   int i;
   int itmpx,itmpy;
@@ -152,30 +152,30 @@ void align_found_cells_to_fl(const struct images *images,int flag){
     change=0;//Change will be set if any offset has changed
 
     //Set overlap array with current positions
-    update_overlap_value();
-    overlap_value_save=overlap_value;
+    update_overlap_value(map);
+    overlap_value_save=map->overlap_value;
     for(i=0;i<n_found;i++){
-      fill_overlap_array_with_point_list_offset(interior[i],
+      fill_overlap_array_with_point_list_offset(map,interior[i],
 						offx[i],
 						offy[i]);
     }
     for(i=0;i<n_found;i++){
       //Remove this one from the overlap list
-      overlap_value=0;
-      fill_overlap_array_with_point_list_offset(interior[i],
+      map->overlap_value=0;
+      fill_overlap_array_with_point_list_offset(map,interior[i],
 						offx[i],
 						offy[i]);
-      overlap_value=overlap_value_save;
+      map->overlap_value=overlap_value_save;
       itmpx=offx[i];
       itmpy=offy[i];
       if (flag==0) {
-	       re_align_cell(images,interior[i],(offx+i),(offy+i));
+	       re_align_cell(images,map,interior[i],(offx+i),(offy+i));
       }else{
-	       re_align_cell(images,boundary[i],(offx+i),(offy+i));
+	       re_align_cell(images,map,boundary[i],(offx+i),(offy+i));
       }
       if ((offx[i]!=itmpx)||(offy[i]!=itmpy)) change=1;
       //Add it back
-      fill_overlap_array_with_point_list_offset(interior[i],
+      fill_overlap_array_with_point_list_offset(map,interior[i],
 						offx[i],
 						offy[i]);
     }
@@ -213,7 +213,7 @@ void align_found_cells_to_fl(const struct images *images,int flag){
  *
  * @ingroup corrections
  */
-void re_align_cell(const struct images *images,struct point *p_in,int *offx_out, int *offy_out){
+void re_align_cell(const struct images *images,const struct overlap_map *map,struct point *p_in,int *offx_out, int *offy_out){
 
   //Just look left and right, minimum one pixels steps
   int offx,offy;
@@ -253,7 +253,7 @@ void re_align_cell(const struct images *images,struct point *p_in,int *offx_out,
       iy=(p->j)+offy;
       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	       u=(iy*images->xmax+ix);
-	       if (over[u]!=overlap_value){
+	       if (map->over[u]!=map->overlap_value){
 	         tot+=(images->fl[u]);
 	       }
       }
@@ -273,7 +273,7 @@ void re_align_cell(const struct images *images,struct point *p_in,int *offx_out,
 	     iy=(p->j)+offy;
 	       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	         u=(iy*images->xmax+ix);
-	         if (over[u]!=overlap_value){
+	         if (map->over[u]!=map->overlap_value){
 	           tot+=(images->fl[u]);
 	         }
 	       }
@@ -295,7 +295,7 @@ void re_align_cell(const struct images *images,struct point *p_in,int *offx_out,
       iy=(p->j)+offy;
       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	u=(iy*images->xmax+ix);
-	if (over[u]!=overlap_value){
+	if (map->over[u]!=map->overlap_value){
 	  tot+=(images->fl[u]);
 	}
       }
@@ -315,7 +315,7 @@ void re_align_cell(const struct images *images,struct point *p_in,int *offx_out,
 	iy=(p->j)+offy;
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	  u=(iy*images->xmax+ix);
-	  if (over[u]!=overlap_value){
+	  if (map->over[u]!=map->overlap_value){
 	    tot+=(images->fl[u]);
 	  }
 	}

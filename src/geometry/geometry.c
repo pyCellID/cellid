@@ -547,23 +547,23 @@ int do_segments_intersect(
  *
  * @ingroup geometry
  */
-void update_overlap_value(void){
+void update_overlap_value(struct overlap_map *map){
 
   int u;
 
   //Make it so overlap_value is never 0 and initialize array to be 1.
   //This way 0 can be used to consistently elsewhere to mark bad points
   //or some such thing.
-  if(over==NULL){
-    over=(unsigned char *)malloc(over_array_max*sizeof(unsigned char));
-    overlap_value=1;
-    for(u=0;u<over_array_max;u++) over[u]=overlap_value;
+  if(map->over==NULL){
+    map->over=(unsigned char *)malloc(over_array_max*sizeof(unsigned char));
+    map->overlap_value=1;
+    for(u=0;u<over_array_max;u++) map->over[u]=map->overlap_value;
   }
 
-  overlap_value++;
-  if (overlap_value>overlap_value_max){
-    overlap_value=2;
-    for(u=0;u<over_array_max;u++) over[u]=1; //Reset array
+  map->overlap_value++;
+  if (map->overlap_value>overlap_value_max){
+    map->overlap_value=2;
+    for(u=0;u<over_array_max;u++) map->over[u]=1; //Reset array
 
   }
   return;
@@ -576,7 +576,7 @@ void update_overlap_value(void){
  *
  * @ingroup geometry
  */
-void fill_overlap_array_with_point_list(struct point *begin){
+void fill_overlap_array_with_point_list(struct overlap_map *map,struct point *begin){
 
   int u;
   struct point *r;
@@ -588,7 +588,7 @@ void fill_overlap_array_with_point_list(struct point *begin){
     iy=(r->j);
     if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
       u=(iy*xmax+ix);
-      over[u]=overlap_value;
+      map->over[u]=map->overlap_value;
     }else{
       //printf("u too high!!!! (%i,%i).\n",r->i,r->j);
     }
@@ -605,7 +605,7 @@ void fill_overlap_array_with_point_list(struct point *begin){
  *
  * @ingroup geometry
  */
-void fill_overlap_array_with_point_list_offset(struct point *begin,
+void fill_overlap_array_with_point_list_offset(struct overlap_map *map,struct point *begin,
 					       int offx,
   					       int offy){
 
@@ -619,7 +619,7 @@ void fill_overlap_array_with_point_list_offset(struct point *begin,
     iy=(r->j)+offy;
     if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
       u=(iy*xmax+ix);
-      over[u]=overlap_value;
+      map->over[u]=map->overlap_value;
     }else{
       //printf("u too high!!!! (%i,%i).\n",r->i,r->j);
     }
@@ -636,7 +636,7 @@ void fill_overlap_array_with_point_list_offset(struct point *begin,
  *
  * @ingroup geometry
  */
-int overlap(struct point *begin, int offset_i, int offset_j){
+int overlap(const struct overlap_map *map,struct point *begin, int offset_i, int offset_j){
   //Calculate the intersection of two linked lists of points.
   //The first point should already have been written into the over[] array
   //using fill_overlap_array_with_point_list().
@@ -656,7 +656,7 @@ int overlap(struct point *begin, int offset_i, int offset_j){
     iy=(r->j)+offset_j;
     if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
       u=iy*xmax+ix;
-      if(over[u]==overlap_value) n++;
+      if(map->over[u]==map->overlap_value) n++;
     }else{
       //Can happen without an error if the offsets aren't 0
       //printf("u too high in comparison!!!! (%i,%i,%i).\n",r->i,r->j,u);

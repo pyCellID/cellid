@@ -201,7 +201,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  *
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct point ***boundary_out,struct point ***interior_out){
+int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
 
@@ -945,7 +945,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     }
   }
 
-  remove_overlaps();
+  remove_overlaps(map);
 
   //Take care of FRET stuff comparing bottom and top, etc.
   if ((parameters->image_type==fret_bf_bottom_only)||
@@ -1006,7 +1006,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       for(i=0;i<n_before_fret_copy;i++){
 	//Fill the overlap array in its upper region with cell data from
 	//the lower region so can check for lower/upper overlaps.
-	update_overlap_value();
+	update_overlap_value(map);
 	for(p=interior[i];p!=NULL;p=(p->next)){
 	  tmp=((float)(p->i));
 	  fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
@@ -1015,7 +1015,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	  iy=(p->j)+fret_offy;
 	  if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	    u=(iy*images->xmax+ix);
-	    over[u]=overlap_value;
+	    map->over[u]=map->overlap_value;
 	  }
 	}
 	//Now find best overlap of all the higher cells (note above we can't
@@ -1024,7 +1024,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	k=-1;
 	I_over_U_max=-9999.0;
 	for(j=(n_before_fret_copy+i);j<n_found;j++){
-	  isection=overlap(interior[j],0,0);//Compare jth with ith point
+	  isection=overlap(map,interior[j],0,0);//Compare jth with ith point
 	  uon=n_points[i]+n_points[j]-isection; //union of points
 	  if (uon>0){ //just in case
 	    I_over_U=((float)isection)/((float)uon);
@@ -1115,7 +1115,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     for(i=0;i<n_before_fret_copy;i++){
       //Fill the overlap array in its upper region with cell data from
       //the lower region so can check for lower/upper overlaps.
-      update_overlap_value();
+      update_overlap_value(map);
       for(p=interior[i];p!=NULL;p=(p->next)){
 	tmp=((float)(p->i));
 	fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
@@ -1124,7 +1124,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	iy=(p->j)+fret_offy;
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	  u=(iy*images->xmax+ix);
-	  over[u]=overlap_value;
+	  map->over[u]=map->overlap_value;
 	}
       }
       //Now find best overlap of all the higher cells (note above we can't
@@ -1133,7 +1133,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       k=-1;
       I_over_U_max=-9999.0;
       for(j=(n_before_fret_copy+i);j<n_found;j++){
-	isection=overlap(interior[j],0,0);//Compare jth with ith point
+	isection=overlap(map,interior[j],0,0);//Compare jth with ith point
 	uon=n_points[i]+n_points[j]-isection; //union of points
 	if (uon>0){ //just in case
 	  I_over_U=((float)isection)/((float)uon);
@@ -1606,7 +1606,7 @@ int neighboring_points(const struct images *images,int x, int y, int v){
  *
  * @ingroup segmentation
  */
-void remove_overlaps(void){
+void remove_overlaps(struct overlap_map *map){
   //Compare the interior points of the different cells, and if two cells
   //overlap too much, remove the smaller.
 
@@ -1648,10 +1648,10 @@ void remove_overlaps(void){
     */
 
     //might change when we replace cells.
-    update_overlap_value();
-    fill_overlap_array_with_point_list(istart);
+    update_overlap_value(map);
+    fill_overlap_array_with_point_list(map,istart);
     for(j=i+1;j<n_found;j++){
-      isection=overlap(interior[j],0,0);//Compare jth with ith point
+      isection=overlap(map,interior[j],0,0);//Compare jth with ith point
 
       if(isection>0){
        	if(n_points[i]<n_points[j]){
