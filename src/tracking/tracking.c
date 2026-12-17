@@ -76,6 +76,7 @@ End-copyright-notice-for-Libtiff
 #include "core/state.h"
 #include "geometry/geometry.h"
 #include "core/parameters.h"
+#include "core/images.h"
 #include "tracking.h"
 
 /* Variables moved from segment.c, used only by this module. */
@@ -97,8 +98,8 @@ int next_index=0;
 int total_time=0;
 
 /* Declarations moved from segment.c (used only inside this module). */
-int combine_cells_in_cs_array(int,int,int);
-float diff_fl_prev(int,int); //For calculating offset
+int combine_cells_in_cs_array(const struct images *,int,int,int);
+float diff_fl_prev(const struct images *,int,int); //For calculating offset
 int total_overlap_of_all_cells(int,int);
 
 /*************************************************************/
@@ -120,7 +121,7 @@ int total_overlap_of_all_cells(int,int);
  *
  * @ingroup tracking
  */
-int recombination_check(int i_t0,
+int recombination_check(const struct images *images,int i_t0,
 			                  int n_cuts,
 			                  int *cut_type,
 			                  int *cut_flag,
@@ -290,11 +291,11 @@ int recombination_check(int i_t0,
     for(ptmp=(b0->boundary);ptmp!=NULL;ptmp=(ptmp->next)){
       ix=ptmp->i;
       iy=ptmp->j;
-      if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	u0=iy*xmax+ix;
+      if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	u0=iy*images->xmax+ix;
 	u=u0;
 	over[u]=overlap_value;
-	if ((ix+1)<xmax){
+	if ((ix+1)<images->xmax){
 	  u=u0+1;
 	  over[u]=overlap_value;
 	}
@@ -302,12 +303,12 @@ int recombination_check(int i_t0,
 	  u=u0-1;
 	  over[u]=overlap_value;
 	}
-	if ((iy+1)<ymax){
-	  u=u0+xmax;
+	if ((iy+1)<images->ymax){
+	  u=u0+images->xmax;
 	  over[u]=overlap_value;
 	}
 	if ((iy-1)>=0){
-	  u=u0-xmax;
+	  u=u0-images->xmax;
 	  over[u]=overlap_value;
 	}
       }
@@ -355,13 +356,13 @@ int recombination_check(int i_t0,
 	//Add an extra ring to the boundary
 	overlap_value_save=overlap_value;
 	update_overlap_value();
-	for(ix=0;ix<xmax;ix++){
-	  for(iy=0;iy<ymax;iy++){
-	    u0=iy*xmax+ix;
+	for(ix=0;ix<images->xmax;ix++){
+	  for(iy=0;iy<images->ymax;iy++){
+	    u0=iy*images->xmax+ix;
 	    if (over[u0]==overlap_value_save){
 	      //Add 4 sides
 	      over[u0]=overlap_value;
-	      if ((ix+1)<xmax){
+	      if ((ix+1)<images->xmax){
 		u=u0+1;
 		over[u]=overlap_value;
 	      }
@@ -369,12 +370,12 @@ int recombination_check(int i_t0,
 		u=u0-1;
 		over[u]=overlap_value;
 	      }
-	      if ((iy+1)<ymax){
-		u=u0+xmax;
+	      if ((iy+1)<images->ymax){
+		u=u0+images->xmax;
 		over[u]=overlap_value;
 	      }
 	      if ((iy-1)>=0){
-		u=u0-xmax;
+		u=u0-images->xmax;
 		over[u]=overlap_value;
 	      }
 	    }
@@ -388,7 +389,7 @@ int recombination_check(int i_t0,
     if (max_overlap>overlap_cut){
       printf("Looking to combine %i with %i (%e)\n",
 	           b0->index, cs[k_remove]->index, max_overlap);
-      icombine=combine_cells_in_cs_array(j,k_remove,i_t0);
+      icombine=combine_cells_in_cs_array(images,j,k_remove,i_t0);
       if (icombine==0){ //We totally deleted cell j
 	cs[j]=cs[n_known-1];
 	cell_marker[j]=cell_marker[n_known-1];
@@ -425,7 +426,7 @@ int recombination_check(int i_t0,
  *
  * @ingroup tracking
  */
-int combine_cells_in_cs_array(int i0, int i1, int i_t0){
+int combine_cells_in_cs_array(const struct images *images,int i0, int i1, int i_t0){
   //Take cell cs[i0] and attach it to cs[i1]. Do it all the way back
   //to i_t0. After attaching for each time, delete that cell. If the
   //cell is totally deleted return 0 otherwise return 1;
@@ -508,7 +509,7 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
   for(p1tmp=p1max;p1tmp->next!=p1max;p1tmp=p1tmp->next){
     ix1=p1tmp->i;
     iy1=p1tmp->j;
-    dmin=xmax*ymax+1; //default to something high
+    dmin=images->xmax*images->ymax+1; //default to something high
     for(p0tmp=p0;p0tmp->next!=p0;p0tmp=p0tmp->next){
       dx=(p0tmp->i)-ix1;
       dy=(p0tmp->j)-iy1;
@@ -539,11 +540,11 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
   //Now do the same going the other direction around p1
   p0_b=NULL;
   p1_b=NULL;
-  dmin=xmax*ymax+1;
+  dmin=images->xmax*images->ymax+1;
   for(p1tmp=p1max;p1tmp->prev!=p1max;p1tmp=p1tmp->prev){
     ix1=p1tmp->i;
     iy1=p1tmp->j;
-    dmin=xmax*ymax+1;
+    dmin=images->xmax*images->ymax+1;
     for(p0tmp=p0;p0tmp->next!=p0;p0tmp=p0tmp->next){
       dx=(p0tmp->i)-ix1;
       dy=(p0tmp->j)-iy1;
@@ -700,7 +701,7 @@ int combine_cells_in_cs_array(int i0, int i1, int i_t0){
  *
  * @ingroup tracking
  */
-void next_prev_fl_comparison(){
+void next_prev_fl_comparison(const struct images *images){
   //Collect information by comparing
   //pixel-by-pixel the found cells and the same
   //pixel locations in the previous image.
@@ -728,8 +729,8 @@ void next_prev_fl_comparison(){
   struct point *p;
 
   if (flprev==NULL){
-    flprev=(float *)malloc(xmax_ymax*sizeof(float));
-    cur_prev=(float *)malloc(xmax_ymax*sizeof(float));
+    flprev=(float *)malloc(images->xmax_ymax*sizeof(float));
+    cur_prev=(float *)malloc(images->xmax_ymax*sizeof(float));
   }
   first_cur_prev_comparison++;
   if(first_cur_prev_comparison==1){
@@ -754,24 +755,24 @@ void next_prev_fl_comparison(){
   do{
     offx=i;
     offy=j;
-    sum0=diff_fl_prev(i,j);
-    while((sum1=diff_fl_prev(++i,j))<sum0){ //++i increments before call
+    sum0=diff_fl_prev(images,i,j);
+    while((sum1=diff_fl_prev(images,++i,j))<sum0){ //++i increments before call
       sum0=sum1;
     }
     i--; //Went one too far.
     if (i==offx){ //Didn't move, try other direction
-      while((sum1=diff_fl_prev(--i,j))<sum0){ //++i increments before call
+      while((sum1=diff_fl_prev(images,--i,j))<sum0){ //++i increments before call
 	sum0=sum1;
       }
       i++; //Went one too far.
     }
 
-    while((sum1=diff_fl_prev(i,++j))<sum0){
+    while((sum1=diff_fl_prev(images,i,++j))<sum0){
       sum0=sum1;
     }
     j--; //Went one too far.
     if (j==offy){ //Didn't move, try other direction
-      while((sum1=diff_fl_prev(i,--j))<sum0){
+      while((sum1=diff_fl_prev(images,i,--j))<sum0){
 	sum0=sum1;
       }
       j++; //Went one too far.
@@ -783,21 +784,21 @@ void next_prev_fl_comparison(){
 
   //Now calculate a "significance" of the difference. Ie, calculate
   //delta/sigma pixel by pixel. Assume sigma=sqrt(N1+N2).
-  for(i=0;i<xmax;i++){
-    for(j=0;j<ymax;j++){
+  for(i=0;i<images->xmax;i++){
+    for(j=0;j<images->ymax;j++){
       k=i+offx;
       l=j+offy;
-      if((k<0)||(k>=xmax))k=i;
-      if((l<0)||(l>=ymax))l=j;
+      if((k<0)||(k>=images->xmax))k=i;
+      if((l<0)||(l>=images->ymax))l=j;
       if(j<=2){  //For j==1 (and ~ 2) the images seem to be set to zero
         k=i;
         l=j;
       }
       //4/22/03--Changed this so doesn't divide by sum, but is
       //just difference.
-      u1=(j*xmax+i);
-      u2=(l*xmax+k);
-      cur_prev[u1]=(fl[u2]-flprev[u1]);
+      u1=(j*images->xmax+i);
+      u2=(l*images->xmax+k);
+      cur_prev[u1]=(images->fl[u2]-flprev[u1]);
       //	/((float)sqrt((double)((fl[k][l]+flprev[i][j]))));
     }
   }
@@ -844,8 +845,8 @@ void next_prev_fl_comparison(){
     for(p=interior[n];p!=NULL;p=p->next){
       i=(p->i);
       j=(p->j);
-      if((i>=0)&&(j>=0)&&(i<xmax)&&(j<ymax)){
-	u1=(j*xmax+i);
+      if((i>=0)&&(j>=0)&&(i<images->xmax)&&(j<images->ymax)){
+	u1=(j*images->xmax+i);
 	curprev2=((double)cur_prev[u1]);
 	//curprev2*=curprev2;
 	dtmp1=(((double)i)-mu_x);
@@ -913,8 +914,8 @@ void next_prev_fl_comparison(){
   }
 
  save_current_as_previous:
-  for(i=0;i<xmax_ymax;i++){
-    flprev[i]=fl[i];
+  for(i=0;i<images->xmax_ymax;i++){
+    flprev[i]=images->fl[i];
   }
 
   return;
@@ -927,7 +928,7 @@ void next_prev_fl_comparison(){
  *
  * @ingroup tracking
  */
-float diff_fl_prev(int offx, int offy){
+float diff_fl_prev(const struct images *images,int offx, int offy){
   //Calculate a statistic to look to see if should move images
   //by overall offset. (Comparing two fluorescent images for this
   //purpose....)
@@ -939,14 +940,14 @@ float diff_fl_prev(int offx, int offy){
 
   sum=0.0;
   total=0.0;
-  for(i=2;i<xmax-2;i++){
-    for(j=2;j<ymax-2;j++){
+  for(i=2;i<images->xmax-2;i++){
+    for(j=2;j<images->ymax-2;j++){
       k=i+offx;
       l=j+offy;
-      if((k>=0)&&(k<xmax)&&(l>=0)&&(l<ymax)){
-	u1=(j*xmax+i);
-	u2=(l*xmax+k);
-        tmp=(fl[u2]-flprev[u1]);
+      if((k>=0)&&(k<images->xmax)&&(l>=0)&&(l<images->ymax)){
+	u1=(j*images->xmax+i);
+	u2=(l*images->xmax+k);
+        tmp=(images->fl[u2]-flprev[u1]);
         sum+=(tmp*tmp);
         total+=1.0;
       }
