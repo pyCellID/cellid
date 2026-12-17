@@ -1806,7 +1806,7 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(i_last_find_cell_call,
+        recombination_check(&images,i_last_find_cell_call,
                             n_recomb_cuts,
                             recombination_cuts_type,
                             recombination_cuts_flag,
@@ -2013,7 +2013,7 @@ int main(int argc, char *argv[]){
     background_level(&images,i);  //Calculate mode of fl[] array of pixels not
                           //included in any found cell
 
-    next_prev_fl_comparison();  //Collect information by comparing
+    next_prev_fl_comparison(&images);  //Collect information by comparing
                                 //pixel-by-pixel the found cells and the same
                                 //pixel locations in the previous image.
 
@@ -2157,7 +2157,7 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (do_recombination==1){
 
-    recombination_check(i_last_find_cell_call,
+    recombination_check(&images,i_last_find_cell_call,
                         n_recomb_cuts,
                         recombination_cuts_type,
                         recombination_cuts_flag,
