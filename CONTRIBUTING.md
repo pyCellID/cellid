@@ -73,10 +73,12 @@ A major release is expected to change it; patch and minor releases are not.
 
 ## Code organization
 
-The C code is the one of Cell-ID 1.5.0: 14 files, one of them (`segment.c`) with more than
-7000 lines, and most functions communicating through global variables. The documentation
-already groups the functions by **module** (`@ingroup` in the Doxygen comments; one page per
-module in the manual):
+The C code comes from Cell-ID 1.5.0, where it was 14 files, one of them (`segment.c`) with
+more than 7000 lines, and most functions communicating through global variables. Since
+1.6.0 it is organized in one folder per **module** under `src/` (`src/<module>/`, with its
+header `<module>.h`); the global variables shared by several modules are in
+`src/core/state.c`. The Doxygen comments group the functions the same way (`@ingroup`; one
+page per module in the manual):
 
 | Module | Responsibility |
 | --- | --- |

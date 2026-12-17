@@ -13,6 +13,11 @@
  */
 void check_mem(void);
 
+/* Declared in segment.h, never defined. */
+int calculate_fluorescence(void);
+float circumference_squared_over_area(int);
+float integrate_data_along_cell_boundary(struct point *);
+
 /* From segment.c and segment.h */
 void sort_list_by_fl(struct point *);
 struct point *fix_spirals(struct point *);

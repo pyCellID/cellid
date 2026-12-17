@@ -53,6 +53,9 @@ stopped at the second time point and now give results (B31).
 - The shared state moved to `src/core/`: the global variables that several modules use and
   `load_global_arrays()`, which reserves them (now `state.c`), and their declarations
   (`segment.h`, now `state.h`).
+- Module `segmentation`: what was left of `segment.c`, moved whole to
+  `src/segmentation/segmentation.c`, with its header `segmentation.h`. This completes the
+  first stage of the reorganization: every function is in its module's folder.
 
 ### Fixed
 

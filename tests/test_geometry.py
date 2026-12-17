@@ -52,7 +52,7 @@ def test_cells_touching_the_image_edge_are_discarded(run):
 def test_regions_under_75_pixels_are_never_found(run):
     """find_cells() drops bright regions under 75 pixels before applying
     min_pixels_per_cell, so a lower min_pixels_per_cell has no effect.
-    (smallest_white_area is hard-coded in src/segment.c.)
+    (smallest_white_area is hard-coded in src/segmentation/segmentation.c.)
     """
     cells, shape = synth.grid("circle", 3, 40, size=4.5, seed=2)  # about 64 pixels each
     parameters = dict(runner.DEFAULT_PARAMETERS, min_pixels_per_cell=30)

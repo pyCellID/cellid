@@ -1,7 +1,9 @@
 # Cell-ID behaviour catalogue {#behavior}
 
 What Cell-ID (`src/`, version 1.5.1) actually does, as established by reading the code and by the
-test suite. It is the working base for the final documentation: every statement here is
+test suite. File names are those of 1.5.1; since 1.6.0 the code is in one folder per
+module, and `segment.c` is `src/segmentation/segmentation.c` (see "Reorganizing the code by
+module" in the developer guide for where each function went). It is the working base for the final documentation: every statement here is
 backed by evidence, and most of them by a test.
 
 ## How to use and maintain this catalogue

@@ -9,11 +9,11 @@ library. **Results do not change**: the test suite, the golden references and th
 sanitizers check every step, and `out_all` stays what 1.5.1 writes, within the tolerance of
 the golden references (bug fixes apart, each with its catalogue entry).
 
-## Where the code is today
+## Where the code was (1.5.1)
 
-`src/` holds the files of Cell-ID 1.5.0: 16,766 lines in 14 `.c` and 19 `.h` files.
-`segment.c` alone has 8,773 lines and functions of seven modules. The modules exist only in
-the Doxygen comments (`@ingroup`, one page per module in the manual):
+Before the reorganization, `src/` held the files of Cell-ID 1.5.0: 16,766 lines in 14 `.c` and 19 `.h` files.
+`segment.c` alone had 8,773 lines and functions of seven modules. The modules existed only
+in the Doxygen comments (`@ingroup`, one page per module in the manual):
 
 | Module | Functions | Files today |
 | --- | --- | --- |
@@ -264,6 +264,7 @@ rewrite is small and has its own tests.
 | `measurements`: `fl_dist.c` to `src/measurements/`; `internal_structure()`, `background_level()` and `calculate_fluorescence_with_r_info()` from `segment.c` to `src/measurements/measurements.c`, with the two variables only they use (`back_cur`, `p_nuclear_center`); one header, `measurements.h`, replaces `fl_dist.h` | 1.6.0 | `make check-moved`: every function that stays has the same code |
 | `geometry`: `fft.c`, `fft_stats.c` and `complex.h` to `src/geometry/`; 18 functions from `segment.c` to `src/geometry/geometry.c`, `find_interior_points()` among them (its `@ingroup` changes from segmentation to geometry, as decided); one header, `geometry.h`, replaces `fft.h` and `fft_stats.h`. Move with the module: the pool of points (`struct point_mem`, `mem_blocks`, `pmem_cur`, `pmem_start`, `next_block`), the radii by angle (`r_vs_theta`), the Gaussian integral table, `over_array_max` | 1.6.0 | `make check-moved`, with gcc's analyses across functions turned off: every function that stays has the same code, and the 23 moved too |
 | `core`, shared state: the 88 variables of `segment.c` used by other modules or reserved by `load_global_arrays()`, and that function, to `src/core/state.c`; `segment.h` renamed `src/core/state.h` (`git mv`). The line `float cut,cut_high,cut_low,mid;` is split: `mid`, used only by `calculate_cut()`, stays in `segment.c`. Done before `segmentation`, so that `segment.c` can then be moved whole and keep its history | 1.6.0 | `make check-moved` (gcc's code before optimization): the 107 functions have the same code |
+| `segmentation`: what was left of `segment.c` (its 6 functions, `find_cells()` among them, and the variables only they use) moved whole to `src/segmentation/segmentation.c` (`git mv`, so `git log --follow` keeps the history); its two public functions declared in `segmentation.h`. Three declarations of `segment.h` for functions that were never defined go to `legacy.h`. **Stage 1 is complete** | 1.6.0 | `make check-moved`: the 107 functions have the same code; the object file is the same as `segment.o` but for the file name it records |
 
 The build compiles `src/*.c` and `src/*/*.c` with `-Isrc`, so a moved file keeps its
 `#include` lines; Doxygen reads `src/` recursively.
