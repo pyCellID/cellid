@@ -151,6 +151,24 @@ int neighboring_points(int, int, int);
 
 /*************************************************************/
 /**
+ * @brief copy_cell_for_split_regions(), ending Cell-ID with exit code 9 on
+ * error, as it did until 1.6.0.
+ *
+ * Transitional: find_cells() cannot return a status yet; it will in stage 2
+ * of docs/developer/reorganization.md, and this function will go.
+ *
+ * @ingroup segmentation
+ */
+static struct point *copy_cell_or_exit(struct point *p_in, int flag){
+  struct point *p_out;
+  if (copy_cell_for_split_regions(p_in,flag,&p_out)!=CELLID_OK){
+    exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
+  }
+  return p_out;
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -944,9 +962,9 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
     n_before_fret_copy=n_found;
     for(i=0;i<n_before_fret_copy;i++){
       if (image_type==fret_bf_bottom_only){ //bottom to top
-	boundary[n_found]=copy_cell_for_split_regions(boundary[i],0);
+	boundary[n_found]=copy_cell_or_exit(boundary[i],0);
       }else{ //top to bottom
-	boundary[n_found]=copy_cell_for_split_regions(boundary[i],1);
+	boundary[n_found]=copy_cell_or_exit(boundary[i],1);
       }
       interior[n_found]=find_interior_points(boundary[n_found]);
       //Number of interior points might be slightly different than
@@ -1180,13 +1198,13 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
 	if (j>=n_before_fret_copy){
 	  //The cell copy will be from i (which is lower) to j (which
 	  //is upper)
-	  boundary[j]=copy_cell_for_split_regions(boundary[i],0);
+	  boundary[j]=copy_cell_or_exit(boundary[i],0);
 	  fret_copy_type[i]=0; //This cell was the original
 	  fret_copy_type[j]=1; //This cell was a copy.
 	}else{
 	  //The cell copy will be from k (not i) (which is upper) to
 	  //j (which is lower)
-	  boundary[j]=copy_cell_for_split_regions(boundary[k],1);
+	  boundary[j]=copy_cell_or_exit(boundary[k],1);
 	  fret_copy_type[k]=0; //This cell was the original
 	  fret_copy_type[j]=1; //This cell was a copy.
 	}
@@ -1266,7 +1284,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
 	i++; //Must increment since we moved all cells up one
 	//Put the new lower cell at the location n_before_fret_copy
 	j=n_before_fret_copy;
-	boundary[j]=copy_cell_for_split_regions(boundary[i],1);
+	boundary[j]=copy_cell_or_exit(boundary[i],1);
 	interior[j]=find_interior_points(boundary[j]);
 	fret_copy_type[i]=0; //This cell is the original
 	fret_copy_type[j]=1; //This cell is a copy

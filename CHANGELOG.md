@@ -56,6 +56,9 @@ stopped at the second time point and now give results (B31).
 - Module `segmentation`: what was left of `segment.c`, moved whole to
   `src/segmentation/segmentation.c`, with its header `segmentation.h`. This completes the
   first stage of the reorganization: every function is in its module's folder.
+- Module `fret` no longer ends the program: its two internal errors return a status,
+  `cellid_status` (new `include/cellid.h`, whose values are the exit codes), and `cell`
+  still ends with exit code 9. Neither error can happen with images of 200 rows or more.
 
 ### Fixed
 
@@ -81,6 +84,8 @@ stopped at the second time point and now give results (B31).
 - Test program of module `io` (`tests/c/test_io.c`): dates and times, TIFF images written
   and read back, exposure. The module tests are linked with libtiff and run in a
   temporary folder. Two bugs found and documented (B32, B33).
+- Test program of module `fret` (`tests/c/test_fret.c`), compiled with `regions`. One bug
+  found and documented (B34).
 - `SECURITY.md`: what counts as a vulnerability, how to report it privately, and which
   versions get fixes.
 - First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the

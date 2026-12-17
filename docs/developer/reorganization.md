@@ -135,6 +135,8 @@ fixed; state lives with the module that changes it.
 
 ## The public interface (`include/cellid.h`)
 
+The file exists since 1.6.0, with `cellid_status` only (see "Errors and memory").
+
 Use cases first, the interface after (Bloch 2006). In order of priority:
 
 1. **The whole run**, as `cell` does today. By far the most used: the first version of
@@ -326,6 +328,7 @@ parameters as a read-only structure, with the two that change (`max_d_over_s_cut
 | --- | --- | --- |
 | `regions`: its test program, `tests/c/test_regions.c` (four neighbours, strict thresholds, scan order and first pixel (C20), labels, starting points, a region filling the image (B20), size change, unknown criterion) | 1.6.0 | the program, also under the sanitizers: with the stack one place short, as before 1.5.1, AddressSanitizer reports the overflow |
 | `io`: its test program, `tests/c/test_io.c` (zero padding, seconds to hh:mm:ss (B32), the DateTime tag (B10, B11), 16-bit and 8-bit images written and read back, dark and inversion, mask labels (C70, C72), files that cannot be read or written (B29), exposure (C04)). `tests/test_modules.py` links with libtiff and runs each program in a temporary folder. Found: B32, B33 | 1.6.0 | the program, also under the sanitizers; B33 confirmed with AddressSanitizer on a separate program |
+| `fret`: its two `exit(9)` become a returned `cellid_status`, defined in `include/cellid.h` (the build adds `-Iinclude`). `find_split_regions()` and `copy_cell_for_split_regions()` return the status and give their result through an argument; on error they free what they reserved. `main()` returns the status as the exit code; `find_cells()` cannot return one yet, so `copy_cell_or_exit()` in `segmentation.c` keeps its `exit(9)` until stage 2 reaches segmentation. An unknown flag of `copy_cell_for_split_regions()` (no caller passes one) is now an error instead of a silent NULL. Neither error can happen today: the copied list always has a point, and the middle region cannot be at row 0 with 200 rows or more; with fewer, the function writes outside its array first (B34). Test program `tests/c/test_fret.c` (split regions, copying a contour both ways, no contour, unknown flag), compiled with `regions` | 1.6.0 | `make check-moved`: 103 functions the same; the four changed (`main`, `find_cells`, `find_split_regions`, `copy_cell_for_split_regions`) differ only where intended, `find_cells` only in the five calls; the program, also under the sanitizers and without leaks |
 
 ## Not now
 

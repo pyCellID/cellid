@@ -85,11 +85,19 @@ float fret_mx,fret_my,fret_bx,fret_by;
  * @brief Copies a contour from one half of a split image to the other, using
  * the offset of calculate_split_offset().
  *
+ * @param p_in   The contour.
+ * @param flag   0 from the bottom half to the top one, 1 from the top to the
+ *               bottom.
+ * @param p_out  Receives the copy; NULL when p_in is NULL or on error.
+ * @return CELLID_OK; CELLID_ERR_INTERNAL for an unknown flag or a broken list
+ *         (until 1.6.0 the second one ended Cell-ID with exit code 9).
+ *
  * @ingroup fret
  */
-struct point *copy_cell_for_split_regions(
+cellid_status copy_cell_for_split_regions(
 					  struct point *p_in,
-					  int flag){
+					  int flag,
+					  struct point **p_out){
 
   struct point *ptmp;
   struct point *p;
@@ -101,7 +109,8 @@ struct point *copy_cell_for_split_regions(
   //Assume fret_bx, etc, already calculated. Use them to move pixel
   //list by linear offset function.
 
-  if (p_in==NULL) return NULL;
+  *p_out=NULL;
+  if (p_in==NULL) return CELLID_OK;
 
   p_return=point_malloc();
   p_return->prev=NULL;
@@ -133,7 +142,9 @@ struct point *copy_cell_for_split_regions(
 
   }else{
     //Unknown flag type
-    return NULL;
+    printf("Unknown flag %i in copy_cell_for_split_regions().\n",flag);
+    point_free(p_return);
+    return CELLID_ERR_INTERNAL;
   }
 
   //One too many points, free last
@@ -141,9 +152,11 @@ struct point *copy_cell_for_split_regions(
     (ptmp->prev)->next=NULL;
   }else{
     printf("Pointer screw-up in copy_cell_for_split_regions().\n");
-    exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
+    point_free(ptmp);
+    return CELLID_ERR_INTERNAL;  // Was exit(9) until 1.6.0 (M18; 0 until 1.5.0)
   }
   point_free(ptmp); //One too many points
 
-  return p_return;
+  *p_out=p_return;
+  return CELLID_OK;
 }

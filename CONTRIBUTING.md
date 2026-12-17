@@ -77,8 +77,10 @@ The C code comes from Cell-ID 1.5.0, where it was 14 files, one of them (`segmen
 more than 7000 lines, and most functions communicating through global variables. Since
 1.6.0 it is organized in one folder per **module** under `src/` (`src/<module>/`, with its
 header `<module>.h`); the global variables shared by several modules are in
-`src/core/state.c`. The Doxygen comments group the functions the same way (`@ingroup`; one
-page per module in the manual):
+`src/core/state.c`. `include/cellid.h` is the public interface of the future library; for
+now it has `cellid_status`, the status that functions return instead of calling `exit()`,
+with the exit codes as values. The Doxygen comments group the functions the same way
+(`@ingroup`; one page per module in the manual):
 
 | Module | Responsibility |
 | --- | --- |
@@ -271,16 +273,18 @@ run as a rough reference.
 
 ### Tests of a module
 
-`tests/c/test_<module>.c` is a C program compiled together with `src/<module>/*.c` only, so
-it also checks that the module needs nothing else to link. It builds small inputs by hand,
+`tests/c/test_<module>.c` is a C program compiled together with `src/<module>/*.c` only, and
+the modules it uses (`DEPENDENCIES` in `tests/test_modules.py`), so it also checks that the
+module needs nothing else to link. A function of another module can be replaced by a simple
+version in the program itself (`test_fret.c` defines `point_malloc()`). It builds small inputs by hand,
 calls the module's functions and prints one line per check (`ok` or `FAIL`), returning 1
 if any check fails. No test library: a `check()` function of a few lines is enough.
 `tests/test_modules.py` compiles each program with `$CC` and `$CELLID_TEST_CFLAGS` (plus
 `-ffp-contract=off`, `$CPPFLAGS`, `$LDFLAGS` and the libraries of Cell-ID, as the Makefile)
 and runs it in a temporary folder, where it can write files; `make sanitize` compiles them
-with the sanitizers. A module gets its program when its
-data come through arguments (stage 2 of docs/developer/reorganization.md). The code follows
-`.clang-format` (`make format-check`).
+with the sanitizers. A module gets its program when its data come through arguments (stage
+2 of docs/developer/reorganization.md). The code follows `.clang-format`
+(`make format-check`).
 
 ### Writing a new test
 

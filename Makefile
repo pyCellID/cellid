@@ -34,7 +34,7 @@ cell: $(OBJ)
 	$(CC) $(CFLAGS) $(FP_FLAGS) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
 src/%.o: src/%.c
-	$(CC) -Isrc $(CPPFLAGS) $(CFLAGS) $(FP_FLAGS) -c -o $@ $<
+	$(CC) -Iinclude -Isrc $(CPPFLAGS) $(CFLAGS) $(FP_FLAGS) -c -o $@ $<
 
 PYTHON ?= python3
 
@@ -44,7 +44,7 @@ test: cell
 # Line coverage of src/ by the test suite (needs gcovr: pip install --group coverage)
 coverage:
 	mkdir -p build-cov
-	$(CC) -O0 -g --coverage -w -Isrc $(FP_FLAGS) -o build-cov/cell $(SRC) $(LDLIBS)
+	$(CC) -O0 -g --coverage -w -Iinclude -Isrc $(FP_FLAGS) -o build-cov/cell $(SRC) $(LDLIBS)
 	find build-cov -name '*.gcda' -delete
 	CELLID_BIN=build-cov/cell $(PYTHON) -m pytest -q
 	gcovr --root . --filter src/ --object-directory build-cov \
@@ -56,7 +56,7 @@ coverage:
 # error or undefined behaviour stops Cell-ID and fails the test that ran it.
 sanitize:
 	mkdir -p build-asan
-	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w -Isrc $(FP_FLAGS) \
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w -Iinclude -Isrc $(FP_FLAGS) \
 	    -o build-asan/cell $(SRC) $(LDLIBS)
 	CELLID_BIN=build-asan/cell ASAN_OPTIONS=detect_leaks=0 \
 	    CELLID_TEST_CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
@@ -111,7 +111,7 @@ check-moved:
 	$(PYTHON) tests/check_functions_unchanged.py $(BASE)
 
 # New code only: src/ is the original Cell-ID code and keeps its own format
-FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c tests/c/*.c)
+FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c tests/c/*.c include/*.h)
 format-check:
 	clang-format --dry-run --Werror $(FORMAT_FILES)
 
