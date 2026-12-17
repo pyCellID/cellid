@@ -77,6 +77,7 @@ End-copyright-notice-for-Libtiff
 #include "core/state.h"
 #include "segmentation/segmentation.h"  // struct found_cells
 #include "measurements/measurements.h"  // struct time_background
+#include "tracking/tracking.h"  // struct cell_history
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "core/parameters.h"
@@ -93,7 +94,7 @@ struct point *mask_mod_interior;
  *
  * @ingroup output
  */
-int output_individual_cells_to_file(int i_t,
+int output_individual_cells_to_file(const struct cell_history *tracked,int i_t,
 				    char *basefile,
 				    float *input_data,
 				    int xmax_data,
@@ -125,8 +126,8 @@ int output_individual_cells_to_file(int i_t,
   output_data=(float *)malloc(xmax_out*ymax_out*sizeof(float));
   output_labels=(int *)malloc(xmax_out*ymax_out*sizeof(int));
 
-  for(i=0;i<n_known;i++){
-    b=cs[i]; //cs[] points to most recently added cell
+  for(i=0;i<tracked->n_known;i++){
+    b=tracked->cs[i]; //cs[] points to most recently added cell
     if(b->i_time==i_t){
       //Write number i at position (b->x,b->y)
       //      printf("Adding number %i at (%e,%e).\n",b->index,b->x,b->y);
@@ -220,7 +221,7 @@ int output_individual_cells_to_file(int i_t,
  *
  * @ingroup output
  */
-void add_cell_number_to_the_data(const struct parameters *parameters,const struct images *images,int i_t){
+void add_cell_number_to_the_data(const struct parameters *parameters,const struct images *images,const struct cell_history *tracked,int i_t){
   //Loop over the list of known cells and add to the data a number label
   //based on the cells location in the known list.  Only do those cells
   //that were found during iteration i_t.
@@ -238,8 +239,8 @@ void add_cell_number_to_the_data(const struct parameters *parameters,const struc
   }
 
   count=0;
-  for(i=0;i<n_known;i++){
-    b=cs[i]; // the last element in the cs[] cell list points to most recently added cell
+  for(i=0;i<tracked->n_known;i++){
+    b=tracked->cs[i]; // the last element in the cs[] cell list points to most recently added cell
     if(b->i_time==i_t){
       //Write number i at position (b->x,b->y)
       //     printf("Adding number %i at (%e,%e).\n",b->index,b->x,b->y);
@@ -282,7 +283,7 @@ void add_cell_number_to_the_data(const struct parameters *parameters,const struc
  *
  * @ingroup output
  */
-int output_cells_single_file(const struct images *images,const struct found_cells *cells,const struct time_background *background,char *basename, char *append, int *time_index, int out_mask){
+int output_cells_single_file(const struct images *images,const struct found_cells *cells,const struct time_background *background,struct cell_history *tracked,char *basename, char *append, int *time_index, int out_mask){
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
   printf("\noutput_cells_single_file: initializing...\n");
@@ -331,24 +332,24 @@ int output_cells_single_file(const struct images *images,const struct found_cell
 
   //First sort the cs[] list based on how many timepoints are in each
   //of the linked lists (ie, how many nodes in each linked list).
-  for(i=0;i<(n_known-1);i++){
-    b=cs[i];
+  for(i=0;i<(tracked->n_known-1);i++){
+    b=tracked->cs[i];
     time1=0;
     while((b->prev)!=NULL){
       b=b->prev;
       time1++;
     }
-    for(j=i+1;j<n_known;j++){
-      b=cs[j];
+    for(j=i+1;j<tracked->n_known;j++){
+      b=tracked->cs[j];
       time2=0;
       while((b->prev)!=NULL){
 	      b=b->prev;
 	      time2++;
       }
       if(time2>time1){
-	      b=cs[i];
-	      cs[i]=cs[j];
-	      cs[j]=b;
+	      b=tracked->cs[i];
+	      tracked->cs[i]=tracked->cs[j];
+	      tracked->cs[j]=b;
 	      time1=time2;
       }
     }
@@ -454,8 +455,8 @@ int output_cells_single_file(const struct images *images,const struct found_cell
     //  bnew->boundary=boundary[i];
 
 
-  for(i=0;i<n_known;i++){
-    b=cs[i];
+  for(i=0;i<tracked->n_known;i++){
+    b=tracked->cs[i];
     time1=1;
 
     while(b->prev!=NULL){
@@ -709,7 +710,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
  *
  * @ingroup output
  */
-int output_cells(const struct found_cells *cells,const struct time_background *background,char *basename, char *append, int *time_index){
+int output_cells(const struct found_cells *cells,const struct time_background *background,struct cell_history *tracked,char *basename, char *append, int *time_index){
 
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
@@ -743,24 +744,24 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
 
   //First sort the cs[] list based on how many timepoints are in each
   //of the linked lists (ie, how many nodes in each linked list).
-  for(i=0;i<(n_known-1);i++){
-    b=cs[i];
+  for(i=0;i<(tracked->n_known-1);i++){
+    b=tracked->cs[i];
     time1=0;
     while((b->prev)!=NULL){
       b=b->prev;
       time1++;
     }
-    for(j=i+1;j<n_known;j++){
-      b=cs[j];
+    for(j=i+1;j<tracked->n_known;j++){
+      b=tracked->cs[j];
       time2=0;
       while((b->prev)!=NULL){
 	b=b->prev;
 	time2++;
       }
       if(time2>time1){
-	b=cs[i];
-	cs[i]=cs[j];
-	cs[j]=b;
+	b=tracked->cs[i];
+	tracked->cs[i]=tracked->cs[j];
+	tracked->cs[j]=b;
 	time1=time2;
       }
     }
@@ -817,8 +818,8 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
     return 0;
   }
 
-  for(i=0;i<n_known;i++){
-    b=cs[i];
+  for(i=0;i<tracked->n_known;i++){
+    b=tracked->cs[i];
     time1=1;
 
     while(b->prev!=NULL){
@@ -1118,7 +1119,7 @@ void add_points_to_data(const struct images *images,struct point *p_start, int c
  *
  * @ingroup output
  */
-void add_cell_mask_data(const struct parameters *parameters, const struct images *images, struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
+void add_cell_mask_data(const struct parameters *parameters, const struct images *images, const struct cell_history *tracked, struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
 	// mask_mod: this is a modification of the "add_boundary_points_to_data" function.
 	// Instead of simply adding the boundaries with a flat intensity value, this
 	// function adds both boundaries and (optionall) interior points, with
@@ -1138,16 +1139,16 @@ void add_cell_mask_data(const struct parameters *parameters, const struct images
 														 					// offset between interior and boundary points.
 														 					// If changed here, also change the interior_offset_threshold
 														 					// definition in read_tiff_masks in Rcell2!
-	interior_offset=(n_known/interior_offset_threshold+2)*interior_offset_threshold*interior_offset;
+	interior_offset=(tracked->n_known/interior_offset_threshold+2)*interior_offset_threshold*interior_offset;
 
 	//Add boundary points for border list p_in.
   //if p_in==NULL then do all n_known borders.
   //add found_border to d[] array in appropriate place.
 
-	if(label_cells==1) add_cell_number_to_the_data(parameters,images,i_t);
+	if(label_cells==1) add_cell_number_to_the_data(parameters,images,tracked,i_t);
 
-  for(i=0;i<n_known;i++){ //Loop over all cells
-    cellblob=cs[i]; 			// cs is defined above as "struct blob *cs[max_cells];"
+  for(i=0;i<tracked->n_known;i++){ //Loop over all cells
+    cellblob=tracked->cs[i]; 			// cs is defined above as "struct blob *cs[max_cells];"
                     			// therefore cs is a list of "blob" objects, each representing a cell's data
                     			// defined below as cs[n_known]=bnew;
     if(cellblob->i_time==i_t){

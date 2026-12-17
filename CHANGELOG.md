@@ -82,6 +82,8 @@ stopped at the second time point and now give results (B31).
   structure, `struct found_cells`, instead of global variables.
 - The background of each time point is a structure, `struct time_background`, instead of
   global variables.
+- The cells followed over time (`cs`, `n_known`) are a structure, `struct cell_history`,
+  instead of global variables: no data of the cells is a global variable any more.
 
 ### Fixed
 

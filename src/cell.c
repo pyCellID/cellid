@@ -121,6 +121,8 @@ static struct cell_shape shape;
 static struct found_cells cells;
 //The background of each time point (measurements/measurements.h).
 static struct time_background background;
+//The cells followed over time (tracking/tracking.h).
+static struct cell_history tracked;
 
 /**
  * @brief Reads a whole decimal number, with nothing after it.
@@ -1820,7 +1822,7 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(&images,&map,&cells,&background,i_last_find_cell_call,
+        recombination_check(&images,&map,&cells,&background,&tracked,i_last_find_cell_call,
                             n_recomb_cuts,
                             recombination_cuts_type,
                             recombination_cuts_flag,
@@ -1834,7 +1836,7 @@ int main(int argc, char *argv[]){
           memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
 
           if(label_cells==1){                  // mask_mod
-            add_cell_number_to_the_data(&parameters,&images,i-1);  // its argument is "int i_t", maybe its the "time"
+            add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // its argument is "int i_t", maybe its the "time"
           }
           add_boundary_points_to_data(&images,&cells,NULL);   // only executed for enabled do_recombination (default disabled)
 
@@ -1941,7 +1943,7 @@ int main(int argc, char *argv[]){
       //been added to the list yet).
 
       if(out_mask!=1){                           // mask_mod: this must be messing up the TSV output
-      	free_pixels_from_earlier_time_points();  // mask_mod: disabled on mask output option
+      	free_pixels_from_earlier_time_points(&tracked);  // mask_mod: disabled on mask output option
       }
     }
 
@@ -2037,7 +2039,7 @@ int main(int argc, char *argv[]){
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
     dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
-    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,i,dt,flag[i]);
+    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,&tracked,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
     //E.g. if this is the 2nd time we've seen this flag value,
@@ -2052,7 +2054,7 @@ int main(int argc, char *argv[]){
       if (output_individual_cells==1){
           strcpy(line,"cells/");
           strcat(line,fluor_files[i]);
-          if(output_individual_cells_to_file(i,line,fl,xmax,ymax,0,8,0,mask_output)==0){
+          if(output_individual_cells_to_file(&tracked,i,line,fl,xmax,ymax,0,8,0,mask_output)==0){
             printf("Couldn't output individual to tif file %s.\n",line);
           }
       }
@@ -2078,7 +2080,7 @@ int main(int argc, char *argv[]){
     if (output_individual_cells==1){
         strcpy(line,"cells/");
         strcat(line,third_files[third_cur]);
-        if(output_individual_cells_to_file(i,
+        if(output_individual_cells_to_file(&tracked,i,
                                            line,
                                            third_image,
                                            xmax,
@@ -2127,10 +2129,10 @@ int main(int argc, char *argv[]){
 
     // mask_mod:
     if(mask_output>0){
-      add_cell_mask_data(&parameters, &images, NULL, i, fill_interior, label_cells, interior_offset);
+      add_cell_mask_data(&parameters, &images, &tracked, NULL, i, fill_interior, label_cells, interior_offset);
     }
     else{
-      add_cell_number_to_the_data(&parameters,&images,i);  // its argument is "int i_t"
+      add_cell_number_to_the_data(&parameters,&images,&tracked,i);  // its argument is "int i_t"
       add_boundary_points_to_data(&images,&cells,NULL);
     }
 
@@ -2138,7 +2140,7 @@ int main(int argc, char *argv[]){
       //Write out the files
       strcpy(line,"cells/");
       strcat(line,phase_files[j_cur]);
-      if(output_individual_cells_to_file(i,line,bf,xmax,ymax,0,8,0,mask_output)==0){
+      if(output_individual_cells_to_file(&tracked,i,line,bf,xmax,ymax,0,8,0,mask_output)==0){
         printf("Couldn't output individual to tif file %s.\n",line);
       }
     }
@@ -2171,7 +2173,7 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (do_recombination==1){
 
-    recombination_check(&images,&map,&cells,&background,i_last_find_cell_call,
+    recombination_check(&images,&map,&cells,&background,&tracked,i_last_find_cell_call,
                         n_recomb_cuts,
                         recombination_cuts_type,
                         recombination_cuts_flag,
@@ -2183,7 +2185,7 @@ int main(int argc, char *argv[]){
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 
     if(label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
-      add_cell_number_to_the_data(&parameters,&images,i-1);  // mask_mod: its argument is "int i_t"
+      add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // mask_mod: its argument is "int i_t"
     }
     add_boundary_points_to_data(&images,&cells,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
@@ -2225,12 +2227,12 @@ int main(int argc, char *argv[]){
 
   if(paw_output==1){
     printf("Output file in PAW format.\n");
-    if(output_cells(&cells,&background,output_basename,append,time_index)==0){
+    if(output_cells(&cells,&background,&tracked,output_basename,append,time_index)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   } else {
     printf("Output file in R format.\n");
-    if(output_cells_single_file(&images,&cells,&background,output_basename,append,time_index, out_mask)==0){
+    if(output_cells_single_file(&images,&cells,&background,&tracked,output_basename,append,time_index, out_mask)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   }
