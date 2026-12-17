@@ -109,6 +109,10 @@ float *flat_cors=NULL;
 //against the known cells or just to use the previous values.
 int new_phase=0;
 
+//What measurements measures in the cells of the current image. Static, not a
+//local variable of main(): it is about 30 MB (measurements/measurements.h).
+static struct cell_fluorescence cell_fl;
+
 /**
  * @brief Reads a whole decimal number, with nothing after it.
  *
@@ -1984,18 +1988,18 @@ int main(int argc, char *argv[]){
           recalculate_internal=1; //Always re-do if not using a third image
       }
       if(nuclear_fret_lower==0){
-          internal_structure(&parameters,&images,0,1); //Use lower part for fret image
+          internal_structure(&parameters,&images,&cell_fl,0,1); //Use lower part for fret image
       }else{
-          internal_structure(&parameters,&images,1,1); //Use upper part for fret image
+          internal_structure(&parameters,&images,&cell_fl,1,1); //Use upper part for fret image
       }
     }else{
       //do internal_structure() always using FL image
 
       recalculate_internal=1; //Re-do search for centers
       if (force_nucleus_in_center==1){
-          internal_structure(&parameters,&images,0,0);
+          internal_structure(&parameters,&images,&cell_fl,0,0);
       }else{
-          internal_structure(&parameters,&images,0,1);
+          internal_structure(&parameters,&images,&cell_fl,0,1);
       }
 
     }
@@ -2008,7 +2012,7 @@ int main(int argc, char *argv[]){
     //Note that the third_labels[] arrays gets sent to calculate_flu...
     //through the load_global_arrays() subroutine.
 
-    calculate_fluorescence_with_r_info(&images);
+    calculate_fluorescence_with_r_info(&images,&cell_fl);
 
     background_level(&images,i);  //Calculate mode of fl[] array of pixels not
                           //included in any found cell
@@ -2023,7 +2027,7 @@ int main(int argc, char *argv[]){
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
     dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
-    update_list_of_found_cells(&parameters,i,dt,flag[i]);
+    update_list_of_found_cells(&parameters,&cell_fl,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
     //E.g. if this is the 2nd time we've seen this flag value,

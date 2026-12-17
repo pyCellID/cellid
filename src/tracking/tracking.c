@@ -77,6 +77,7 @@ End-copyright-notice-for-Libtiff
 #include "geometry/geometry.h"
 #include "core/parameters.h"
 #include "core/images.h"
+#include "measurements/measurements.h"
 #include "tracking.h"
 
 /* Variables moved from segment.c, used only by this module. */
@@ -981,7 +982,7 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
@@ -1125,8 +1126,8 @@ void update_list_of_found_cells(const struct parameters *parameters,int i_t, int
   total_area[i_t]=0.0;
   total_fluorescence[i_t]=0.0;
   for(i=0;i<n_found;i++){
-    total_fluorescence[i_t]+=fluorescence[i];
-    area=cell_area[i];
+    total_fluorescence[i_t]+=cell_fl->fluorescence[i];
+    area=cell_fl->cell_area[i];
     total_area[i_t]+=area;
 
     //Create a new "blob" pointer to put this cell data in.  Below we'll
@@ -1150,7 +1151,7 @@ void update_list_of_found_cells(const struct parameters *parameters,int i_t, int
     bnew->minor_axis_length1=minor_axis1[i];
     bnew->major_axis_length2=major_axis2[i];
     bnew->minor_axis_length2=minor_axis2[i];
-    bnew->fluor=fluorescence[i];
+    bnew->fluor=cell_fl->fluorescence[i];
     bnew->i_time=i_t;
     bnew->flag=flag;
     bnew->secs=secs;
@@ -1174,36 +1175,36 @@ void update_list_of_found_cells(const struct parameters *parameters,int i_t, int
     bnew->interior=interior[i];
     bnew->boundary=boundary[i];
 
-		bnew->x_nucleus=x_nucl[i]; //V1.4.5
-		bnew->y_nucleus=y_nucl[i];
+		bnew->x_nucleus=cell_fl->x_nucl[i]; //V1.4.5
+		bnew->y_nucleus=cell_fl->y_nucl[i];
 
     bnew->fft_stat=fft_stat[i];
-    bnew->vacuole_area=vacuole_area[i];
-    bnew->vacuole_fl=vacuole_fl[i];
-    bnew->area_nucleus1=area_nucleus[i][0];
-    bnew->area_nucleus2=area_nucleus[i][1];
-    bnew->area_nucleus3=area_nucleus[i][2];
-    bnew->area_nucleus4=area_nucleus[i][3];
-    bnew->area_nucleus5=area_nucleus[i][4];
-    bnew->area_nucleus6=area_nucleus[i][5];
+    bnew->vacuole_area=cell_fl->vacuole_area[i];
+    bnew->vacuole_fl=cell_fl->vacuole_fl[i];
+    bnew->area_nucleus1=cell_fl->area_nucleus[i][0];
+    bnew->area_nucleus2=cell_fl->area_nucleus[i][1];
+    bnew->area_nucleus3=cell_fl->area_nucleus[i][2];
+    bnew->area_nucleus4=cell_fl->area_nucleus[i][3];
+    bnew->area_nucleus5=cell_fl->area_nucleus[i][4];
+    bnew->area_nucleus6=cell_fl->area_nucleus[i][5];
     //    bnew->area_nucleus7=area_nucleus[i][6];
     //    bnew->area_nucleus8=area_nucleus[i][7];
 
 		//V1.4 TODO
-    bnew->fl_nucleus1=fl_nucleus[i][0];
-    bnew->fl_nucleus2=fl_nucleus[i][1];
-    bnew->fl_nucleus3=fl_nucleus[i][2];
-    bnew->fl_nucleus4=fl_nucleus[i][3];
-    bnew->fl_nucleus5=fl_nucleus[i][4];
-    bnew->fl_nucleus6=fl_nucleus[i][5];
+    bnew->fl_nucleus1=cell_fl->fl_nucleus[i][0];
+    bnew->fl_nucleus2=cell_fl->fl_nucleus[i][1];
+    bnew->fl_nucleus3=cell_fl->fl_nucleus[i][2];
+    bnew->fl_nucleus4=cell_fl->fl_nucleus[i][3];
+    bnew->fl_nucleus5=cell_fl->fl_nucleus[i][4];
+    bnew->fl_nucleus6=cell_fl->fl_nucleus[i][5];
     //    bnew->fl_nucleus7=fl_nucleus[i][6];
     //    bnew->fl_nucleus8=fl_nucleus[i][7];
-    bnew->fl_nucleus_from_search1=fl_nucleus_from_search[i][0];
-    bnew->fl_nucleus_from_search2=fl_nucleus_from_search[i][1];
-    bnew->fl_nucleus_from_search3=fl_nucleus_from_search[i][2];
-    bnew->fl_nucleus_from_search4=fl_nucleus_from_search[i][3];
-    bnew->fl_nucleus_from_search5=fl_nucleus_from_search[i][4];
-    bnew->fl_nucleus_from_search6=fl_nucleus_from_search[i][5];
+    bnew->fl_nucleus_from_search1=cell_fl->fl_nucleus_from_search[i][0];
+    bnew->fl_nucleus_from_search2=cell_fl->fl_nucleus_from_search[i][1];
+    bnew->fl_nucleus_from_search3=cell_fl->fl_nucleus_from_search[i][2];
+    bnew->fl_nucleus_from_search4=cell_fl->fl_nucleus_from_search[i][3];
+    bnew->fl_nucleus_from_search5=cell_fl->fl_nucleus_from_search[i][4];
+    bnew->fl_nucleus_from_search6=cell_fl->fl_nucleus_from_search[i][5];
     //    bnew->fl_nucleus_from_search7=fl_nucleus_from_search[i][6];
     //    bnew->fl_nucleus_from_search8=fl_nucleus_from_search[i][7];
 
@@ -1216,22 +1217,22 @@ void update_list_of_found_cells(const struct parameters *parameters,int i_t, int
     bnew->neg_sig_mean_r=neg_sig_mean_r[i];
     bnew->neg_sig_rms_r=neg_sig_rms_r[i];
     //Stuff related to changing radius by different pixels
-    bnew->area_p1=cell_area_p1[i];
-    bnew->area_m1=cell_area_m1[i];
-    bnew->area_m2=cell_area_m2[i];
-    bnew->area_m3=cell_area_m3[i];
-    bnew->fluor_p1=fluorescence_p1[i];
-    bnew->fluor_m1=fluorescence_m1[i];
-    bnew->fluor_m2=fluorescence_m2[i];
-    bnew->fluor_m3=fluorescence_m3[i];
+    bnew->area_p1=cell_fl->cell_area_p1[i];
+    bnew->area_m1=cell_fl->cell_area_m1[i];
+    bnew->area_m2=cell_fl->cell_area_m2[i];
+    bnew->area_m3=cell_fl->cell_area_m3[i];
+    bnew->fluor_p1=cell_fl->fluorescence_p1[i];
+    bnew->fluor_m1=cell_fl->fluorescence_m1[i];
+    bnew->fluor_m2=cell_fl->fluorescence_m2[i];
+    bnew->fluor_m3=cell_fl->fluorescence_m3[i];
 
     //Some local background stuff
-    bnew->back_p5=back_p5[i];
-    bnew->pixels_back_p5=pixels_back_p5[i];
-    bnew->pixels_total_p5=pixels_total_p5[i];
-    bnew->back_phalfminor=back_phalfminor[i];
-    bnew->pixels_back_phalfminor=pixels_back_phalfminor[i];
-    bnew->pixels_total_phalfminor=pixels_total_phalfminor[i];
+    bnew->back_p5=cell_fl->back_p5[i];
+    bnew->pixels_back_p5=cell_fl->pixels_back_p5[i];
+    bnew->pixels_total_p5=cell_fl->pixels_total_p5[i];
+    bnew->back_phalfminor=cell_fl->back_phalfminor[i];
+    bnew->pixels_back_phalfminor=cell_fl->pixels_back_phalfminor[i];
+    bnew->pixels_total_phalfminor=cell_fl->pixels_total_phalfminor[i];
 
     //Find cell in known list that is closest.
     id_fret=9999;

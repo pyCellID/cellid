@@ -6,6 +6,7 @@
 #include "core/images.h"
 
 void free_pixels_from_earlier_time_points();
-void update_list_of_found_cells(const struct parameters *,int,int,int);
+struct cell_fluorescence;  // measurements/measurements.h
+void update_list_of_found_cells(const struct parameters *,const struct cell_fluorescence *,int,int,int);
 void next_prev_fl_comparison(const struct images *);
 int recombination_check(const struct images *,int,int,int *,int *,float *);

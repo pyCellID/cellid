@@ -124,15 +124,9 @@ struct point *interior_m3[max_cells];
 
 
 
-//For "local background correction"
+//For "local background correction" (the values are in struct cell_fluorescence)
 struct point *boundary_p5[max_cells];
-float back_p5[max_cells];
-float pixels_back_p5[max_cells];
-float pixels_total_p5[max_cells];
 struct point *boundary_phalfminor[max_cells];
-float back_phalfminor[max_cells];
-float pixels_back_phalfminor[max_cells];
-float pixels_total_phalfminor[max_cells];
 
 float mean_x[max_cells],mean_y[max_cells];
 
@@ -151,25 +145,8 @@ float circumference[max_cells];
 float major_axis1[max_cells],minor_axis1[max_cells];
 float major_axis2[max_cells],minor_axis2[max_cells];
 int n_points[max_cells];
-float fluorescence[max_cells];
-float fluorescence_p1[max_cells];
-float fluorescence_m1[max_cells];
-float fluorescence_m2[max_cells];
-float fluorescence_m3[max_cells];
-
-float vacuole_area[max_cells];
-float vacuole_fl[max_cells];
-float cell_area[max_cells];
-float cell_area_p1[max_cells];
-float cell_area_m1[max_cells];
-float cell_area_m2[max_cells];
-float cell_area_m3[max_cells];
-int x_nucl[max_cells];
-int y_nucl[max_cells];
-
-float fl_nucleus[max_cells][nucleus_distribution_types];
-float area_nucleus[max_cells][nucleus_distribution_types];
-float fl_nucleus_from_search[max_cells][nucleus_distribution_types];
+//Fluorescence, areas, nucleus, vacuole and local background of each cell:
+//struct cell_fluorescence (measurements/measurements.h).
 int fret_copy_type[max_cells];
 
 int n_found=0;
