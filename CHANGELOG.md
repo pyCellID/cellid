@@ -66,7 +66,8 @@ stopped at the second time point and now give results (B31).
 - The images of the current time point and their size start to be passed as a structure,
   `struct images` (`src/core/images.h`), filled by `load_global_arrays()`: modules
   `output`, `measurements`, `tracking`, `corrections` and `segmentation` read it instead of
-  the global variables; only `geometry` still reads the global size.
+  the global variables. The global `d` and `third_image` are removed; the size stays for
+  `geometry`, and `c` and `fl` for two functions of `legacy` (M16).
 
 ### Fixed
 
