@@ -127,3 +127,25 @@ def test_z_option_writes_the_time_of_the_first_image(run, scene):
     by_list = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], extra_args=("-z",))
     assert (by_time.workdir / "time_of_t0.txt").read_text().strip() == str(10 * 3600 + 5)
     assert (by_list.workdir / "time_of_t0.txt").read_text().strip() == "0"
+
+
+def test_flat_without_time_stops_when_pairing_by_time(run, scene):
+    """Characterization (C06, Q08): when pairing by time, a flat image (-F)
+    without acquisition time stops Cell-ID with exit code 5; bright-field and
+    fluorescence images without it only get a line in the log. With
+    bf_fl_mapping list no time is read, and the same flat is used."""
+    shape, bf = scene
+    fl = synth.flat(shape, 1000)
+    t1 = D(2026, 11, 27, 10, 0)
+    images = {
+        "BF_t1.tif": stamped(bf, t1),
+        "YFP_t1.tif": stamped(fl, t1 + dt.timedelta(seconds=5)),
+        "YFP_flat.tif": synth.flat(shape, 10000),
+    }
+    flat = {"text_files": {"flat.txt": "YFP_flat.tif\n"}, "extra_args": ("-F", "flat.txt")}
+    by_time = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], parameters=TIME_PARAMETERS, **flat)
+    by_list = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], **flat)
+    assert by_time.returncode == 5
+    assert "Couldn't get date and time for YFP_flat.tif." in by_time.log
+    assert by_list.returncode == 0, by_list.log
+    assert "Correcting with should-be-flat image YFP_flat.tif" in by_list.log

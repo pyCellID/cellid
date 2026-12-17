@@ -111,6 +111,7 @@ The exit code says how the run ended (C06):
 | 2 | The parameters file has errors; the log lists them, with their lines |
 | 3 | The lists have different lengths: `-b` and `-f`, or `-g` and `-f` |
 | 4 | An image cannot be opened: missing, not a TIFF, or a path with a space |
+| 5 | A flat image (`-F`) has no acquisition time, when images are paired by time (the default `bf_fl_mapping`); with `bf_fl_mapping list` the time is not read |
 | 6 | Images of different sizes |
 | 7 | A file cannot be opened: the parameters file, a missing `-b` or `-f`, or the folder of `-o` does not exist |
 | 8 | A list is beyond Cell-ID's limits or is not a list: more than 1000 images, a name longer than 499 characters, or an image given instead of a list; also an `-o` name longer than 499 characters |
