@@ -75,6 +75,7 @@ End-copyright-notice-for-Libtiff
 #include <inttypes.h>  // PRIiPTR, as in segment.c
 
 #include "core/state.h"
+#include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry.h"
 
 /* Copies of constants of segment.c, with the same text: fft.c has its own
@@ -120,7 +121,7 @@ double max_gaussian_integral=5.0;
  *
  * @ingroup geometry
  */
-void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape){
+void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,struct found_cells *cells){
 
   int i,j;
   float r_save[n_points_r_vs_theta];
@@ -131,9 +132,9 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape)
 
 
 
-  for(i=0;i<n_found;i++){
-    shape->fft_stat[i]=((float)(FFT_ratio(boundary[i])));
-    r_vs_theta_from_boundary(boundary[i]);
+  for(i=0;i<cells->n_found;i++){
+    shape->fft_stat[i]=((float)(FFT_ratio(cells->boundary[i])));
+    r_vs_theta_from_boundary(cells->boundary[i]);
 
     for(j=0;j<n_points_r_vs_theta;j++){
       r_save[j]=r_vs_theta[j];
@@ -159,46 +160,46 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape)
     //here since those are saved in the struct blob pointer lists for
     //each cell and if you free them here those pointers will end up
     //pointing to garbage.
-    point_list_free(boundary_p1[i]);
-    point_list_free(interior_p1[i]);
-    point_list_free(boundary_m1[i]);
-    point_list_free(interior_m1[i]);
-    point_list_free(boundary_m2[i]);
-    point_list_free(interior_m2[i]);
-    point_list_free(boundary_m3[i]);
-    point_list_free(interior_m3[i]);
-    point_list_free(boundary_p5[i]);
-    point_list_free(boundary_phalfminor[i]);
+    point_list_free(cells->boundary_p1[i]);
+    point_list_free(cells->interior_p1[i]);
+    point_list_free(cells->boundary_m1[i]);
+    point_list_free(cells->interior_m1[i]);
+    point_list_free(cells->boundary_m2[i]);
+    point_list_free(cells->interior_m2[i]);
+    point_list_free(cells->boundary_m3[i]);
+    point_list_free(cells->interior_m3[i]);
+    point_list_free(cells->boundary_p5[i]);
+    point_list_free(cells->boundary_phalfminor[i]);
 
-    boundary_p1[i]=boundary_from_r_vs_theta();
-    interior_p1[i]=find_interior_points(boundary_p1[i]);
+    cells->boundary_p1[i]=boundary_from_r_vs_theta();
+    cells->interior_p1[i]=find_interior_points(cells->boundary_p1[i]);
 
     //Minus 1
     for(j=0;j<n_points_r_vs_theta;j++){
       r_vs_theta[j]=(r_save[j]-1.0);
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
-    boundary_m1[i]=boundary_from_r_vs_theta();
-    interior_m1[i]=find_interior_points(boundary_m1[i]);
+    cells->boundary_m1[i]=boundary_from_r_vs_theta();
+    cells->interior_m1[i]=find_interior_points(cells->boundary_m1[i]);
 
     //Minus 2
     for(j=0;j<n_points_r_vs_theta;j++){
       r_vs_theta[j]=(r_save[j]-2.0);
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
-    boundary_m2[i]=boundary_from_r_vs_theta();
-    interior_m2[i]=find_interior_points(boundary_m2[i]);
+    cells->boundary_m2[i]=boundary_from_r_vs_theta();
+    cells->interior_m2[i]=find_interior_points(cells->boundary_m2[i]);
 
     //Minus 3
     for(j=0;j<n_points_r_vs_theta;j++){
       r_vs_theta[j]=(r_save[j]-3.0);
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
-    boundary_m3[i]=boundary_from_r_vs_theta();
-    interior_m3[i]=find_interior_points(boundary_m3[i]);
+    cells->boundary_m3[i]=boundary_from_r_vs_theta();
+    cells->interior_m3[i]=find_interior_points(cells->boundary_m3[i]);
 
     //Calculate volume and some other parameters
-    calculate_volume(interior[i],boundary[i],
+    calculate_volume(cells->interior[i],cells->boundary[i],
 		     (shape->vol_sphere+i),
 		     (shape->vol_cone+i),
 		     (shape->vol_eff_1+i),
@@ -209,7 +210,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape)
 		     (shape->vol_eff_6+i)
 		     );
     //Re-calculate volume at r+1 to get surface area
-    calculate_volume(interior_p1[i],boundary_p1[i],
+    calculate_volume(cells->interior_p1[i],cells->boundary_p1[i],
 		     (shape->surface_area+i),
 		     &tmp,
 		     &tmp,
@@ -226,23 +227,23 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape)
     for(j=0;j<n_points_r_vs_theta;j++){
       r_vs_theta[j]=(r_save[j]+5.0);
     }
-    boundary_p5[i]=boundary_from_r_vs_theta();
+    cells->boundary_p5[i]=boundary_from_r_vs_theta();
 
     //Plus minor/2
     tmp1=(shape->minor_axis1[i])/2.0;
     for(j=0;j<n_points_r_vs_theta;j++){
       r_vs_theta[j]=(r_save[j]+tmp1);
     }
-    boundary_phalfminor[i]=boundary_from_r_vs_theta();
+    cells->boundary_phalfminor[i]=boundary_from_r_vs_theta();
   }
 
 
   //Calculate mean_x and mean_y of interior points
-  for(i=0;i<n_found;i++){
+  for(i=0;i<cells->n_found;i++){
     n_p=0;
     tmp_x=0.0;
     tmp_y=0.0;
-    for(p=interior[i];p!=NULL;p=p->next){
+    for(p=cells->interior[i];p!=NULL;p=p->next){
       tmp_x+=( (float)(p->i) );
       tmp_y+=( (float)(p->j) );
       n_p++;
@@ -259,7 +260,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape)
 
   //output_data_to_tif_file("test.tif",atest,xmax,ymax,NULL,0,16,0,"");
 
-  printf("\nTotal this time=%i.\n",n_found);
+  printf("\nTotal this time=%i.\n",cells->n_found);
 
   //Test-test-test-test-asg-test-asg-test
   //for(i=0;i<xmax;i++){

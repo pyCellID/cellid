@@ -127,4 +127,5 @@ int calculate_volume(struct point *,struct point *,
 		     float *,float *,
 		     float *,float *);
 float integrate_gaussian_from_0_to_x(float,float);
-void calculate_global_stats_from_interior_and_boundary(struct cell_shape *);
+struct found_cells;  // segmentation/segmentation.h
+void calculate_global_stats_from_interior_and_boundary(struct cell_shape *,struct found_cells *);

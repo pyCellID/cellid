@@ -74,6 +74,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 
 #include "core/state.h"
+#include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry/geometry.h"
 #include "core/parameters.h"
 #include "core/images.h"
@@ -99,9 +100,9 @@ int next_index=0;
 int total_time=0;
 
 /* Declarations moved from segment.c (used only inside this module). */
-int combine_cells_in_cs_array(const struct images *,int,int,int);
+int combine_cells_in_cs_array(const struct images *,struct found_cells *,int,int,int);
 float diff_fl_prev(const struct images *,int,int); //For calculating offset
-int total_overlap_of_all_cells(const struct overlap_map *,int,int);
+int total_overlap_of_all_cells(const struct overlap_map *,const struct found_cells *,int,int);
 
 /*************************************************************/
 /**
@@ -122,7 +123,7 @@ int total_overlap_of_all_cells(const struct overlap_map *,int,int);
  *
  * @ingroup tracking
  */
-int recombination_check(const struct images *images,struct overlap_map *map,int i_t0,
+int recombination_check(const struct images *images,struct overlap_map *map,struct found_cells *cells,int i_t0,
 			                  int n_cuts,
 			                  int *cut_type,
 			                  int *cut_flag,
@@ -390,7 +391,7 @@ int recombination_check(const struct images *images,struct overlap_map *map,int 
     if (max_overlap>overlap_cut){
       printf("Looking to combine %i with %i (%e)\n",
 	           b0->index, cs[k_remove]->index, max_overlap);
-      icombine=combine_cells_in_cs_array(images,j,k_remove,i_t0);
+      icombine=combine_cells_in_cs_array(images,cells,j,k_remove,i_t0);
       if (icombine==0){ //We totally deleted cell j
 	cs[j]=cs[n_known-1];
 	cell_marker[j]=cell_marker[n_known-1];
@@ -427,7 +428,7 @@ int recombination_check(const struct images *images,struct overlap_map *map,int 
  *
  * @ingroup tracking
  */
-int combine_cells_in_cs_array(const struct images *images,int i0, int i1, int i_t0){
+int combine_cells_in_cs_array(const struct images *images,struct found_cells *cells,int i0, int i1, int i_t0){
   //Take cell cs[i0] and attach it to cs[i1]. Do it all the way back
   //to i_t0. After attaching for each time, delete that cell. If the
   //cell is totally deleted return 0 otherwise return 1;
@@ -630,7 +631,7 @@ int combine_cells_in_cs_array(const struct images *images,int i0, int i1, int i_
   //because we might be outputting the cells later.
   ix1=-1;
   iy1=-1;
-  for(i=0;i<n_found;i++){
+  for(i=0;i<cells->n_found;i++){
     if (location_in_cs_array[i]==i0)ix1=i;
     if (location_in_cs_array[i]==i1)iy1=i;
   }
@@ -642,10 +643,10 @@ int combine_cells_in_cs_array(const struct images *images,int i0, int i1, int i_
   //point_list_free(boundary[ix1]);
   //point_list_free(interior[iy1]);
   //point_list_free(boundary[iy1]);
-  boundary[iy1]=p1;
-  interior[iy1]=p1tmp;
-  boundary[ix1]=NULL;
-  interior[iy1]=NULL;
+  cells->boundary[iy1]=p1;
+  cells->interior[iy1]=p1tmp;
+  cells->boundary[ix1]=NULL;
+  cells->interior[iy1]=NULL;
 
   //Now loop over all the previous blobs in linked list
   do{
@@ -702,7 +703,7 @@ int combine_cells_in_cs_array(const struct images *images,int i0, int i1, int i_
  *
  * @ingroup tracking
  */
-void next_prev_fl_comparison(const struct images *images,const struct cell_shape *shape){
+void next_prev_fl_comparison(const struct images *images,const struct cell_shape *shape,const struct found_cells *cells){
   //Collect information by comparing
   //pixel-by-pixel the found cells and the same
   //pixel locations in the previous image.
@@ -735,7 +736,7 @@ void next_prev_fl_comparison(const struct images *images,const struct cell_shape
   }
   first_cur_prev_comparison++;
   if(first_cur_prev_comparison==1){
-    for(i=0;i<n_found;i++){
+    for(i=0;i<cells->n_found;i++){
       //Set all statistics we would have calculated here to -1.0
       pos_sig_mean_x[i]=0.0;
       pos_sig_mean_y[i]=0.0;
@@ -828,7 +829,7 @@ void next_prev_fl_comparison(const struct images *images,const struct cell_shape
 
   //Use the new "significance" plot to calculate some statistics for
   //each cell we found.
-  for(n=0;n<n_found;n++){ //Loop over all the cells
+  for(n=0;n<cells->n_found;n++){ //Loop over all the cells
 
     mu_x=((double)shape->mean_x[n]);
     mu_y=((double)shape->mean_y[n]);
@@ -843,7 +844,7 @@ void next_prev_fl_comparison(const struct images *images,const struct cell_shape
     neg_rms_r=0.0;
     tot_pos=0.0;
     tot_neg=0.0;
-    for(p=interior[n];p!=NULL;p=p->next){
+    for(p=cells->interior[n];p!=NULL;p=p->next){
       i=(p->i);
       j=(p->j);
       if((i>=0)&&(j>=0)&&(i<images->xmax)&&(j<images->ymax)){
@@ -982,7 +983,7 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
@@ -1015,7 +1016,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
   int add_new_cell;
   float area;
 
-  printf("Number found: %i\n",n_found);
+  printf("Number found: %i\n",cells->n_found);
 
   total_time++; //Keep track of how many pictures we've checked
   loop_total=n_known;
@@ -1063,7 +1064,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	      for(tmp_i=-250;tmp_i<250;tmp_i+=10){
 	        //printf("%i: (%i,%i)=%i.\n",tmp_i,offset_i,offset_j,current_total);
 	        for(tmp_j=-250;tmp_j<250;tmp_j+=10){
-	          if((j=total_overlap_of_all_cells(map,tmp_i,tmp_j))>current_total){
+	          if((j=total_overlap_of_all_cells(map,cells,tmp_i,tmp_j))>current_total){
 	            current_total=j;
 	            offset_i=tmp_i;
 	            offset_j=tmp_j;
@@ -1079,28 +1080,28 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	    offset_i=tmp_i;
 	    offset_j=tmp_j;
 	    while(
-	          (isection=total_overlap_of_all_cells(map,tmp_i+1,tmp_j))>
+	          (isection=total_overlap_of_all_cells(map,cells,tmp_i+1,tmp_j))>
 	          current_total ){
 	      current_total=isection;
 	      tmp_i++;
 	    }
 	    if(tmp_i==offset_i){ //Didn't gain anything going right, check left
 	      while(
-	    	(isection=total_overlap_of_all_cells(map,tmp_i-1,tmp_j))>
+	    	(isection=total_overlap_of_all_cells(map,cells,tmp_i-1,tmp_j))>
 	    	current_total ){
 	        current_total=isection;
 	        tmp_i--;
 	      }
 	    }
 	    while(
-	          (isection=total_overlap_of_all_cells(map,tmp_i,tmp_j+1))>
+	          (isection=total_overlap_of_all_cells(map,cells,tmp_i,tmp_j+1))>
 	          current_total ){
 	      current_total=isection;
 	      tmp_j++;
 	    }
 	    if(tmp_j==offset_j){ //Didn't gain anything going right, check left
 	      while(
-	    	(isection=total_overlap_of_all_cells(map,tmp_i,tmp_j-1))>
+	    	(isection=total_overlap_of_all_cells(map,cells,tmp_i,tmp_j-1))>
 	    	current_total ){
 	        current_total=isection;
 	        tmp_j--;
@@ -1125,7 +1126,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 
   total_area[i_t]=0.0;
   total_fluorescence[i_t]=0.0;
-  for(i=0;i<n_found;i++){
+  for(i=0;i<cells->n_found;i++){
     total_fluorescence[i_t]+=cell_fl->fluorescence[i];
     area=cell_fl->cell_area[i];
     total_area[i_t]+=area;
@@ -1158,22 +1159,22 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
     //Make area negative if we have a fret image and the cell we found
     //is a copy of another.
     bnew->a=area;
-    bnew->n=n_points[i]; //is area in pixle units (without any requirements
+    bnew->n=cells->n_points[i]; //is area in pixle units (without any requirements
     //that data be in the image or anything else). bnew->a is the actual
     //number of pixels used in the fluorescence sum calculation.
-    if (have_fret_image==1){
-      if(fret_copy_type[i]==1){
+    if (cells->have_fret_image==1){
+      if(cells->fret_copy_type[i]==1){
 	      bnew->a=(-(bnew->a));
 	      bnew->n=(-(bnew->n));
-      }else if(fret_copy_type[i]<-1){
+      }else if(cells->fret_copy_type[i]<-1){
 	      printf("The %ith cell in the current image isn't marked",i);
 	      printf("whether it's an original or a copy.\n");
 	      fflush(stdout);
 	      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
       }
     }
-    bnew->interior=interior[i];
-    bnew->boundary=boundary[i];
+    bnew->interior=cells->interior[i];
+    bnew->boundary=cells->boundary[i];
 
 		bnew->x_nucleus=cell_fl->x_nucl[i]; //V1.4.5
 		bnew->y_nucleus=cell_fl->y_nucl[i];
@@ -1238,7 +1239,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
     id_fret=9999;
     if(new_phase==1){ //This is a new list of cells
       iloc=i;
-      if ((have_fret_image==1)&&(i>=n_before_fret_copy)){
+      if ((cells->have_fret_image==1)&&(i>=cells->n_before_fret_copy)){
 	      //For the FRET image type, only do the comparison for the
 	      //id<fret_offset cells. Since the n_found cells that i is looping
 	      //over all have the id+fret_offset cells in the upper half of the
@@ -1251,7 +1252,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	      //that below, so do nothing here. (Note that this assumes that
 	      //we run over the non-fret_offset cells _first_ in the loop
 	      //i=1,n_found above.)
-	      j=location_in_cs_array[i-n_before_fret_copy];
+	      j=location_in_cs_array[i-cells->n_before_fret_copy];
 	      if (j<0){
 	        free(bnew);
 	        continue; //This cell was skipped
@@ -1272,8 +1273,8 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	      I_over_U_max=-1.0;
 	      //Prepare for calculation over intersection with all known points below
 	      update_overlap_value(map); //Do each cell separately
-	      fill_overlap_array_with_point_list(map,interior[i]);
-	      n_p=n_points[i];
+	      fill_overlap_array_with_point_list(map,cells->interior[i]);
+	      n_p=cells->n_points[i];
 	      /*
 	        area=area_of_cell(boundary[i]);
 	        circ=circumference_of_cell(boundary[i]);
@@ -1299,7 +1300,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	         //cells" below). Copies are matched through id_fret above, not by
 	         //overlap, so skip them here. Until 1.5.1 this stopped Cell-ID
 	         //with exit code 1 at the second time point (B31).
-	         if(have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
+	         if(cells->have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
 	        }
 
 	        if (cs[j]->x<0) continue; //A flag for removing cells
@@ -1376,11 +1377,11 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	      cs[n_known]=bnew;
 	      bnew->prev=NULL;
 	      //bnew->index=n_known+overall_id_offset;
-	      if ((have_fret_image==1)&&(i>=n_before_fret_copy)){
+	      if ((cells->have_fret_image==1)&&(i>=cells->n_before_fret_copy)){
 	        bnew->index=id_fret;
 	      }else{
-	        if ((next_index<fret_offset)||(have_fret_image!=1)||
-	            (i>=n_before_fret_copy)){
+	        if ((next_index<fret_offset)||(cells->have_fret_image!=1)||
+	            (i>=cells->n_before_fret_copy)){
 	          bnew->index=next_index+parameters->overall_id_offset;
 	          next_index++; //Will be different from n_known for fret guys
 	        }else{ //Skip this cell
@@ -1441,14 +1442,14 @@ void free_pixels_from_earlier_time_points(){
  *
  * @ingroup tracking
  */
-int total_overlap_of_all_cells(const struct overlap_map *map,int offset_i, int offset_j){
+int total_overlap_of_all_cells(const struct overlap_map *map,const struct found_cells *cells,int offset_i, int offset_j){
 
   int total;
   int i;
 
   total=0;
-  for(i=0;i<n_found;i++){
-    total += overlap(map,interior[i],offset_i,offset_j);
+  for(i=0;i<cells->n_found;i++){
+    total += overlap(map,cells->interior[i],offset_i,offset_j);
   }
 
   //printf("Current overlap: (%i,%i) gives %i.\n",offset_i,offset_j,total);

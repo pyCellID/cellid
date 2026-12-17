@@ -31,7 +31,8 @@ int mark_distance_from_boundary(struct point *, int);
 float calculate_volume_cone_old(struct point *);
 int get_data_from_text_file(char *);
 void all_free(void);
-void debug_test(int);
+struct found_cells;  // segmentation/segmentation.h
+void debug_test(const struct found_cells *,int);
 
 /* From fl_dist.h */
 void maximum_contiguous_pixels(float *,int,int,

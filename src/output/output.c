@@ -75,6 +75,7 @@ End-copyright-notice-for-Libtiff
 #include <zlib.h>
 
 #include "core/state.h"
+#include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "core/parameters.h"
@@ -280,7 +281,7 @@ void add_cell_number_to_the_data(const struct parameters *parameters,const struc
  *
  * @ingroup output
  */
-int output_cells_single_file(const struct images *images,char *basename, char *append, int *time_index, int out_mask){
+int output_cells_single_file(const struct images *images,const struct found_cells *cells,char *basename, char *append, int *time_index, int out_mask){
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
   printf("\noutput_cells_single_file: initializing...\n");
@@ -487,7 +488,7 @@ int output_cells_single_file(const struct images *images,char *basename, char *a
       fprintf(fp,"%10.6e\t",b->vacuole_area);
       fprintf(fp,"%10.6e\t",b->vacuole_fl);
 
-      if(have_fret_image!=1){ //Don't have fret image
+      if(cells->have_fret_image!=1){ //Don't have fret image
         back=back_pixels[b->i_time];
       }else{
         if((b->index)<fret_offset){ //high y-cells (lower in image)
@@ -707,7 +708,7 @@ int output_cells_single_file(const struct images *images,char *basename, char *a
  *
  * @ingroup output
  */
-int output_cells(char *basename, char *append, int *time_index){
+int output_cells(const struct found_cells *cells,char *basename, char *append, int *time_index){
 
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
@@ -889,7 +890,7 @@ int output_cells(char *basename, char *append, int *time_index){
       //fprintf(fp,"% 10.6e ",total_fluorescence[b->i_time]);
       fprintf(fp,"% 10.6e ",b->vacuole_area);
       fprintf(fp,"% 10.6e ",b->vacuole_fl);
-      if (have_fret_image!=1){ //Don't have fret image
+      if (cells->have_fret_image!=1){ //Don't have fret image
 				back=back_pixels[b->i_time];
       }else{
 				if ((b->index)<fret_offset){ //high y-cells (lower in image)
@@ -991,7 +992,7 @@ int output_cells(char *basename, char *append, int *time_index){
  *
  * @ingroup output
  */
-void add_boundary_points_to_data(const struct images *images,struct point *p_in){
+void add_boundary_points_to_data(const struct images *images,const struct found_cells *cells,struct point *p_in){
 
   struct point *p1;
   struct point *p2;
@@ -1011,10 +1012,10 @@ void add_boundary_points_to_data(const struct images *images,struct point *p_in)
   border=found_border;
   p_start=p_in;
   //for(i=0;i<xmax_ymax;i++)d[i]=0;
-  for(i=0;i<n_found;i++){
+  for(i=0;i<cells->n_found;i++){
 		//count = 0; //mask_mod: uncomment for dashed boundaries
     //calculate_volume_cone_old(interior[i]);
-    if (p_in==NULL)p_start=boundary[i];           // "boundary" definido arriba (l:196) como: struct point *boundary[max_cells];
+    if (p_in==NULL)p_start=cells->boundary[i];           // "boundary" definido arriba (l:196) como: struct point *boundary[max_cells];
                                                   // ese struct point contiene la lista de coordenadas x-y de la boundary
                                                   // ¿Donde se "llena" boundary?
     for(p1=p_start;p1!=NULL;p1=p1->next){
