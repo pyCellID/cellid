@@ -78,6 +78,8 @@ stopped at the second time point and now give results (B31).
 - The map of marked pixels used to compare cells (`over`, `overlap_value`) is a structure,
   `struct overlap_map`, passed to the 15 functions that use it, instead of global
   variables; `legacy` has its own.
+- The cells found in each image (contours, rings, counts and the FRET copies) are a
+  structure, `struct found_cells`, instead of global variables.
 
 ### Fixed
 

@@ -76,6 +76,7 @@ End-copyright-notice-for-Libtiff
 #include <inttypes.h>  // PRIiPTR, as in segment.c
 
 #include "core/state.h"
+#include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry/geometry.h"
 #include "measurements/measurements.h"
 #include "output/output.h"
@@ -268,13 +269,13 @@ return 1;
  *
  * @ingroup legacy
  */
-void debug_test(int flag){
+void debug_test(const struct found_cells *cells,int flag){
 
   printf("Here_debug: %i\n",flag);fflush(stdout);
-  printf("--->%" PRIiPTR "\n", (intptr_t)interior_m1[0]);
-  if (interior_m1[0]!=NULL){
-    printf("----------------: (%i,%i)\n",interior_m1[0]->i,
-	   interior_m1[0]->j);
+  printf("--->%" PRIiPTR "\n", (intptr_t)cells->interior_m1[0]);
+  if (cells->interior_m1[0]!=NULL){
+    printf("----------------: (%i,%i)\n",cells->interior_m1[0]->i,
+	   cells->interior_m1[0]->j);
   }else{
     printf("\n");
   }

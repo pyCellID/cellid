@@ -27,13 +27,9 @@ extern int recalculate_internal;
 
 /* Shared variables (defined in core/state.c) and the constants they need. */
 #include "core/limits.h"  // max_cells, nucleus_distribution_types
-extern int n_found;
-extern struct point *interior[], *interior_m2[], *interior_m3[], *interior_p1[];
-extern struct point *boundary[], *boundary_m1[], *boundary_m2[], *boundary_m3[], *boundary_p1[];
 #define fret_offset 1000
 extern float cut,cut_high,cut_low;
 extern int n_known;
-extern int have_fret_image;
 extern float back_pixels[], back_pixels_1[], back_pixels_2[];
 // Declare the cell "blob"
 struct blob {
@@ -127,13 +123,9 @@ struct blob {
 };
 extern struct blob *cs[];
 #define max_time 50000
-extern int fret_copy_type[], n_points[];
-extern int n_before_fret_copy;
 #define nbins_for_cut_calculation 1000
-extern struct point *boundary_p5[], *boundary_phalfminor[];
 extern float *c;   // only get_data_from_text_file() of legacy uses it (2.0.0, M16)
 extern float *fl;  // only sort_list_by_fl() of legacy reads it (2.0.0, M16)
 extern int xmax,ymax;
 extern int xmax_ymax;
-extern struct point *interior_m1[];
 extern int *work_array;

@@ -73,6 +73,7 @@ End-copyright-notice-for-Libtiff
 #include <math.h>
 
 #include "core/state.h"
+#include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry/geometry.h"
 #include "corrections.h"
 
@@ -99,7 +100,7 @@ void re_align_cell(const struct images *,const struct overlap_map *,struct point
  *
  * @ingroup corrections
  */
-void align_found_cells_to_fl(const struct images *images,struct overlap_map *map,int flag){
+void align_found_cells_to_fl(const struct images *images,struct overlap_map *map,struct found_cells *cells,int flag){
 
   int i;
   int itmpx,itmpy;
@@ -112,19 +113,19 @@ void align_found_cells_to_fl(const struct images *images,struct overlap_map *map
 
   printf("In align\n");fflush(stdout);
   if (flag==1){ //Just re-set the originals and return
-    for(i=0;i<n_found;i++){
+    for(i=0;i<cells->n_found;i++){
       itmpx=(-save_realign_offset_x[i]); //Re-set
       itmpy=(-save_realign_offset_y[i]);
-      point_list_adjust(interior[i],itmpx,itmpy);
-      point_list_adjust(interior_m1[i],itmpx,itmpy);
-      point_list_adjust(interior_m2[i],itmpx,itmpy);
-      point_list_adjust(interior_m3[i],itmpx,itmpy);
-      point_list_adjust(interior_p1[i],itmpx,itmpy);
-      point_list_adjust(boundary[i],itmpx,itmpy);
-      point_list_adjust(boundary_m1[i],itmpx,itmpy);
-      point_list_adjust(boundary_m2[i],itmpx,itmpy);
-      point_list_adjust(boundary_m3[i],itmpx,itmpy);
-      point_list_adjust(boundary_p1[i],itmpx,itmpy);
+      point_list_adjust(cells->interior[i],itmpx,itmpy);
+      point_list_adjust(cells->interior_m1[i],itmpx,itmpy);
+      point_list_adjust(cells->interior_m2[i],itmpx,itmpy);
+      point_list_adjust(cells->interior_m3[i],itmpx,itmpy);
+      point_list_adjust(cells->interior_p1[i],itmpx,itmpy);
+      point_list_adjust(cells->boundary[i],itmpx,itmpy);
+      point_list_adjust(cells->boundary_m1[i],itmpx,itmpy);
+      point_list_adjust(cells->boundary_m2[i],itmpx,itmpy);
+      point_list_adjust(cells->boundary_m3[i],itmpx,itmpy);
+      point_list_adjust(cells->boundary_p1[i],itmpx,itmpy);
     }
 
     return;
@@ -133,7 +134,7 @@ void align_found_cells_to_fl(const struct images *images,struct overlap_map *map
   //For each cell, calculate new set of interior points
 
   //Initialize offsets to 0
-  for(i=0;i<n_found;i++){
+  for(i=0;i<cells->n_found;i++){
     offx[i]=0;
     offy[i]=0;
     save_realign_offset_x[i]=0;
@@ -154,28 +155,28 @@ void align_found_cells_to_fl(const struct images *images,struct overlap_map *map
     //Set overlap array with current positions
     update_overlap_value(map);
     overlap_value_save=map->overlap_value;
-    for(i=0;i<n_found;i++){
-      fill_overlap_array_with_point_list_offset(map,interior[i],
+    for(i=0;i<cells->n_found;i++){
+      fill_overlap_array_with_point_list_offset(map,cells->interior[i],
 						offx[i],
 						offy[i]);
     }
-    for(i=0;i<n_found;i++){
+    for(i=0;i<cells->n_found;i++){
       //Remove this one from the overlap list
       map->overlap_value=0;
-      fill_overlap_array_with_point_list_offset(map,interior[i],
+      fill_overlap_array_with_point_list_offset(map,cells->interior[i],
 						offx[i],
 						offy[i]);
       map->overlap_value=overlap_value_save;
       itmpx=offx[i];
       itmpy=offy[i];
       if (flag==0) {
-	       re_align_cell(images,map,interior[i],(offx+i),(offy+i));
+	       re_align_cell(images,map,cells->interior[i],(offx+i),(offy+i));
       }else{
-	       re_align_cell(images,map,boundary[i],(offx+i),(offy+i));
+	       re_align_cell(images,map,cells->boundary[i],(offx+i),(offy+i));
       }
       if ((offx[i]!=itmpx)||(offy[i]!=itmpy)) change=1;
       //Add it back
-      fill_overlap_array_with_point_list_offset(map,interior[i],
+      fill_overlap_array_with_point_list_offset(map,cells->interior[i],
 						offx[i],
 						offy[i]);
     }
@@ -184,21 +185,21 @@ void align_found_cells_to_fl(const struct images *images,struct overlap_map *map
   //Done with re-alignment
   //Save the offsets for returning to original, and
   //adjust all lists with the offset
-  for(i=0;i<n_found;i++){
+  for(i=0;i<cells->n_found;i++){
     save_realign_offset_x[i]=offx[i];
     save_realign_offset_y[i]=offy[i];
     itmpx=offx[i];
     itmpy=offy[i];
-    point_list_adjust(interior[i],itmpx,itmpy);
-    point_list_adjust(interior_m1[i],itmpx,itmpy);
-    point_list_adjust(interior_m2[i],itmpx,itmpy);
-    point_list_adjust(interior_m3[i],itmpx,itmpy);
-    point_list_adjust(interior_p1[i],itmpx,itmpy);
-    point_list_adjust(boundary[i],itmpx,itmpy);
-    point_list_adjust(boundary_m1[i],itmpx,itmpy);
-    point_list_adjust(boundary_m2[i],itmpx,itmpy);
-    point_list_adjust(boundary_m3[i],itmpx,itmpy);
-    point_list_adjust(boundary_p1[i],itmpx,itmpy);
+    point_list_adjust(cells->interior[i],itmpx,itmpy);
+    point_list_adjust(cells->interior_m1[i],itmpx,itmpy);
+    point_list_adjust(cells->interior_m2[i],itmpx,itmpy);
+    point_list_adjust(cells->interior_m3[i],itmpx,itmpy);
+    point_list_adjust(cells->interior_p1[i],itmpx,itmpy);
+    point_list_adjust(cells->boundary[i],itmpx,itmpy);
+    point_list_adjust(cells->boundary_m1[i],itmpx,itmpy);
+    point_list_adjust(cells->boundary_m2[i],itmpx,itmpy);
+    point_list_adjust(cells->boundary_m3[i],itmpx,itmpy);
+    point_list_adjust(cells->boundary_p1[i],itmpx,itmpy);
 
 
   }

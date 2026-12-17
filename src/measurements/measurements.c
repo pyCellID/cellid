@@ -74,6 +74,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 
 #include "core/state.h"
+#include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "core/parameters.h"
@@ -110,7 +111,7 @@ struct point *p_nuclear_center[max_cells];
  *
  * @ingroup measurements
  */
-void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,int flag,int flag2){
+void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
   //of the fluorescence in that cell.
@@ -179,17 +180,17 @@ void internal_structure(const struct parameters *parameters,const struct images 
   }
 
   //Loop over each of the found cells
-  if (have_fret_image==1){
+  if (cells->have_fret_image==1){
     if (flag==0){ //Using lower part of image
       nloop_low=0;
-      nloop_high=n_before_fret_copy;
+      nloop_high=cells->n_before_fret_copy;
     }else if (flag==1){
-      nloop_low=n_before_fret_copy;
-      nloop_high=n_found;
+      nloop_low=cells->n_before_fret_copy;
+      nloop_high=cells->n_found;
     }
   }else{
     nloop_low=0;
-    nloop_high=n_found;
+    nloop_high=cells->n_found;
   }
 
   if (flag2==0){//Use geometric center of the cell
@@ -202,7 +203,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
       tmpx=0.0;
       tmpy=0.0;
       n_p=0;
-      for(p=interior[i];p!=NULL;p=p->next){
+      for(p=cells->interior[i];p!=NULL;p=p->next){
 				tmpx+=( (float)(p->i) );
 				tmpy+=( (float)(p->j) );
 				n_p++;
@@ -246,7 +247,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
 	  		nucleus_radius=((float)parameters->nucleus_radii[itype]);
 
 				maximum_pixels_within_fixed_radius(array,images->xmax,images->ymax,
-						   interior[i],
+						   cells->interior[i],
 					  	 nucleus_radius,
 					   	 &list_x,&list_y,&n_list,
 					   	 (p_nuclear_center+i));
@@ -293,13 +294,13 @@ void internal_structure(const struct parameters *parameters,const struct images 
 	  			//  //}
 	  			//	}
 				}
-				if (have_fret_image==1){
+				if (cells->have_fret_image==1){
 	  			//Use the region found above for the other part of the
 	  			//split images (after offsetting to the other part).
 	  			if (flag==0){
-	    			icopy=i+n_before_fret_copy; //bottom to top
+	    			icopy=i+cells->n_before_fret_copy; //bottom to top
 	  			}else{
-	    			icopy=i-n_before_fret_copy; //top to bottom
+	    			icopy=i-cells->n_before_fret_copy; //top to bottom
 	  			}
 	  			vec_x=((int)(shape->mean_x[icopy]-shape->mean_x[i])); //To go from cell i
 	  			vec_y=((int)(shape->mean_y[icopy]-shape->mean_y[i])); //to cell icopy
@@ -597,7 +598,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
  *
  * @ingroup measurements
  */
-void background_level(const struct images *images,struct overlap_map *map,int i_time){
+void background_level(const struct images *images,struct overlap_map *map,const struct found_cells *cells,int i_time){
   //Calculate the mode of all the pixels that aren't found in the
   //interior of any cells.  Also calculate the total fluorescence in
   //all cells that are found.
@@ -662,14 +663,14 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
   //First add all known cells to overlap array so we can remove them
   //from the mode calculation
   update_overlap_value(map);
-  for(i=0;i<n_found;i++){//was "<n_known" before 03/12/04-which is
+  for(i=0;i<cells->n_found;i++){//was "<n_known" before 03/12/04-which is
     //wrong. interior[] is only defined for n_found.
-    fill_overlap_array_with_point_list(map,interior[i]);
+    fill_overlap_array_with_point_list(map,cells->interior[i]);
   }
 
   //Get max and min pixel value for histogramming
   //Only use pixels that aren't in any other cells
-  if (have_fret_image==1){
+  if (cells->have_fret_image==1){
     if (images->fret_labels==NULL){
       printf("No split-labels for split image in background");
       printf(" calculation.\n");
@@ -682,7 +683,7 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
 
   min_pixel_value=1.0e30;
   max_pixel_value=-1.0;
-  if (have_fret_image==1){
+  if (cells->have_fret_image==1){
     for(u=0;u<images->xmax_ymax;u++){
       if (images->fret_labels[u]==fret_region){
 	if(map->over[u]!=map->overlap_value){
@@ -733,7 +734,7 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
       w+=bin_width;
     }
 
-    if (have_fret_image==1){
+    if (cells->have_fret_image==1){
       for(u=0;u<images->xmax_ymax;u++){
 	if(images->fret_labels[u]==fret_region){
 	  if(map->over[u]!=map->overlap_value){
@@ -809,7 +810,7 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
     printf("***** Couldn't get good mode calculation for background");
     printf("pixels. *****\n");
     back_pixels[i_time]=-1.0e6;
-    if (have_fret_image==1){
+    if (cells->have_fret_image==1){
       printf("***** (for split-image region=%i\n",fret_region);
       if (fret_region==1){
 	back_pixels_1[i_time]=-1.0e6;
@@ -827,7 +828,7 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
 
     back_pixels[i_time]=mu;
     back_cur=mu;
-    if (have_fret_image==1){
+    if (cells->have_fret_image==1){
       if (fret_region==1){
 	back_pixels_1[i_time]=mu;
       }else{
@@ -835,7 +836,7 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
       }
     }
   }
-  if (have_fret_image==1){
+  if (cells->have_fret_image==1){
     printf("Background in non-cells at time t=%i for region %i is %e.\n",
 	   i_time,fret_region,back_pixels[i_time]);
     if (fret_region==1){
@@ -873,7 +874,7 @@ void background_level(const struct images *images,struct overlap_map *map,int i_
  *
  * @ingroup measurements
  */
-int calculate_fluorescence_with_r_info(const struct images *images,struct cell_fluorescence *cell_fl,struct overlap_map *map){
+int calculate_fluorescence_with_r_info(const struct images *images,struct cell_fluorescence *cell_fl,struct overlap_map *map,const struct found_cells *cells){
 
   int i,j;
   struct point *p;
@@ -892,7 +893,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
   float *flback[2];
   float *pixelsback[2];
   float *pixelstotal[2];
-  struct point **bstart[2];
+  struct point *const *bstart[2];  //const: the contours are only read here
   struct point *b;
 
   int fret_region;
@@ -926,10 +927,10 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
   //  if (third_image_type==vacuole_label){
   if (0==1){ //Asg--never do this part
 
-    for(i=0;i<n_found;i++){
+    for(i=0;i<cells->n_found;i++){
       total=0.0;
       count=0.0;
-      for(p=interior[i];p!=NULL;p=p->next){
+      for(p=cells->interior[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -946,7 +947,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius increased by 1
       total=0.0;
       count=0.0;
-      for(p=interior_p1[i];p!=NULL;p=p->next){
+      for(p=cells->interior_p1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -963,7 +964,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius decreased by 1
       total=0.0;
       count=0.0;
-      for(p=interior_m1[i];p!=NULL;p=p->next){
+      for(p=cells->interior_m1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -980,7 +981,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius decreased by 2
       total=0.0;
       count=0.0;
-      for(p=interior_m2[i];p!=NULL;p=p->next){
+      for(p=cells->interior_m2[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -997,7 +998,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius decreased by 3
       total=0.0;
       count=0.0;
-      for(p=interior_m3[i];p!=NULL;p=p->next){
+      for(p=cells->interior_m3[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1015,11 +1016,11 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
 
   }else{
 
-    for(i=0;i<n_found;i++){
+    for(i=0;i<cells->n_found;i++){
 
       total=0.0;
       count=0.0;
-      for(p=interior[i];p!=NULL;p=p->next){
+      for(p=cells->interior[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1034,7 +1035,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius increased by 1
       total=0.0;
       count=0.0;
-      for(p=interior_p1[i];p!=NULL;p=p->next){
+      for(p=cells->interior_p1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1049,7 +1050,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius decreased by 1
       total=0.0;
       count=0.0;
-      for(p=interior_m1[i];p!=NULL;p=p->next){
+      for(p=cells->interior_m1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1064,7 +1065,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius decreased by 2
       total=0.0;
       count=0.0;
-      for(p=interior_m2[i];p!=NULL;p=p->next){
+      for(p=cells->interior_m2[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1079,7 +1080,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       //radius decreased by 3
       total=0.0;
       count=0.0;
-      for(p=interior_m3[i];p!=NULL;p=p->next){
+      for(p=cells->interior_m3[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
 	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1091,7 +1092,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       cell_fl->fluorescence_m3[i]=((float)total);
       cell_fl->cell_area_m3[i]=count;
 
-      find_vacuole(interior_m3[i],images->fl,images->xmax,images->ymax,
+      find_vacuole(cells->interior_m3[i],images->fl,images->xmax,images->ymax,
 		   &clist_x,
 		   &clist_y,
 		   &n_vacuole);
@@ -1119,8 +1120,8 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
   //boundary_p5 and boundary_phalfminor. To do this, mark the
   //pixels that correspond to found cells. Use the +1 radii
   update_overlap_value(map);
-  for(i=0;i<n_found;i++){
-    fill_overlap_array_with_point_list(map,interior_p1[i]);
+  for(i=0;i<cells->n_found;i++){
+    fill_overlap_array_with_point_list(map,cells->interior_p1[i]);
   }
   //Copy stuff from "add_boundary_points_to_data" code. The boundary points
   //aren't necessarily contiguous....We could do interior_p5 and then
@@ -1130,18 +1131,18 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
   flback[0]=cell_fl->back_p5;
   pixelsback[0]=cell_fl->pixels_back_p5;
   pixelstotal[0]=cell_fl->pixels_total_p5;
-  bstart[0]=boundary_p5;
+  bstart[0]=cells->boundary_p5;
 
   flback[1]=cell_fl->back_phalfminor;
   pixelsback[1]=cell_fl->pixels_back_phalfminor;
   pixelstotal[1]=cell_fl->pixels_total_phalfminor;
-  bstart[1]=boundary_phalfminor;
+  bstart[1]=cells->boundary_phalfminor;
 
-  for (i=0;i<n_found;i++){
+  for (i=0;i<cells->n_found;i++){
     //For fret image, don't cross out of fret-region. Use the
     //the fret region for this cell.
-    if (have_fret_image==1){
-      p=interior[i];
+    if (cells->have_fret_image==1){
+      p=cells->interior[i];
       ix=(p->i);
       iy=(p->j);
       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
@@ -1178,7 +1179,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
 	      u=iy*images->xmax+ix;
 	      (pixelstotal[j])[i]+=1.0;
 	      if (map->over[u]==map->overlap_value) continue;
-	      if (have_fret_image==1){//If we have a fret image
+	      if (cells->have_fret_image==1){//If we have a fret image
 		if (images->fret_labels[u]!=fret_region) continue;
 	      }
 	      //If we're here, then we're not in another cell, or

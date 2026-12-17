@@ -106,37 +106,16 @@ float back_pixels_2[max_time];
 
 //We define a "cell" as a closed set of segments.
 //struct point *vacuole[max_cells];
-struct point *boundary[max_cells];
-struct point *interior[max_cells];
-struct point *boundary_p1[max_cells];
-struct point *interior_p1[max_cells];
-struct point *boundary_m1[max_cells];
-struct point *interior_m1[max_cells];
-struct point *boundary_m2[max_cells];
-struct point *interior_m2[max_cells];
-struct point *boundary_m3[max_cells];
-struct point *interior_m3[max_cells];
-
-
-
-
-//For "local background correction" (the values are in struct cell_fluorescence)
-struct point *boundary_p5[max_cells];
-struct point *boundary_phalfminor[max_cells];
+//The contours and counts of the cells found: struct found_cells
+//(segmentation/segmentation.h).
 
 //Position, axes, volumes, perimeter, surface and FFT of each cell:
 //struct cell_shape (geometry/geometry.h).
-int n_points[max_cells];
 //Fluorescence, areas, nucleus, vacuole and local background of each cell:
 //struct cell_fluorescence (measurements/measurements.h).
-int fret_copy_type[max_cells];
 
-int n_found=0;
-int n_before_fret_copy=0;
 //For connection between bottom and top of split images: images->fret_labels
 //(core/images.h).
-
-int have_fret_image=0;
 
 struct blob *cs[max_cells];
 int n_known=0;

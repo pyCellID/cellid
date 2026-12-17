@@ -93,7 +93,7 @@ End-copyright-notice-for-Libtiff
 #define ccd_floorp1 129.0
 
 
-void calculate_cut(const struct parameters *,const struct images *);
+void calculate_cut(const struct parameters *,const struct images *,const struct found_cells *);
 float mid; //Cuts from gaussian fit to histogram
 //of pixels (cut, cut_high and cut_low are in core/state.c).
 float max_d_over_s(struct point *, struct point **, struct point **);
@@ -201,7 +201,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  *
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct point ***boundary_out,struct point ***interior_out){
+int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
 
@@ -286,18 +286,18 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     //to make these boundary, interior, etc variables non-global
     //at some point, and weird crashes might ensue.
     for(u=0;u<max_cells;u++){
-      boundary[u]=NULL;
-      interior[u]=NULL;
-      boundary_p1[u]=NULL;
-      interior_p1[u]=NULL;
-      boundary_m1[u]=NULL;
-      interior_m1[u]=NULL;
-      boundary_m2[u]=NULL;
-      interior_m2[u]=NULL;
-      boundary_m3[u]=NULL;
-      interior_m3[u]=NULL;
-      boundary_p5[u]=NULL;
-      boundary_phalfminor[u]=NULL;
+      cells->boundary[u]=NULL;
+      cells->interior[u]=NULL;
+      cells->boundary_p1[u]=NULL;
+      cells->interior_p1[u]=NULL;
+      cells->boundary_m1[u]=NULL;
+      cells->interior_m1[u]=NULL;
+      cells->boundary_m2[u]=NULL;
+      cells->interior_m2[u]=NULL;
+      cells->boundary_m3[u]=NULL;
+      cells->interior_m3[u]=NULL;
+      cells->boundary_p5[u]=NULL;
+      cells->boundary_phalfminor[u]=NULL;
     }
   }
 
@@ -321,7 +321,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       (parameters->image_type==fret_bf_top_only)||
       (parameters->image_type==fret_bf_bottom_and_top)){
 
-    have_fret_image=1;
+    cells->have_fret_image=1;
     //x-projection only
     flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_only,nonlinear);
   }
@@ -334,7 +334,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   }
 
 
-  if (have_fret_image==1){
+  if (cells->have_fret_image==1){
 
     if(images->fret_labels==NULL){
       printf("Haven't calculated upper and lower regions from");
@@ -368,7 +368,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   }
 
-  n_found=0;
+  cells->n_found=0;
 
   for(i=0;i<max_cells;i++){
     //fret_copy_type[] will be used to flag whether the cells we
@@ -377,16 +377,16 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     //0==>original, 1==>a copy.
     //Set to -999 here just to make sure that it gets set for every id.
     //(We'll check it below, not being set is bad.)
-    fret_copy_type[i]=-999;
+    cells->fret_copy_type[i]=-999;
   }
 
-  n_before_fret_copy=0;
+  cells->n_before_fret_copy=0;
 
   //Set a marker for doing fret_region_use=lower_ and then higher_fret_region
   //(Note n_found will continue to be incremented on second pass.
  fret_loop:
 
-  if (have_fret_image==1){
+  if (cells->have_fret_image==1){
     if (fret_region_use==lower_fret_region){
       printf("Searching lower part of split BF image for cells.\n");
     }else{
@@ -396,8 +396,8 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   //Calculate cut to put on the data for the searching
   if((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
-                               ||(have_fret_image==1)){
-    calculate_cut(parameters,images);
+                               ||(cells->have_fret_image==1)){
+    calculate_cut(parameters,images,cells);
     smallest_white_area=75;
     smallest_circumference=(float)sqrt(((double)smallest_white_area)/3.14159)
       *2.0*3.14159;
@@ -601,7 +601,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //all of those from the image.  This will pick up the cells that are partly
   //in the border region and then remove them.
   if((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
-                               ||(have_fret_image==1)){
+                               ||(cells->have_fret_image==1)){
     //V1.2a TODO hard coded!
     max_size=1000; //Normal case, inside cells has some noise, use this
     //to set some noise regions to be "inside cells"
@@ -674,7 +674,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
 
   if ((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
-                                ||(have_fret_image==1)){
+                                ||(cells->have_fret_image==1)){
     //Change background groups that are too small to cell_in
 
     (csearch->p)=NULL; //Use entire array
@@ -785,7 +785,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	      break;
       }
       //Do same for the split image edges
-      if(have_fret_image==1){
+      if(cells->have_fret_image==1){
 	      u=((ptmp->j)+1)*images->xmax+(ptmp->i);
 	      if (u>=images->xmax_ymax){
 	        j=1;
@@ -831,8 +831,8 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
     if(j==0){
       if(p!=NULL){
-	      boundary[n_found]=p;
-	      n_found++;
+	      cells->boundary[cells->n_found]=p;
+	      cells->n_found++;
       }
     }else{ //free points
       for(ptmp=p;ptmp!=NULL;ptmp=ptmp2){
@@ -846,13 +846,13 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //Calculate maximum of s/d where s is length along circumference
   //and d is distance between any two points.  If this is very high, it
   //means cell is pinched and we probably should split it into two cells.
-  for(i=0;i<n_found;i++){
-    tmp=max_d_over_s(boundary[i],&s0,&s1);
+  for(i=0;i<cells->n_found;i++){
+    tmp=max_d_over_s(cells->boundary[i],&s0,&s1);
     if(tmp<=0.0){ //Remove the points entirely (this happens if
       //circumference is too small)
-      point_list_free(boundary[i]);
-      boundary[i]=boundary[n_found-1]; //Put last in list here
-      n_found--;
+      point_list_free(cells->boundary[i]);
+      cells->boundary[i]=cells->boundary[cells->n_found-1]; //Put last in list here
+      cells->n_found--;
       i--; //Check this point again
     }else if(tmp>max_d_over_s_cut){
       //s0 and s1 point to the two points for whom d/s is maximum
@@ -860,9 +860,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       //s0 is the earlier in the list and s1 the later
       //To make the split, first remove the NULL at the end of the list
       //and the NULL at the beginning of the list
-      for(p=boundary[i];(p->next)!=NULL;p=p->next) ;
-      p->next=boundary[i]; //p is end of the list
-      boundary[i]->prev=p; //boundary[i] is beginning
+      for(p=cells->boundary[i];(p->next)!=NULL;p=p->next) ;
+      p->next=cells->boundary[i]; //p is end of the list
+      cells->boundary[i]->prev=p; //boundary[i] is beginning
 
       //Put NULL's at the end of the new lists
       (s0->prev)->next=NULL;
@@ -888,9 +888,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	      ((tmp/minor_s1)<max_split_d_over_minor)){
 
         //Go ahead with split
-	      boundary[i]=s0; //Overwrite current position with first cell
-	      boundary[n_found]=s1; //Put second at the end of the list
-	      n_found++;
+	      cells->boundary[i]=s0; //Overwrite current position with first cell
+	      cells->boundary[cells->n_found]=s1; //Put second at the end of the list
+	      cells->n_found++;
 	      i--;                  //Repeat the check on the first cell
       }else{
 	      //printf("Undoing split: %i (%e,%e,%e)\n",i,tmp,minor_s0,minor_s1); // mask_mod: comente esto que tiraba mensajes a lo pavote
@@ -900,7 +900,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	      //Heal the split here
 	      (p->next)=s1;
 	      (s1->prev)=p;
-	      boundary[i]=s0; //Doesn't matter where we start it
+	      cells->boundary[i]=s0; //Doesn't matter where we start it
       }
     }
   }
@@ -910,15 +910,15 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //the global arrays associated with them. (I really should have all
   //of those compacted into a structure.) But if I remove them here,
   //I don't have to do that since no data has yet been calculated.
-  for(i=0;i<n_found;i++){
-    tmp=FFT_ratio(boundary[i]);
+  for(i=0;i<cells->n_found;i++){
+    tmp=FFT_ratio(cells->boundary[i]);
     if(tmp<=0.0){ //Remove the points entirely (this happens
       //if can't get a good calculation of fft. It implies
       //cells are convex I think. In the data it looks to happen
       //for spurious cells that look like "halos" around other cells.)
-      point_list_free(boundary[i]);
-      boundary[i]=boundary[n_found-1]; //Put last in list here
-      n_found--;
+      point_list_free(cells->boundary[i]);
+      cells->boundary[i]=cells->boundary[cells->n_found-1]; //Put last in list here
+      cells->n_found--;
       i--; //Check this point again
     }
   }
@@ -928,24 +928,24 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //overlap too much (We have to calculate interior[] lists up here
   //since remove_overlaps() uses them. It also uses the number of points
   //in the array n_points[], so we have to calculate that here also.
-  for(i=n_before_fret_copy;i<n_found;i++){
-    interior[i]=find_interior_points(boundary[i]);
+  for(i=cells->n_before_fret_copy;i<cells->n_found;i++){
+    cells->interior[i]=find_interior_points(cells->boundary[i]);
     n_p=0;
-    for(p=interior[i];p!=NULL;p=(p->next))n_p++;
+    for(p=cells->interior[i];p!=NULL;p=(p->next))n_p++;
     //Remove cells that are too large or too small
     if ((n_p>parameters->max_pixels_per_cell)||(n_p<parameters->min_pixels_per_cell)){
       //Free all points
-      point_list_free(interior[i]);
-      point_list_free(boundary[i]);
-      boundary[i]=boundary[n_found-1];
-      n_found--;
+      point_list_free(cells->interior[i]);
+      point_list_free(cells->boundary[i]);
+      cells->boundary[i]=cells->boundary[cells->n_found-1];
+      cells->n_found--;
       i--; //Check i again
     }else{
-      n_points[i]=n_p;
+      cells->n_points[i]=n_p;
     }
   }
 
-  remove_overlaps(map);
+  remove_overlaps(map,cells);
 
   //Take care of FRET stuff comparing bottom and top, etc.
   if ((parameters->image_type==fret_bf_bottom_only)||
@@ -959,32 +959,32 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     //Note that boundary[i] is such that the first n_before_fret_copy
     //are for id<fret_offset, and the fret_offset+ cells are all
     //labeled _after_ the id<fret_offset cells.
-    n_before_fret_copy=n_found;
-    for(i=0;i<n_before_fret_copy;i++){
+    cells->n_before_fret_copy=cells->n_found;
+    for(i=0;i<cells->n_before_fret_copy;i++){
       if (parameters->image_type==fret_bf_bottom_only){ //bottom to top
-	boundary[n_found]=copy_cell_or_exit(boundary[i],0);
+	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],0);
       }else{ //top to bottom
-	boundary[n_found]=copy_cell_or_exit(boundary[i],1);
+	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],1);
       }
-      interior[n_found]=find_interior_points(boundary[n_found]);
+      cells->interior[cells->n_found]=find_interior_points(cells->boundary[cells->n_found]);
       //Number of interior points might be slightly different than
       //n_points[i].
       n_p=0;
-      for(p=interior[n_found];p!=NULL;p=(p->next))n_p++;
-      n_points[n_found]=n_p;
+      for(p=cells->interior[cells->n_found];p!=NULL;p=(p->next))n_p++;
+      cells->n_points[cells->n_found]=n_p;
 
-      fret_copy_type[i]=0; //0 means not a copy
-      fret_copy_type[n_found]=1; //1 means is a copy
+      cells->fret_copy_type[i]=0; //0 means not a copy
+      cells->fret_copy_type[cells->n_found]=1; //1 means is a copy
 
-      n_found++; //Just made a copy
+      cells->n_found++; //Just made a copy
     }
   }else if (parameters->image_type==fret_bf_bottom_and_top){
     //Continue fret split image stuff if we're searching both top and
     //bottom separately for cells
     if (fret_region_use==lower_fret_region){
       fret_region_use=higher_fret_region;
-      n_before_fret_copy=n_found; //To mark how many already found
-      printf("Number new cells found in lower region: %i\n",n_found);
+      cells->n_before_fret_copy=cells->n_found; //To mark how many already found
+      printf("Number new cells found in lower region: %i\n",cells->n_found);
       goto fret_loop;
     }
     //If we're here then we've already done two passes. We re-sort the
@@ -993,7 +993,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     //This will mark the cells as matches for later stuff.
 
     printf("Number new cells found in upper region: %i\n",
-	   n_found-n_before_fret_copy);
+	   cells->n_found-cells->n_before_fret_copy);
 
     for(recalc_fret_offsets_loop=0;recalc_fret_offsets_loop<1;
 	recalc_fret_offsets_loop++){
@@ -1003,11 +1003,11 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       sum1_xy=0.0;sum_xx=0.0;sum_x=0.0;sum1_y=0.0;sum_n=0.0;
       sum2_xy=0.0;sum2_y=0.0;
       //Loop over all found lower cells
-      for(i=0;i<n_before_fret_copy;i++){
+      for(i=0;i<cells->n_before_fret_copy;i++){
 	//Fill the overlap array in its upper region with cell data from
 	//the lower region so can check for lower/upper overlaps.
 	update_overlap_value(map);
-	for(p=interior[i];p!=NULL;p=(p->next)){
+	for(p=cells->interior[i];p!=NULL;p=(p->next)){
 	  tmp=((float)(p->i));
 	  fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
 	  fret_offy=((int)(fret_by+fret_my*tmp+0.5));
@@ -1023,9 +1023,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	//bottom to the top isn't just a constant.
 	k=-1;
 	I_over_U_max=-9999.0;
-	for(j=(n_before_fret_copy+i);j<n_found;j++){
-	  isection=overlap(map,interior[j],0,0);//Compare jth with ith point
-	  uon=n_points[i]+n_points[j]-isection; //union of points
+	for(j=(cells->n_before_fret_copy+i);j<cells->n_found;j++){
+	  isection=overlap(map,cells->interior[j],0,0);//Compare jth with ith point
+	  uon=cells->n_points[i]+cells->n_points[j]-isection; //union of points
 	  if (uon>0){ //just in case
 	    I_over_U=((float)isection)/((float)uon);
 	  }else{
@@ -1045,7 +1045,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	  tmp_x=0.0;
 	  tmp_y=0.0;
 	  tmp=0.0;
-	  for(p=interior[i];p!=NULL;p=(p->next)){
+	  for(p=cells->interior[i];p!=NULL;p=(p->next)){
 	    tmp1+=((float)(p->i));
 	    tmp2+=((float)(p->j));
 	    tmp+=1.0;
@@ -1056,7 +1056,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	  tmp1/=tmp;
 	  tmp2/=tmp;
 	  tmp=0.0;
-	  for(p=interior[k];p!=NULL;p=(p->next)){
+	  for(p=cells->interior[k];p!=NULL;p=(p->next)){
 	    tmp_x+=((float)(p->i));
 	    tmp_y+=((float)(p->j));
 	    tmp+=1.0;
@@ -1112,11 +1112,11 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
 
     //Loop over all found lower cells
-    for(i=0;i<n_before_fret_copy;i++){
+    for(i=0;i<cells->n_before_fret_copy;i++){
       //Fill the overlap array in its upper region with cell data from
       //the lower region so can check for lower/upper overlaps.
       update_overlap_value(map);
-      for(p=interior[i];p!=NULL;p=(p->next)){
+      for(p=cells->interior[i];p!=NULL;p=(p->next)){
 	tmp=((float)(p->i));
 	fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
 	fret_offy=((int)(fret_by+fret_my*tmp+0.5));
@@ -1132,9 +1132,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       //bottom to the top isn't just a constant.
       k=-1;
       I_over_U_max=-9999.0;
-      for(j=(n_before_fret_copy+i);j<n_found;j++){
-	isection=overlap(map,interior[j],0,0);//Compare jth with ith point
-	uon=n_points[i]+n_points[j]-isection; //union of points
+      for(j=(cells->n_before_fret_copy+i);j<cells->n_found;j++){
+	isection=overlap(map,cells->interior[j],0,0);//Compare jth with ith point
+	uon=cells->n_points[i]+cells->n_points[j]-isection; //union of points
 	if (uon>0){ //just in case
 	  I_over_U=((float)isection)/((float)uon);
 	}else{
@@ -1151,76 +1151,76 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	  //We're going to delete the smaller of the two cells, and then
 	  //copy the better one onto it with copy_cell_...()
 	  //j will be the cell we delete and then overwrite below:
-	  if (n_points[i]<n_points[k]){
+	  if (cells->n_points[i]<cells->n_points[k]){
 	    j=i;
 	  }else{
 	    j=k;
 	  }
 	  //Free the points for cell j
-	  point_list_free(interior[j]);
-	  point_list_free(boundary[j]);
+	  point_list_free(cells->interior[j]);
+	  point_list_free(cells->boundary[j]);
 	}else{ //If I_over_U_max==0.0 (or is -9999.0 which can happen if
 	  //there aren't any upper cells), then we didn't find anything
 	  //at all. In this case, make a new cell for the upper region
 	  //and copy the lower onto it,
 	  //but first do an extra quality cut since maybe the cell
 	  //wasn't found in the upper region because it's a bad cell
-	  if (n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
-	    point_list_free(interior[i]);
-	    point_list_free(boundary[i]);
+	  if (cells->n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
+	    point_list_free(cells->interior[i]);
+	    point_list_free(cells->boundary[i]);
 	    //Overwrite this point (note we haven't yet looked for
 	    //a match at n_before_fret_copy-1)
-	    if (i<(n_before_fret_copy-1)){
-	      boundary[i]=boundary[n_before_fret_copy-1];
-	      interior[i]=interior[n_before_fret_copy-1];
-	      n_points[i]=n_points[n_before_fret_copy-1];
-	      fret_copy_type[i]=fret_copy_type[n_before_fret_copy-1];
+	    if (i<(cells->n_before_fret_copy-1)){
+	      cells->boundary[i]=cells->boundary[cells->n_before_fret_copy-1];
+	      cells->interior[i]=cells->interior[cells->n_before_fret_copy-1];
+	      cells->n_points[i]=cells->n_points[cells->n_before_fret_copy-1];
+	      cells->fret_copy_type[i]=cells->fret_copy_type[cells->n_before_fret_copy-1];
 	    }
-	    n_before_fret_copy--;
+	    cells->n_before_fret_copy--;
 	    //Move all the upper region points down by 1 since
 	    //they should all be offset from i by n_before_fret_copy, but
 	    //we just decremented n_before_fret_copy;
-	    for(j=n_before_fret_copy;j<(n_found-1);j++){
-	      boundary[j]=boundary[j+1];
-	      interior[j]=interior[j+1];
-	      n_points[j]=n_points[j+1];
-	      fret_copy_type[j]=fret_copy_type[j+1];
+	    for(j=cells->n_before_fret_copy;j<(cells->n_found-1);j++){
+	      cells->boundary[j]=cells->boundary[j+1];
+	      cells->interior[j]=cells->interior[j+1];
+	      cells->n_points[j]=cells->n_points[j+1];
+	      cells->fret_copy_type[j]=cells->fret_copy_type[j+1];
 	    }
-	    n_found--;
+	    cells->n_found--;
 	    i--; //Must check the current value of i in loop
 	    continue; //Don't do anything more for cell number i
 	  }else{ //no match at all, but large enough to consider a cell
-	    j=n_found; //Will be a new cell
-	    k=n_found; //Best match to the cell for below
-	    n_found++;
+	    j=cells->n_found; //Will be a new cell
+	    k=cells->n_found; //Best match to the cell for below
+	    cells->n_found++;
 	  }
 	}
-	if (j>=n_before_fret_copy){
+	if (j>=cells->n_before_fret_copy){
 	  //The cell copy will be from i (which is lower) to j (which
 	  //is upper)
-	  boundary[j]=copy_cell_or_exit(boundary[i],0);
-	  fret_copy_type[i]=0; //This cell was the original
-	  fret_copy_type[j]=1; //This cell was a copy.
+	  cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],0);
+	  cells->fret_copy_type[i]=0; //This cell was the original
+	  cells->fret_copy_type[j]=1; //This cell was a copy.
 	}else{
 	  //The cell copy will be from k (not i) (which is upper) to
 	  //j (which is lower)
-	  boundary[j]=copy_cell_or_exit(boundary[k],1);
-	  fret_copy_type[k]=0; //This cell was the original
-	  fret_copy_type[j]=1; //This cell was a copy.
+	  cells->boundary[j]=copy_cell_or_exit(cells->boundary[k],1);
+	  cells->fret_copy_type[k]=0; //This cell was the original
+	  cells->fret_copy_type[j]=1; //This cell was a copy.
 	}
-	interior[j]=find_interior_points(boundary[j]);
+	cells->interior[j]=find_interior_points(cells->boundary[j]);
 	//Number of interior points might be slightly different than
 	//n_points[i or k].
 	n_p=0;
-	for(p=interior[j];p!=NULL;p=(p->next))n_p++;
-	n_points[j]=n_p;
+	for(p=cells->interior[j];p!=NULL;p=(p->next))n_p++;
+	cells->n_points[j]=n_p;
       }else{
 	//We have a good match between lower and upper (i and k)
 	//Mark both cells as non-copies. Below we'll re-arrange
 	//the upper-cell location so it's offset by n_before_fret_copy
 	//from the lower.
-	fret_copy_type[i]=0;
-	fret_copy_type[k]=0;
+	cells->fret_copy_type[i]=0;
+	cells->fret_copy_type[k]=0;
       }
 
       //End of check of if we don't have a match. If we're here then
@@ -1230,19 +1230,19 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       //j=i+n_before_fret_copy (for both cases that we have a match
       //and that we don't have a match, but that we copied the one
       //regions's cell onto the others.
-      j=i+n_before_fret_copy;
-      ptmp=boundary[k];
-      ptmp2=interior[k];
-      n_p=n_points[k];
-      ix=fret_copy_type[k];
-      boundary[k]=boundary[j];
-      interior[k]=interior[j];
-      n_points[k]=n_points[j];
-      fret_copy_type[k]=fret_copy_type[j];
-      boundary[j]=ptmp;
-      interior[j]=ptmp2;
-      n_points[j]=n_p;
-      fret_copy_type[j]=ix;
+      j=i+cells->n_before_fret_copy;
+      ptmp=cells->boundary[k];
+      ptmp2=cells->interior[k];
+      n_p=cells->n_points[k];
+      ix=cells->fret_copy_type[k];
+      cells->boundary[k]=cells->boundary[j];
+      cells->interior[k]=cells->interior[j];
+      cells->n_points[k]=cells->n_points[j];
+      cells->fret_copy_type[k]=cells->fret_copy_type[j];
+      cells->boundary[j]=ptmp;
+      cells->interior[j]=ptmp2;
+      cells->n_points[j]=n_p;
+      cells->fret_copy_type[j]=ix;
     }
 
     //We're now done the loop over matching the lower cells to the upper.
@@ -1254,47 +1254,47 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     //(n_before_fret_copy*2) and n_found since n_before_fret_copy is the
     //number of lower cells and each of those now has a match whose index
     //is i+n_before_fret_copy.
-    for(i=(2*n_before_fret_copy);i<n_found;i++){
+    for(i=(2*cells->n_before_fret_copy);i<cells->n_found;i++){
       //looping over unmatched upper cells
       //Do an extra quality cut since maybe the cell
       //wasn't found in the lower region because it's a bad cell
-      if (n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
+      if (cells->n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
 
-	point_list_free(interior[i]);
-	point_list_free(boundary[i]);
+	point_list_free(cells->interior[i]);
+	point_list_free(cells->boundary[i]);
 
 	//Overwrite this point (note we haven't yet looked for
 	//a match at n_found-1) with last point
-	boundary[i]=boundary[n_found-1];
-	interior[i]=interior[n_found-1];
-	n_points[i]=n_points[n_found-1];
-	fret_copy_type[i]=fret_copy_type[n_found-1];
+	cells->boundary[i]=cells->boundary[cells->n_found-1];
+	cells->interior[i]=cells->interior[cells->n_found-1];
+	cells->n_points[i]=cells->n_points[cells->n_found-1];
+	cells->fret_copy_type[i]=cells->fret_copy_type[cells->n_found-1];
 	i--;
-	n_found--;
+	cells->n_found--;
       }else{ //We're going to consider current a good cell and add a copy
 	//to the lower regions
 	//First move all the upper cells up one to make space for new
 	//lower cell
-	for (j=(n_found-1);j>=n_before_fret_copy;j--){
-	  boundary[j+1]=boundary[j];
-	  interior[j+1]=interior[j];
-	  n_points[j+1]=n_points[j];
-	  fret_copy_type[j+1]=fret_copy_type[j];
+	for (j=(cells->n_found-1);j>=cells->n_before_fret_copy;j--){
+	  cells->boundary[j+1]=cells->boundary[j];
+	  cells->interior[j+1]=cells->interior[j];
+	  cells->n_points[j+1]=cells->n_points[j];
+	  cells->fret_copy_type[j+1]=cells->fret_copy_type[j];
 	}
 	i++; //Must increment since we moved all cells up one
 	//Put the new lower cell at the location n_before_fret_copy
-	j=n_before_fret_copy;
-	boundary[j]=copy_cell_or_exit(boundary[i],1);
-	interior[j]=find_interior_points(boundary[j]);
-	fret_copy_type[i]=0; //This cell is the original
-	fret_copy_type[j]=1; //This cell is a copy
+	j=cells->n_before_fret_copy;
+	cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],1);
+	cells->interior[j]=find_interior_points(cells->boundary[j]);
+	cells->fret_copy_type[i]=0; //This cell is the original
+	cells->fret_copy_type[j]=1; //This cell is a copy
 	//Number of interior points might be slightly different than
 	//n_points[i].
 	n_p=0;
-	for(p=interior[j];p!=NULL;p=(p->next))n_p++;
-	n_points[j]=n_p;
-	n_before_fret_copy++;
-	n_found++;
+	for(p=cells->interior[j];p!=NULL;p=(p->next))n_p++;
+	cells->n_points[j]=n_p;
+	cells->n_before_fret_copy++;
+	cells->n_found++;
 	//Note that we moved all the upper cells up one index, so
 	//they should still all be correctly offset from the lower
 	//cells since we just incremented n_before_fret_copy
@@ -1303,7 +1303,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   }
   printf("-----> After comparison: Total lower=%i and total upper=%i\n",
-	 n_before_fret_copy,n_found-n_before_fret_copy);
+	 cells->n_before_fret_copy,cells->n_found-cells->n_before_fret_copy);
 
   //Done with the top and bottom fret images.
 
@@ -1312,12 +1312,12 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   //Push the next part off to a subroutine so can change arrays more
   //easily.
-  calculate_global_stats_from_interior_and_boundary(shape);
+  calculate_global_stats_from_interior_and_boundary(shape,cells);
 
-  *boundary_out=boundary;
-  *interior_out=interior;
+  *boundary_out=cells->boundary;
+  *interior_out=cells->interior;
 
-  return n_found;
+  return cells->n_found;
 }
 
 
@@ -1606,7 +1606,7 @@ int neighboring_points(const struct images *images,int x, int y, int v){
  *
  * @ingroup segmentation
  */
-void remove_overlaps(struct overlap_map *map){
+void remove_overlaps(struct overlap_map *map,struct found_cells *cells){
   //Compare the interior points of the different cells, and if two cells
   //overlap too much, remove the smaller.
 
@@ -1623,9 +1623,9 @@ void remove_overlaps(struct overlap_map *map){
   // float circ,area;
   //  float c_over_a1,c_over_a2;
 
-  for(i=n_before_fret_copy;i<(n_found-1);i++){
+  for(i=cells->n_before_fret_copy;i<(cells->n_found-1);i++){
 
-    istart=interior[i]; //Use to clear the array below since i index
+    istart=cells->interior[i]; //Use to clear the array below since i index
 
     /*
     p=istart;
@@ -1650,16 +1650,16 @@ void remove_overlaps(struct overlap_map *map){
     //might change when we replace cells.
     update_overlap_value(map);
     fill_overlap_array_with_point_list(map,istart);
-    for(j=i+1;j<n_found;j++){
-      isection=overlap(map,interior[j],0,0);//Compare jth with ith point
+    for(j=i+1;j<cells->n_found;j++){
+      isection=overlap(map,cells->interior[j],0,0);//Compare jth with ith point
 
       if(isection>0){
-       	if(n_points[i]<n_points[j]){
+       	if(cells->n_points[i]<cells->n_points[j]){
 	  remove_point=i;
 	}else{
 	  remove_point=j;
 	}
-	tmp=( (float) isection ) / ( (float) n_points[remove_point] );
+	tmp=( (float) isection ) / ( (float) cells->n_points[remove_point] );
 
 	if(tmp>overlap_cut){
 	  //Remove cell with fewer interior points.
@@ -1692,13 +1692,13 @@ void remove_overlaps(struct overlap_map *map){
 	  fflush(stdout);
 	  */
 
-	  a=n_found-1;
-	  n_found--;
-	  point_list_free(interior[remove_point]);
-	  point_list_free(boundary[remove_point]);
-	  interior[remove_point]=interior[a];
-	  boundary[remove_point]=boundary[a];
-	  n_points[remove_point]=n_points[a];
+	  a=cells->n_found-1;
+	  cells->n_found--;
+	  point_list_free(cells->interior[remove_point]);
+	  point_list_free(cells->boundary[remove_point]);
+	  cells->interior[remove_point]=cells->interior[a];
+	  cells->boundary[remove_point]=cells->boundary[a];
+	  cells->n_points[remove_point]=cells->n_points[a];
 
 	  //mean_x[remove_point]=mean_x[a];
 	  //mean_y[remove_point]=mean_y[a];
@@ -1753,7 +1753,7 @@ void remove_overlaps(struct overlap_map *map){
  *
  * @ingroup segmentation
  */
-void calculate_cut(const struct parameters *parameters,const struct images *images){
+void calculate_cut(const struct parameters *parameters,const struct images *images,const struct found_cells *cells){
 //Calculates cut for the intensity level when finding cell borders.
 
 
@@ -1779,7 +1779,7 @@ void calculate_cut(const struct parameters *parameters,const struct images *imag
   cut_low=0.0;
   cut_high=0.0;
 
-  if((have_fret_image==1)&&(images->fret_labels==NULL)){
+  if((cells->have_fret_image==1)&&(images->fret_labels==NULL)){
     printf("Haven't calculated upper and lower regions from");
     printf("fluorescence image.\n");
     fflush(stdout);
@@ -1830,7 +1830,7 @@ void calculate_cut(const struct parameters *parameters,const struct images *imag
   //Loop over all the pixels of the bright field image array
   for(i=0;i<images->xmax_ymax;i++){
     tmp=images->c[i];
-    if(have_fret_image==1){
+    if(cells->have_fret_image==1){
       if (images->fret_labels[i]!=fret_region_use){
 	      continue;
       }

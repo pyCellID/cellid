@@ -116,6 +116,9 @@ static struct cell_fluorescence cell_fl;
 //What geometry measures in the cells of the current image (about 14 MB,
 //geometry/geometry.h).
 static struct cell_shape shape;
+//The cells found in the current image: contours and counts (about 20 MB,
+//segmentation/segmentation.h).
+static struct found_cells cells;
 
 /**
  * @brief Reads a whole decimal number, with nothing after it.
@@ -1815,7 +1818,7 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(&images,&map,i_last_find_cell_call,
+        recombination_check(&images,&map,&cells,i_last_find_cell_call,
                             n_recomb_cuts,
                             recombination_cuts_type,
                             recombination_cuts_flag,
@@ -1831,7 +1834,7 @@ int main(int argc, char *argv[]){
           if(label_cells==1){                  // mask_mod
             add_cell_number_to_the_data(&parameters,&images,i-1);  // its argument is "int i_t", maybe its the "time"
           }
-          add_boundary_points_to_data(&images,NULL);   // only executed for enabled do_recombination (default disabled)
+          add_boundary_points_to_data(&images,&cells,NULL);   // only executed for enabled do_recombination (default disabled)
 
           //Write out the files
           strcpy(line,"COMBINE_");
@@ -1926,7 +1929,7 @@ int main(int argc, char *argv[]){
       }
 
       //Make sure call load_global_arrays() first:
-      n_found_cells=find_cells(&parameters,&images,&shape,&map,&found_boundary_points,&found_interior_points);
+      n_found_cells=find_cells(&parameters,&images,&shape,&map,&cells,&found_boundary_points,&found_interior_points);
       //We now have a list of interior and boundary points as well as the
       //mean x and mean y of the interior points. (These are saved in
       //global variables in find_cells().)
@@ -1960,15 +1963,15 @@ int main(int argc, char *argv[]){
     // mask_mod: This bit aligns/offsets points in many arrays such as boundary[i], for each "n_found"
     if (align_individual_cells==1){
       if (align_individual_cells_boundary==1){
-        align_found_cells_to_fl(&images,&map,2); //2 to use boundary
+        align_found_cells_to_fl(&images,&map,&cells,2); //2 to use boundary
       }else{
-        align_found_cells_to_fl(&images,&map,0);
+        align_found_cells_to_fl(&images,&map,&cells,0);
       }
     }
 
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));  // mask_mod: reset bf_fl_labels to 0
 
-    add_boundary_points_to_data(&images,NULL); // mask_mod: this is the key call to add boundaries to FL.out images
+    add_boundary_points_to_data(&images,&cells,NULL); // mask_mod: this is the key call to add boundaries to FL.out images
 
     //Check for nucleus or vacuole, etc, using third image.
     if ((parameters.third_image_type!=no_third_image)||(fret_image==1)){
@@ -1993,18 +1996,18 @@ int main(int argc, char *argv[]){
           recalculate_internal=1; //Always re-do if not using a third image
       }
       if(nuclear_fret_lower==0){
-          internal_structure(&parameters,&images,&cell_fl,&shape,0,1); //Use lower part for fret image
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,0,1); //Use lower part for fret image
       }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,1,1); //Use upper part for fret image
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,1,1); //Use upper part for fret image
       }
     }else{
       //do internal_structure() always using FL image
 
       recalculate_internal=1; //Re-do search for centers
       if (force_nucleus_in_center==1){
-          internal_structure(&parameters,&images,&cell_fl,&shape,0,0);
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,0,0);
       }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,0,1);
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,0,1);
       }
 
     }
@@ -2017,12 +2020,12 @@ int main(int argc, char *argv[]){
     //Note that the third_labels[] arrays gets sent to calculate_flu...
     //through the load_global_arrays() subroutine.
 
-    calculate_fluorescence_with_r_info(&images,&cell_fl,&map);
+    calculate_fluorescence_with_r_info(&images,&cell_fl,&map,&cells);
 
-    background_level(&images,&map,i);  //Calculate mode of fl[] array of pixels not
+    background_level(&images,&map,&cells,i);  //Calculate mode of fl[] array of pixels not
                           //included in any found cell
 
-    next_prev_fl_comparison(&images,&shape);  //Collect information by comparing
+    next_prev_fl_comparison(&images,&shape,&cells);  //Collect information by comparing
                                 //pixel-by-pixel the found cells and the same
                                 //pixel locations in the previous image.
 
@@ -2032,7 +2035,7 @@ int main(int argc, char *argv[]){
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
     dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
-    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,i,dt,flag[i]);
+    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
     //E.g. if this is the 2nd time we've seen this flag value,
@@ -2104,7 +2107,7 @@ int main(int argc, char *argv[]){
   }
 
   if (align_individual_cells==1){
-    align_found_cells_to_fl(&images,&map,1); //Re-set the BF boundaries, etc
+    align_found_cells_to_fl(&images,&map,&cells,1); //Re-set the BF boundaries, etc
   }
 
   if(new_phase==1){ //Haven't written out yet
@@ -2126,7 +2129,7 @@ int main(int argc, char *argv[]){
     }
     else{
       add_cell_number_to_the_data(&parameters,&images,i);  // its argument is "int i_t"
-      add_boundary_points_to_data(&images,NULL);
+      add_boundary_points_to_data(&images,&cells,NULL);
     }
 
     if (output_individual_cells==1){
@@ -2166,7 +2169,7 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (do_recombination==1){
 
-    recombination_check(&images,&map,i_last_find_cell_call,
+    recombination_check(&images,&map,&cells,i_last_find_cell_call,
                         n_recomb_cuts,
                         recombination_cuts_type,
                         recombination_cuts_flag,
@@ -2180,7 +2183,7 @@ int main(int argc, char *argv[]){
     if(label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
       add_cell_number_to_the_data(&parameters,&images,i-1);  // mask_mod: its argument is "int i_t"
     }
-    add_boundary_points_to_data(&images,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
+    add_boundary_points_to_data(&images,&cells,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
     //Write out the files, next to the bright-field image:
     //images/BF.tif gives images/COMBINE_BF.tif.out.tif (B29, fixed in 1.5.1).
@@ -2220,12 +2223,12 @@ int main(int argc, char *argv[]){
 
   if(paw_output==1){
     printf("Output file in PAW format.\n");
-    if(output_cells(output_basename,append,time_index)==0){
+    if(output_cells(&cells,output_basename,append,time_index)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   } else {
     printf("Output file in R format.\n");
-    if(output_cells_single_file(&images,output_basename,append,time_index, out_mask)==0){
+    if(output_cells_single_file(&images,&cells,output_basename,append,time_index, out_mask)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   }
