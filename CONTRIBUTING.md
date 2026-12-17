@@ -212,7 +212,9 @@ Read the Docs builds the Spanish site as a translation project (`/es/`), from th
 ## Tests
 
 The test suite runs the `cell` executable from the outside, with pytest. Install its
-dependencies once (`pip install --group test`, pip >= 25.1), then run `make test`.
+dependencies once (`pip install --group test`, pip >= 25.1), then run `make test`. Modules
+that receive their data as arguments also have a test of their own, in C (see "Tests of a
+module" below); pytest runs those too.
 
 ### Layout
 
@@ -225,6 +227,7 @@ dependencies once (`pip install --group test`, pip >= 25.1), then run `make test
 | `tests/cellid_testing/matching.py` | Pairs found cells with synthetic cells |
 | `tests/conftest.py` | Fixtures: the `cell` binary (`$CELLID_BIN` or `./cell`) and `run` |
 | `tests/test_*.py` | The tests, one file per topic |
+| `tests/c/test_<module>.c` | Tests of one module, in C; `tests/test_modules.py` compiles and runs them |
 | `tests/data/` | Stored reference images and the golden `out_all` |
 
 Every run happens in a temporary directory: tests never write into `tests/data`.
@@ -265,6 +268,17 @@ runs five times and the median time is shown. Before a change to `src/` that cou
 speed or memory, run it on your machine before and after, and mention the result in the
 pull request. Times are only comparable on the same machine; the CI shows them on each
 run as a rough reference.
+
+### Tests of a module
+
+`tests/c/test_<module>.c` is a C program compiled together with `src/<module>/*.c` only, so
+it also checks that the module needs nothing else to link. It builds small inputs by hand,
+calls the module's functions and prints one line per check (`ok` or `FAIL`), returning 1
+if any check fails. No test library: a `check()` function of a few lines is enough.
+`tests/test_modules.py` compiles each program with `$CC` and `$CELLID_TEST_CFLAGS` and runs
+it; `make sanitize` compiles them with the sanitizers. A module gets its program when its
+data come through arguments (stage 2 of docs/developer/reorganization.md). The code follows
+`.clang-format` (`make format-check`).
 
 ### Writing a new test
 
