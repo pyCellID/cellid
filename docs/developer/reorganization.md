@@ -344,6 +344,31 @@ change, not two as first thought:
 | Cells, fluorescence: the 23 arrays that measurements writes (fluorescence, areas, nucleus, vacuole, local background) become `struct cell_fluorescence`, defined in `measurements/measurements.h` (its producer). `calculate_fluorescence_with_r_info()` and `internal_structure()` write it; `update_list_of_found_cells()` reads it through `const`. One structure per producer, indexed by the cell: the cell `i` is the same in all of them. The instance is `static` in `cell.c`, not a local variable of `main()`, because it is about 30 MB. `max_cells` and `nucleus_distribution_types` move to the new `core/limits.h`, so that a header can define arrays without including `core/state.h` | 1.6.0 | `make check-moved`: 104 functions the same; the 4 changed (the 3 that use it and `main`): each changed body line only adds `cell_fl->` (75 lines, checked by script); the static memory of `cell` (`size`, bss) is the same, 83,009,440 bytes; the same compiler warnings as before |
 | Cells, FRET: the four FRET variables have different producers, so they do not make a structure of their own. `fret_labels` (the half of each pixel of a split image) is an image: it becomes `images->fret_labels`, filled by `load_global_arrays()`, and the global is removed; the 4 functions that read it already received `images`. `n_before_fret_copy`, `fret_copy_type` and `have_fret_image` are written by `find_cells()`, so they go with the contours (`struct found_cells`). `have_fret_image` could be computed from `parameters->image_type`, but today it is 0 until the first call to `find_cells()`: that change waits until it is shown that nothing reads it before | 1.6.0 | `make check-moved`: 103 functions the same; the 5 changed (`find_cells`, `calculate_cut`, `background_level`, `calculate_fluorescence_with_r_info`, `load_global_arrays`): each of the 15 changed body lines only adds `images->`; the same compiler warnings as before |
 
+**Checking a stage-2 change.** A stage-2 change does alter functions (a global read becomes
+`images->...`, a new argument appears), so `make check-moved` reports them as changed: what
+matters is that only the intended functions change, and only in the intended way. Each PR
+is checked as follows; each check was added after it caught something.
+
+- *The same compiler warnings as main* (sorted, without line numbers). In C, a call with
+  arguments of the wrong type is a warning, not an error: a half-applied change once built
+  with "makes pointer from integer" warnings (`images`, module `output`).
+- *Every changed body line equals the old one without the new prefix* (`images->`,
+  `cell_fl->`), checked with a short script over the diff; the remaining lines are the
+  declarations, definitions and calls with the new argument. This covers the branches the
+  suite does not run (the other image types in `find_cells()`, 32% of its lines).
+- *No use left unconverted*: after rewriting, search for the bare name. The rewriting once
+  matched the prototype of `calculate_cut()` instead of its definition (`fret_labels`).
+- *Local variables with the same name*, looked for before rewriting:
+  `combine_cells_in_cs_array()` has a local `d`, which is not the image `d`.
+- *The compiler decides* whether a global can be removed: removing one that a function
+  still uses does not compile (the `c` that `legacy` writes).
+- *`size cell`*: a `static` structure that replaces global arrays takes the same static
+  memory (bss) as they did.
+- *`make coverage`* when a function may not be run by the suite (`recombination_check()`
+  runs only with `do_recombination`).
+- *`git fetch`* before saying anything about the state of the remote repository: the local
+  copy may still hold a patch that is already merged.
+
 ## Not now
 
 - **Extensions** (new measurements, new image types, the new options M06, M07, M22–M24):
