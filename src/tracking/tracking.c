@@ -123,7 +123,7 @@ int total_overlap_of_all_cells(const struct overlap_map *,const struct found_cel
  *
  * @ingroup tracking
  */
-int recombination_check(const struct images *images,struct overlap_map *map,struct found_cells *cells,int i_t0,
+int recombination_check(const struct images *images,struct overlap_map *map,struct found_cells *cells,const struct time_background *background,int i_t0,
 			                  int n_cuts,
 			                  int *cut_type,
 			                  int *cut_flag,
@@ -201,7 +201,7 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
 	      good_cell=0;
 	      break;
 	    }else{
-	      tmp=(btmp->fluor)/(btmp->a)-back_pixels[btmp->i_time];
+	      tmp=(btmp->fluor)/(btmp->a)-background->back_pixels[btmp->i_time];
 	      if (tmp<cuts[icut]){ //bad cell
 		good_cell=0;
 		break; //Not interested further in this cell so no more
@@ -213,7 +213,7 @@ int recombination_check(const struct images *images,struct overlap_map *map,stru
 	    //(Note there can potentially be multiple cuts here. If it
 	    //fails any of them we declare no nucleus)
 	    tmp=(btmp->fl_nucleus3)/(btmp->area_nucleus3)-
-	      back_pixels[btmp->i_time];
+	      background->back_pixels[btmp->i_time];
 	    if (tmp<cuts[icut]){ //no nucleus
 	      has_nucleus=0;
 	    }

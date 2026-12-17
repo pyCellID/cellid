@@ -80,6 +80,8 @@ stopped at the second time point and now give results (B31).
   variables; `legacy` has its own.
 - The cells found in each image (contours, rings, counts and the FRET copies) are a
   structure, `struct found_cells`, instead of global variables.
+- The background of each time point is a structure, `struct time_background`, instead of
+  global variables.
 
 ### Fixed
 

@@ -76,6 +76,7 @@ End-copyright-notice-for-Libtiff
 
 #include "core/state.h"
 #include "segmentation/segmentation.h"  // struct found_cells
+#include "measurements/measurements.h"  // struct time_background
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "core/parameters.h"
@@ -281,7 +282,7 @@ void add_cell_number_to_the_data(const struct parameters *parameters,const struc
  *
  * @ingroup output
  */
-int output_cells_single_file(const struct images *images,const struct found_cells *cells,char *basename, char *append, int *time_index, int out_mask){
+int output_cells_single_file(const struct images *images,const struct found_cells *cells,const struct time_background *background,char *basename, char *append, int *time_index, int out_mask){
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
   printf("\noutput_cells_single_file: initializing...\n");
@@ -489,12 +490,12 @@ int output_cells_single_file(const struct images *images,const struct found_cell
       fprintf(fp,"%10.6e\t",b->vacuole_fl);
 
       if(cells->have_fret_image!=1){ //Don't have fret image
-        back=back_pixels[b->i_time];
+        back=background->back_pixels[b->i_time];
       }else{
         if((b->index)<fret_offset){ //high y-cells (lower in image)
-          back=back_pixels_1[b->i_time];
+          back=background->back_pixels_1[b->i_time];
         }else{
-          back=back_pixels_2[b->i_time];
+          back=background->back_pixels_2[b->i_time];
         }
       }
       fprintf(fp,"%10.6e\t",back);
@@ -708,7 +709,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
  *
  * @ingroup output
  */
-int output_cells(const struct found_cells *cells,char *basename, char *append, int *time_index){
+int output_cells(const struct found_cells *cells,const struct time_background *background,char *basename, char *append, int *time_index){
 
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
@@ -891,12 +892,12 @@ int output_cells(const struct found_cells *cells,char *basename, char *append, i
       fprintf(fp,"% 10.6e ",b->vacuole_area);
       fprintf(fp,"% 10.6e ",b->vacuole_fl);
       if (cells->have_fret_image!=1){ //Don't have fret image
-				back=back_pixels[b->i_time];
+				back=background->back_pixels[b->i_time];
       }else{
 				if ((b->index)<fret_offset){ //high y-cells (lower in image)
-	  			back=back_pixels_1[b->i_time];
+	  			back=background->back_pixels_1[b->i_time];
 				}else{
-	  			back=back_pixels_2[b->i_time];
+	  			back=background->back_pixels_2[b->i_time];
 				}
       }
       fprintf(fp,"% 10.6e ",back);
