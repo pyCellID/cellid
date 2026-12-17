@@ -77,6 +77,7 @@ End-copyright-notice-for-Libtiff
 #include "geometry/geometry.h"
 #include "io/io.h"
 #include "core/parameters.h"
+#include "core/images.h"
 #include "measurements.h"
 
 /* Variables moved from segment.c, used only by this module. */
@@ -109,7 +110,7 @@ struct point *p_nuclear_center[max_cells];
  *
  * @ingroup measurements
  */
-void internal_structure(const struct parameters *parameters,int flag,int flag2){
+void internal_structure(const struct parameters *parameters,const struct images *images,int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
   //of the fluorescence in that cell.
@@ -224,13 +225,13 @@ void internal_structure(const struct parameters *parameters,int flag,int flag2){
 
   //If there is a nuclear_labelled image use that, otherwise
   //use the FL[] image itself.
-  if ((third_image!=NULL)&&
+  if ((images->third_image!=NULL)&&
       ((parameters->third_image_type==nuclear_label)||
        (parameters->third_image_type==vacuole_label))){
-    array=third_image;
+    array=images->third_image;
     printf("Internal structure using third image.\n");
   }else{
-    array=fl;
+    array=images->fl;
     printf("Internal structure using fluorescence image.\n");
   }
 
@@ -244,7 +245,7 @@ void internal_structure(const struct parameters *parameters,int flag,int flag2){
 				//is entirely within the cell.
 	  		nucleus_radius=((float)parameters->nucleus_radii[itype]);
 
-				maximum_pixels_within_fixed_radius(array,xmax,ymax,
+				maximum_pixels_within_fixed_radius(array,images->xmax,images->ymax,
 						   interior[i],
 					  	 nucleus_radius,
 					   	 &list_x,&list_y,&n_list,
@@ -263,20 +264,20 @@ void internal_structure(const struct parameters *parameters,int flag,int flag2){
 				sum1=0.0;
 				sum2=0.0;
 				for (k=0;k<n_list;k++){
-	  			u=(list_y[k]*xmax)+(list_x[k]);
-	  			sum1+=fl[u];
+	  			u=(list_y[k]*images->xmax)+(list_x[k]);
+	  			sum1+=images->fl[u];
 	  			sum2+=array[u];
 				}
 				fl_nucleus[i][itype]=sum1; //Value from fluorescence array
 				fl_nucleus_from_search[i][itype]=sum2; //The value from search image
 
-				if ((array==third_image)&&(parameters->third_image_type==nuclear_label)&&
+				if ((array==images->third_image)&&(parameters->third_image_type==nuclear_label)&&
 	    		(itype==0)){
 	  			//Mark nuclear boundaries in d[] array
 	  			//printf("For cell %i: %i pixels\n",i,n_list);fflush(stdout);
 	  			for (k=0;k<n_list;k++){
-	    			u=(list_y[k]*xmax)+(list_x[k]);
-	    			d[u]=cell_nucleus;
+	    			u=(list_y[k]*images->xmax)+(list_x[k]);
+	    			images->d[u]=cell_nucleus;
 	    			//if (i==0){
 	    			//  printf("Nucleus: (x,y)=(%i,%i)\n",list_x[k],list_y[k]);
 	    			//}
@@ -316,12 +317,12 @@ void internal_structure(const struct parameters *parameters,int flag,int flag2){
 	    			ix=(list_x[k])+vec_x;
 	    			iy=(list_y[k])+vec_y;
 	    			//Make sure still in bounds (just in case)
-	    			if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
+	    			if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	      			npoints++;
-	      			u=(iy*xmax)+ix;
-	      			sum1+=fl[u];
+	      			u=(iy*images->xmax)+ix;
+	      			sum1+=images->fl[u];
 	     				sum2+=array[u];
-	      			if (itype==0)(d[u]=cell_nucleus);
+	      			if (itype==0)(images->d[u]=cell_nucleus);
 	    			}
 	  			}
 	  			area_nucleus[icopy][itype]=((float)npoints);
@@ -596,7 +597,7 @@ void internal_structure(const struct parameters *parameters,int flag,int flag2){
  *
  * @ingroup measurements
  */
-void background_level(int i_time){
+void background_level(const struct images *images,int i_time){
   //Calculate the mode of all the pixels that aren't found in the
   //interior of any cells.  Also calculate the total fluorescence in
   //all cells that are found.
@@ -682,10 +683,10 @@ void background_level(int i_time){
   min_pixel_value=1.0e30;
   max_pixel_value=-1.0;
   if (have_fret_image==1){
-    for(u=0;u<xmax_ymax;u++){
+    for(u=0;u<images->xmax_ymax;u++){
       if (fret_labels[u]==fret_region){
 	if(over[u]!=overlap_value){
-	  tmp=fl[u];
+	  tmp=images->fl[u];
 	  if (tmp<=0.1) continue;
 	  if(tmp<min_pixel_value) min_pixel_value=tmp;
 	  if(tmp>max_pixel_value) max_pixel_value=tmp;
@@ -693,9 +694,9 @@ void background_level(int i_time){
       }
     }
   }else{
-    for(u=0;u<xmax_ymax;u++){
+    for(u=0;u<images->xmax_ymax;u++){
       if(over[u]!=overlap_value){
-	tmp=fl[u];
+	tmp=images->fl[u];
 	if (tmp<=0.1) continue;
 	if(tmp<min_pixel_value) min_pixel_value=tmp;
 	if(tmp>max_pixel_value) max_pixel_value=tmp;
@@ -733,10 +734,10 @@ void background_level(int i_time){
     }
 
     if (have_fret_image==1){
-      for(u=0;u<xmax_ymax;u++){
+      for(u=0;u<images->xmax_ymax;u++){
 	if(fret_labels[u]==fret_region){
 	  if(over[u]!=overlap_value){
-	    k=(int)(  (fl[u] - min_pixel_value)*inv_bin_width );
+	    k=(int)(  (images->fl[u] - min_pixel_value)*inv_bin_width );
 	    if((k>=0)&&(k<nbins_for_cut_calculation)){
 	      h[k]+=1.0;
 	    }
@@ -744,9 +745,9 @@ void background_level(int i_time){
 	}
       }
     }else{
-      for(u=0;u<xmax_ymax;u++){
+      for(u=0;u<images->xmax_ymax;u++){
 	if(over[u]!=overlap_value){
-	  k=(int)(  (fl[u] - min_pixel_value)*inv_bin_width );
+	  k=(int)(  (images->fl[u] - min_pixel_value)*inv_bin_width );
 	  if((k>=0)&&(k<nbins_for_cut_calculation)){
 	    h[k]+=1.0;
 	  }
@@ -872,7 +873,7 @@ void background_level(int i_time){
  *
  * @ingroup measurements
  */
-int calculate_fluorescence_with_r_info(void){
+int calculate_fluorescence_with_r_info(const struct images *images){
 
   int i,j;
   struct point *p;
@@ -931,10 +932,10 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  if (d[u]!=cell_nucleus){
-	    total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  if (images->d[u]!=cell_nucleus){
+	    total+=(double)(images->fl[u]);
 	    count+=1.0;
 	  }
 	}
@@ -948,10 +949,10 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_p1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  if (d[u]!=cell_nucleus){
-	    total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  if (images->d[u]!=cell_nucleus){
+	    total+=(double)(images->fl[u]);
 	    count+=1.0;
 	  }
 	}
@@ -965,10 +966,10 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_m1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  if (d[u]!=cell_nucleus){
-	    total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  if (images->d[u]!=cell_nucleus){
+	    total+=(double)(images->fl[u]);
 	    count+=1.0;
 	  }
 	}
@@ -982,10 +983,10 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_m2[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  if (d[u]!=cell_nucleus){
-	    total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  if (images->d[u]!=cell_nucleus){
+	    total+=(double)(images->fl[u]);
 	    count+=1.0;
 	  }
 	}
@@ -999,10 +1000,10 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_m3[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  if (d[u]!=cell_nucleus){
-	    total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  if (images->d[u]!=cell_nucleus){
+	    total+=(double)(images->fl[u]);
 	    count+=1.0;
 	  }
 	}
@@ -1021,9 +1022,9 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  total+=(double)(images->fl[u]);
 	  count+=1.0;
 	}
       }
@@ -1036,9 +1037,9 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_p1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  total+=(double)(images->fl[u]);
 	  count+=1.0;
 	}
       }
@@ -1051,9 +1052,9 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_m1[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  total+=(double)(images->fl[u]);
 	  count+=1.0;
 	}
       }
@@ -1066,9 +1067,9 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_m2[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  total+=(double)(images->fl[u]);
 	  count+=1.0;
 	}
       }
@@ -1081,16 +1082,16 @@ int calculate_fluorescence_with_r_info(void){
       for(p=interior_m3[i];p!=NULL;p=p->next){
 	ix=(p->i);
 	iy=(p->j);
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  total+=(double)(images->fl[u]);
 	  count+=1.0;
 	}
       }
       fluorescence_m3[i]=((float)total);
       cell_area_m3[i]=count;
 
-      find_vacuole(interior_m3[i],fl,xmax,ymax,
+      find_vacuole(interior_m3[i],images->fl,images->xmax,images->ymax,
 		   &clist_x,
 		   &clist_y,
 		   &n_vacuole);
@@ -1100,9 +1101,9 @@ int calculate_fluorescence_with_r_info(void){
       for (j=0;j<n_vacuole;j++){
 	ix=clist_x[j];
 	iy=clist_y[j];
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=iy*xmax+ix;
-	  total+=(double)(fl[u]);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=iy*images->xmax+ix;
+	  total+=(double)(images->fl[u]);
 	  count+=1.0;
 	}
       }
@@ -1143,8 +1144,8 @@ int calculate_fluorescence_with_r_info(void){
       p=interior[i];
       ix=(p->i);
       iy=(p->j);
-      if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	u=iy*xmax+ix;
+      if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	u=iy*images->xmax+ix;
 	fret_region=fret_labels[u];
       }
     }
@@ -1169,12 +1170,12 @@ int calculate_fluorescence_with_r_info(void){
 	  ix2=(int) x;
 	  iy2=(int) y;
 	  if(((ix!=ix2)||(iy!=iy2))&&
-	     (ix2>=0)&&(ix2<xmax)&&(iy2>=0)&&(iy2<ymax)){
+	     (ix2>=0)&&(ix2<images->xmax)&&(iy2>=0)&&(iy2<images->ymax)){
 	    //New point
 	    ix=ix2;
 	    iy=iy2;
-	    if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	      u=iy*xmax+ix;
+	    if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	      u=iy*images->xmax+ix;
 	      (pixelstotal[j])[i]+=1.0;
 	      if (over[u]==overlap_value) continue;
 	      if (have_fret_image==1){//If we have a fret image
@@ -1183,7 +1184,7 @@ int calculate_fluorescence_with_r_info(void){
 	      //If we're here, then we're not in another cell, or
 	      //we haven't crossed a fret-boundary for fret images.
 	      (pixelsback[j])[i]+=1.0;
-	      (flback[j])[i]+=(fl[u]);
+	      (flback[j])[i]+=(images->fl[u]);
 	    }
 	  }
 	}

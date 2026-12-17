@@ -8,6 +8,7 @@
    #include "point.h"
 #endif
 #include "core/parameters.h"
+#include "core/images.h"
 
 void maximum_pixels_within_fixed_radius(float *,int,int,
 					struct point *,float,
@@ -24,6 +25,6 @@ extern int list_y[];
 extern int label_cur;
 
 /* From segment.h */
-int calculate_fluorescence_with_r_info(void);
-void background_level(int);
-void internal_structure(const struct parameters *,int,int);
+int calculate_fluorescence_with_r_info(const struct images *);
+void background_level(const struct images *,int);
+void internal_structure(const struct parameters *,const struct images *,int,int);
