@@ -54,6 +54,25 @@ struct cell_fluorescence {
   float fl_nucleus_from_search[max_cells][nucleus_distribution_types];
 };
 
+/**
+ * @brief The background of each time point: the mode of the pixels outside
+ * the cells, written by background_level() (f.bg in the output tables).
+ *
+ * Indexed by the time point, not by the cell; _1 and _2 are the two halves
+ * of a FRET split image. Only measurements writes it; output and tracking
+ * read it through a pointer to const. Formerly global variables of
+ * core/state.c; main() has one, static (about 600 kB). Stage 2 of
+ * docs/developer/reorganization.md.
+ *
+ * @ingroup measurements
+ */
+struct time_background {
+  //Calculate the mode of the background for each of the time points
+  float back_pixels[max_time];
+  float back_pixels_1[max_time];
+  float back_pixels_2[max_time];
+};
+
 void maximum_pixels_within_fixed_radius(float *,int,int,
 					struct point *,float,
 					int **,int **, int *,struct point **);
@@ -72,6 +91,6 @@ extern int label_cur;
 struct overlap_map;  // geometry/geometry.h
 struct found_cells;  // segmentation/segmentation.h
 int calculate_fluorescence_with_r_info(const struct images *,struct cell_fluorescence *,struct overlap_map *,const struct found_cells *);
-void background_level(const struct images *,struct overlap_map *,const struct found_cells *,int);
+void background_level(const struct images *,struct overlap_map *,const struct found_cells *,struct time_background *,int);
 struct cell_shape;  // geometry/geometry.h
 void internal_structure(const struct parameters *,const struct images *,struct cell_fluorescence *,const struct cell_shape *,const struct found_cells *,int,int);

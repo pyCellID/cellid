@@ -6,5 +6,6 @@
 
 #define max_cells 200000
 #define nucleus_distribution_types 6
+#define max_time 50000
 
 #endif

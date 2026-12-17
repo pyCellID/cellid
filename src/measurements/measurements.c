@@ -598,7 +598,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
  *
  * @ingroup measurements
  */
-void background_level(const struct images *images,struct overlap_map *map,const struct found_cells *cells,int i_time){
+void background_level(const struct images *images,struct overlap_map *map,const struct found_cells *cells,struct time_background *background,int i_time){
   //Calculate the mode of all the pixels that aren't found in the
   //interior of any cells.  Also calculate the total fluorescence in
   //all cells that are found.
@@ -656,9 +656,9 @@ void background_level(const struct images *images,struct overlap_map *map,const 
   //If no pixles found from above, try the old method of finding the
   //mode of the unused cells.
 
-  back_pixels[i_time]=0.0;
-  back_pixels_1[i_time]=0.0;
-  back_pixels_2[i_time]=0.0;
+  background->back_pixels[i_time]=0.0;
+  background->back_pixels_1[i_time]=0.0;
+  background->back_pixels_2[i_time]=0.0;
 
   //First add all known cells to overlap array so we can remove them
   //from the mode calculation
@@ -721,7 +721,7 @@ void background_level(const struct images *images,struct overlap_map *map,const 
   }
   bin_width=((float)i);
 
-  back_pixels[i_time]=-1.0e6; //Initialization just in case can't find
+  background->back_pixels[i_time]=-1.0e6; //Initialization just in case can't find
   //adequate bin size.
   max_calc_done=0;
   while(max_calc_done==0){
@@ -809,13 +809,13 @@ void background_level(const struct images *images,struct overlap_map *map,const 
   if (max_calc_done==2){
     printf("***** Couldn't get good mode calculation for background");
     printf("pixels. *****\n");
-    back_pixels[i_time]=-1.0e6;
+    background->back_pixels[i_time]=-1.0e6;
     if (cells->have_fret_image==1){
       printf("***** (for split-image region=%i\n",fret_region);
       if (fret_region==1){
-	back_pixels_1[i_time]=-1.0e6;
+	background->back_pixels_1[i_time]=-1.0e6;
       }else{
-	back_pixels_2[i_time]=-1.0e6;
+	background->back_pixels_2[i_time]=-1.0e6;
       }
     }
   }else{ //mode calculation went ok
@@ -826,26 +826,26 @@ void background_level(const struct images *images,struct overlap_map *map,const 
 
     mu=(mu1*hmax1+mu2*hmax2+mu3*hmax3)/(hmax1+hmax2+hmax3);
 
-    back_pixels[i_time]=mu;
+    background->back_pixels[i_time]=mu;
     back_cur=mu;
     if (cells->have_fret_image==1){
       if (fret_region==1){
-	back_pixels_1[i_time]=mu;
+	background->back_pixels_1[i_time]=mu;
       }else{
-	back_pixels_2[i_time]=mu;
+	background->back_pixels_2[i_time]=mu;
       }
     }
   }
   if (cells->have_fret_image==1){
     printf("Background in non-cells at time t=%i for region %i is %e.\n",
-	   i_time,fret_region,back_pixels[i_time]);
+	   i_time,fret_region,background->back_pixels[i_time]);
     if (fret_region==1){
       fret_region=2;
       goto start_fret_goto; //To do next fret region
     }
   }else{
     printf("Background in non-cells at time t=%i is %e (bin_width=%e).\n",
-	   i_time,back_pixels[i_time],bin_width);
+	   i_time,background->back_pixels[i_time],bin_width);
   }
 
   return;

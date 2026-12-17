@@ -96,10 +96,8 @@ int *work_array=NULL;
 float cut,cut_high,cut_low; //Cuts from gaussian fit to histogram
 //of pixels.
 
-//Calculate the mode of the background for each of the time points
-float back_pixels[max_time];
-float back_pixels_1[max_time];
-float back_pixels_2[max_time];
+//The background of each time point: struct time_background
+//(measurements/measurements.h).
 
 //The over[] array that records where the cells are for overlap calculation,
 //and its overlap_value: struct overlap_map (geometry/geometry.h).

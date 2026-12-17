@@ -119,6 +119,8 @@ static struct cell_shape shape;
 //The cells found in the current image: contours and counts (about 20 MB,
 //segmentation/segmentation.h).
 static struct found_cells cells;
+//The background of each time point (measurements/measurements.h).
+static struct time_background background;
 
 /**
  * @brief Reads a whole decimal number, with nothing after it.
@@ -1818,7 +1820,7 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(&images,&map,&cells,i_last_find_cell_call,
+        recombination_check(&images,&map,&cells,&background,i_last_find_cell_call,
                             n_recomb_cuts,
                             recombination_cuts_type,
                             recombination_cuts_flag,
@@ -2022,7 +2024,7 @@ int main(int argc, char *argv[]){
 
     calculate_fluorescence_with_r_info(&images,&cell_fl,&map,&cells);
 
-    background_level(&images,&map,&cells,i);  //Calculate mode of fl[] array of pixels not
+    background_level(&images,&map,&cells,&background,i);  //Calculate mode of fl[] array of pixels not
                           //included in any found cell
 
     next_prev_fl_comparison(&images,&shape,&cells);  //Collect information by comparing
@@ -2169,7 +2171,7 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (do_recombination==1){
 
-    recombination_check(&images,&map,&cells,i_last_find_cell_call,
+    recombination_check(&images,&map,&cells,&background,i_last_find_cell_call,
                         n_recomb_cuts,
                         recombination_cuts_type,
                         recombination_cuts_flag,
@@ -2223,12 +2225,12 @@ int main(int argc, char *argv[]){
 
   if(paw_output==1){
     printf("Output file in PAW format.\n");
-    if(output_cells(&cells,output_basename,append,time_index)==0){
+    if(output_cells(&cells,&background,output_basename,append,time_index)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   } else {
     printf("Output file in R format.\n");
-    if(output_cells_single_file(&images,&cells,output_basename,append,time_index, out_mask)==0){
+    if(output_cells_single_file(&images,&cells,&background,output_basename,append,time_index, out_mask)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
     }
   }
