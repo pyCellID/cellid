@@ -88,10 +88,8 @@ int recalculate_internal;          // from image_type.h (now state.h)
 
 
 //Global Arrays
-float *c=NULL;    //Bright field image array
-float *fl=NULL;   //Fluorescence image array
-float *third_image=NULL;
-int *d=NULL;
+float *c=NULL;    //Bright field image array; only get_data_from_text_file() of legacy uses it (2.0.0, M16)
+float *fl=NULL;   //Fluorescence image array; only sort_list_by_fl() of legacy reads it (2.0.0, M16)
 
 int *work_array=NULL;
 
@@ -187,10 +185,11 @@ int n_known=0;
 /**
  * @brief Registers an image for the segmentation and measurement functions.
  *
- * Copies the pointer (not the data) into the global array for its role: the
- * bright field (c), the fluorescence (fl) or the third image. It also copies
- * the size and the pointer into images, which replaces those global variables
- * module by module (stage 2 of docs/developer/reorganization.md).
+ * Copies the size and the pointer (not the data) into images, in the field
+ * for its role: the bright field (c), the fluorescence (fl), the third image
+ * or the labels (d). The size, c and fl also go to global variables, still
+ * read by geometry (the size) and by legacy (c, fl) (stage 2 of
+ * docs/developer/reorganization.md).
  *
  * @param images   The images of the current time point (core/images.h).
  * @param type     Role of the image.
@@ -223,10 +222,8 @@ void load_global_arrays(struct images *images, int type, float *v1, int *v2,int 
     fl=v1;
     images->fl=v1;
   }else if (type==2){
-    third_image=v1;
     images->third_image=v1;
   }else if (type==3){
-    d=v2;
     images->d=v2;
   }else if (type==4){
     fret_labels=v2;
