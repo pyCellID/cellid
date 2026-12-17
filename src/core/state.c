@@ -151,8 +151,8 @@ int fret_copy_type[max_cells];
 
 int n_found=0;
 int n_before_fret_copy=0;
-//For connection between bottom and top of split images
-int *fret_labels=NULL;
+//For connection between bottom and top of split images: images->fret_labels
+//(core/images.h).
 
 int have_fret_image=0;
 
@@ -163,8 +163,9 @@ int n_known=0;
  * @brief Registers an image for the segmentation and measurement functions.
  *
  * Copies the size and the pointer (not the data) into images, in the field
- * for its role: the bright field (c), the fluorescence (fl), the third image
- * or the labels (d). The size, c and fl also go to global variables, still
+ * for its role: the bright field (c), the fluorescence (fl), the third image,
+ * the labels (d) or the halves of a FRET split image (fret_labels). The size,
+ * c and fl also go to global variables, still
  * read by geometry (the size) and by legacy (c, fl) (stage 2 of
  * docs/developer/reorganization.md).
  *
@@ -203,7 +204,7 @@ void load_global_arrays(struct images *images, int type, float *v1, int *v2,int 
   }else if (type==3){
     images->d=v2;
   }else if (type==4){
-    fret_labels=v2;
+    images->fret_labels=v2;
   }else{
     printf("Unknown global array type in load_global_arrays()\n");
     fflush(stdout);

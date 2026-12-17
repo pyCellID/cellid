@@ -71,6 +71,8 @@ stopped at the second time point and now give results (B31).
 - What module `measurements` measures in each cell (fluorescence, areas, nucleus, vacuole,
   local background: 23 arrays) is a structure, `struct cell_fluorescence`, instead of
   global variables; module `tracking` reads it as `const`.
+- The FRET split regions (`fret_labels`) are part of `struct images` instead of a global
+  variable.
 
 ### Fixed
 

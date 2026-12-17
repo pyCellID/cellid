@@ -137,7 +137,6 @@ extern int fret_copy_type[], n_points[];
 extern int n_before_fret_copy;
 #define nbins_for_cut_calculation 1000
 extern struct point *boundary_p5[], *boundary_phalfminor[];
-extern int *fret_labels;
 extern float *c;   // only get_data_from_text_file() of legacy uses it (2.0.0, M16)
 extern float *fl;  // only sort_list_by_fl() of legacy reads it (2.0.0, M16)
 extern int xmax,ymax;
