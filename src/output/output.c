@@ -77,7 +77,7 @@ End-copyright-notice-for-Libtiff
 #include "core/state.h"
 #include "geometry/geometry.h"
 #include "io/io.h"
-#include "image_type.h"
+#include "core/parameters.h"
 #include "output.h"
 
 // mask_mod: declare point linked lists for boundary output
@@ -213,9 +213,11 @@ int output_individual_cells_to_file(int i_t,
  * @brief Draws the number of every cell found at a time point on the annotated
  * image.
  *
+ * @param parameters The parameters (read only, core/parameters.h).
+ *
  * @ingroup output
  */
-void add_cell_number_to_the_data(int i_t){
+void add_cell_number_to_the_data(const struct parameters *parameters,int i_t){
   //Loop over the list of known cells and add to the data a number label
   //based on the cells location in the known list.  Only do those cells
   //that were found during iteration i_t.
@@ -226,7 +228,7 @@ void add_cell_number_to_the_data(int i_t){
   int alternate;
   int count;
 
-  if(image_type==hexagonal_grid){
+  if(parameters->image_type==hexagonal_grid){
     alternate=10;
   }else{
     alternate=1;
@@ -1109,9 +1111,11 @@ void add_points_to_data(struct point *p_start, int cell_id){
  * @brief Draws contours and, optionally, interiors with intensity 65535 -
  * cellID - 1, for the mask options -l, -i and -w (C70, C71).
  *
+ * @param parameters The parameters (read only, core/parameters.h).
+ *
  * @ingroup output
  */
-void add_cell_mask_data(struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
+void add_cell_mask_data(const struct parameters *parameters, struct point *p_in, int i_t, int fill_interior, int label_cells, int interior_offset){
 	// mask_mod: this is a modification of the "add_boundary_points_to_data" function.
 	// Instead of simply adding the boundaries with a flat intensity value, this
 	// function adds both boundaries and (optionall) interior points, with
@@ -1137,7 +1141,7 @@ void add_cell_mask_data(struct point *p_in, int i_t, int fill_interior, int labe
   //if p_in==NULL then do all n_known borders.
   //add found_border to d[] array in appropriate place.
 
-	if(label_cells==1) add_cell_number_to_the_data(i_t);
+	if(label_cells==1) add_cell_number_to_the_data(parameters,i_t);
 
   for(i=0;i<n_known;i++){ //Loop over all cells
     cellblob=cs[i]; 			// cs is defined above as "struct blob *cs[max_cells];"

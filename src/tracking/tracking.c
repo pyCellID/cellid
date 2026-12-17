@@ -75,8 +75,7 @@ End-copyright-notice-for-Libtiff
 
 #include "core/state.h"
 #include "geometry/geometry.h"
-#include "image_type.h"
-#include "parameters.h"
+#include "core/parameters.h"
 #include "tracking.h"
 
 /* Variables moved from segment.c, used only by this module. */
@@ -968,6 +967,7 @@ float diff_fl_prev(int offx, int offy){
  * (intersection over union) is at least tracking_comparison; otherwise it
  * becomes a new cell (P02).
  *
+ * @param parameters The parameters (read only, core/parameters.h).
  * @param i_t  Time index of the new cells.
  * @param secs Time in seconds since the first image.
  * @param flag Channel (flag) being added.
@@ -980,7 +980,7 @@ float diff_fl_prev(int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
@@ -1054,7 +1054,7 @@ void update_list_of_found_cells(int i_t, int secs, int flag){
     if(i>0){ //If we had a previous image and there were cells
       current_total=0;
 
-      if(image_type!=hexagonal_grid){
+      if(parameters->image_type!=hexagonal_grid){
 	      //Loop over all possible overlaps, start with big steps and focus in.
 	      //Don't do this for hexagonal grid since it's regularity could lead
 	      //to false, large offsets.
@@ -1282,7 +1282,7 @@ void update_list_of_found_cells(int i_t, int secs, int flag){
 	        }
 	      */
 	      j_max=-1;
-	      tmp_j=(fret_offset+overall_id_offset);
+	      tmp_j=(fret_offset+parameters->overall_id_offset);
 	      for(j=0;j<loop_total;j++){
 	        //Look at previous time point.  Last time point is cs[j], however
 	        //it's possible that we just added a point, so go to previous
@@ -1332,7 +1332,7 @@ void update_list_of_found_cells(int i_t, int secs, int flag){
 
     bnew->i_over_u=I_over_U_max;
     //Check if we're close enough to the one we think matches
-    if(I_over_U_max>I_over_U_for_match){
+    if(I_over_U_max>parameters->I_over_U_for_match){
       add_new_cell=0;
     }else{
       add_new_cell=1;
@@ -1379,7 +1379,7 @@ void update_list_of_found_cells(int i_t, int secs, int flag){
 	      }else{
 	        if ((next_index<fret_offset)||(have_fret_image!=1)||
 	            (i>=n_before_fret_copy)){
-	          bnew->index=next_index+overall_id_offset;
+	          bnew->index=next_index+parameters->overall_id_offset;
 	          next_index++; //Will be different from n_known for fret guys
 	        }else{ //Skip this cell
 	          printf("************** Too many known cells*****: %i.\n",n_known);

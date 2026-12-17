@@ -74,11 +74,10 @@ End-copyright-notice-for-Libtiff
 #include "tracking/tracking.h"
 #include "output/output.h"
 #include "geometry/geometry.h"
-#include "image_type.h"
+#include "core/parameters.h"
 #include "fret/fret.h"
 #include "regions/regions.h"
 #include "measurements/measurements.h"
-#include "parameters.h"
 #include "corrections/corrections.h"
 
 #include <inttypes.h>  // Include this header for PRIiPTR
@@ -94,7 +93,7 @@ End-copyright-notice-for-Libtiff
 #define ccd_floorp1 129.0
 
 
-void calculate_cut(void);
+void calculate_cut(const struct parameters *);
 float mid; //Cuts from gaussian fit to histogram
 //of pixels (cut, cut_high and cut_low are in core/state.c).
 float max_d_over_s(struct point *, struct point **, struct point **);
@@ -191,6 +190,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  * Removed cells are replaced by the last one in the arrays, so cell numbers
  * depend on internal details (C16).
  *
+ * @param parameters The parameters (read only, core/parameters.h).
  * @param boundary_out Receives the array of contours (linked lists of points).
  * @param interior_out Receives the array of interiors.
  * @return Number of cells found.
@@ -201,7 +201,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  *
  * @ingroup segmentation
  */
-int find_cells(struct point ***boundary_out,struct point ***interior_out){
+int find_cells(const struct parameters *parameters,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
 
@@ -314,12 +314,12 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   n_pixels_for_background=0;
 
 
-  if (image_type==bright_field){
+  if (parameters->image_type==bright_field){
     flatten_image(c,xmax,ymax,overwrite_image,x_and_y,linear);
   }
-  if ((image_type==fret_bf_bottom_only)||
-      (image_type==fret_bf_top_only)||
-      (image_type==fret_bf_bottom_and_top)){
+  if ((parameters->image_type==fret_bf_bottom_only)||
+      (parameters->image_type==fret_bf_top_only)||
+      (parameters->image_type==fret_bf_bottom_and_top)){
 
     have_fret_image=1;
     //x-projection only
@@ -329,7 +329,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   //Which region of BF to use. (If we're doing bottom and top, then
   //start with bottom.)
   fret_region_use=lower_fret_region;
-  if (image_type==fret_bf_top_only){
+  if (parameters->image_type==fret_bf_top_only){
     fret_region_use=higher_fret_region;
   }
 
@@ -347,7 +347,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
     fret_my=0.0;
     fret_bx=0.0;
     fret_by=-(float)(ymax/2);
-    if (image_type!=fret_bf_bottom_and_top){
+    if (parameters->image_type!=fret_bf_bottom_and_top){
       calculate_split_offset(fret_labels,
 			     fl,
 			     &fret_mx,
@@ -395,13 +395,13 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   }
 
   //Calculate cut to put on the data for the searching
-  if((image_type==bright_field)||(image_type==confocal_transmission)
+  if((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
                                ||(have_fret_image==1)){
-    calculate_cut();
+    calculate_cut(parameters);
     smallest_white_area=75;
     smallest_circumference=(float)sqrt(((double)smallest_white_area)/3.14159)
       *2.0*3.14159;
-  }else if(image_type==metamorph_deconvolution){
+  }else if(parameters->image_type==metamorph_deconvolution){
     //Deconvolution case, calculate cut differently
     //We're going to vary the low cut and keep track of the number of very
     //small contiguous regions and the number of normal ones.  We're going to
@@ -440,7 +440,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
       tmp1=cut_low;
       n_small_max=n_small;
       r_max=0.0; //don't consider max ratio until after we find the n_small max
-      if (image_type==hexagonal_grid){
+      if (parameters->image_type==hexagonal_grid){
 	      cut_step=1.0;
       }
     } else if (n_small>0){
@@ -458,7 +458,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
       goto decon_start;
     }
 
-    if(image_type==metamorph_deconvolution){
+    if(parameters->image_type==metamorph_deconvolution){
       cut_high=(tmp1+tmp2)/2.0;
       cut_low=cut_high+5.0;
       printf("Decon cut values are low=%e and high=%e\n",cut_low,cut_high);
@@ -473,7 +473,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
     smallest_circumference=(float)sqrt(((double)smallest_white_area)/3.14159)
       *2.0*3.14159;
 
-  }else if(image_type==hexagonal_grid){
+  }else if(parameters->image_type==hexagonal_grid){
     //We have a giant hexagonal grid.  Use a fourier transform to pick
     //it out.
 
@@ -559,7 +559,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
     max_d_over_s_cut=6.0e30; //Remove cut basically
     printf("Cut=%e\n",cut_high); fflush(stdout);
 
-  }else if(image_type==membrane_tagged_fl){
+  }else if(parameters->image_type==membrane_tagged_fl){
     //Nothing yet....
     //TODO
   } //end of cut calculation for different image types
@@ -600,12 +600,12 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   //contiguous pixels starting at a point in the border, and then removing
   //all of those from the image.  This will pick up the cells that are partly
   //in the border region and then remove them.
-  if((image_type==bright_field)||(image_type==confocal_transmission)
+  if((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
                                ||(have_fret_image==1)){
     //V1.2a TODO hard coded!
     max_size=1000; //Normal case, inside cells has some noise, use this
     //to set some noise regions to be "inside cells"
-  }else if(image_type==metamorph_deconvolution){ //deconvolution case
+  }else if(parameters->image_type==metamorph_deconvolution){ //deconvolution case
     max_size=1000;
 
     for(k=0;k<xmax;k++){
@@ -673,7 +673,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   }
 
 
-  if ((image_type==bright_field)||(image_type==confocal_transmission)
+  if ((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
                                 ||(have_fret_image==1)){
     //Change background groups that are too small to cell_in
 
@@ -719,7 +719,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   }
 
   //Change cell_border groups that are too small to cell_in
-  if(image_type!=hexagonal_grid){
+  if(parameters->image_type!=hexagonal_grid){
 
     (csearch->p)=NULL; //Use entire array
     (csearch->cut_behavior)=equal_to_labels;
@@ -933,7 +933,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
     n_p=0;
     for(p=interior[i];p!=NULL;p=(p->next))n_p++;
     //Remove cells that are too large or too small
-    if ((n_p>max_pixels_per_cell)||(n_p<min_pixels_per_cell)){
+    if ((n_p>parameters->max_pixels_per_cell)||(n_p<parameters->min_pixels_per_cell)){
       //Free all points
       point_list_free(interior[i]);
       point_list_free(boundary[i]);
@@ -948,8 +948,8 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
   remove_overlaps();
 
   //Take care of FRET stuff comparing bottom and top, etc.
-  if ((image_type==fret_bf_bottom_only)||
-      (image_type==fret_bf_top_only)){
+  if ((parameters->image_type==fret_bf_bottom_only)||
+      (parameters->image_type==fret_bf_top_only)){
     //Only half the image has data
     //For this case, we simply copy all the cells we found
     //in the bottom or top part of the image to the opposte part.
@@ -961,7 +961,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
     //labeled _after_ the id<fret_offset cells.
     n_before_fret_copy=n_found;
     for(i=0;i<n_before_fret_copy;i++){
-      if (image_type==fret_bf_bottom_only){ //bottom to top
+      if (parameters->image_type==fret_bf_bottom_only){ //bottom to top
 	boundary[n_found]=copy_cell_or_exit(boundary[i],0);
       }else{ //top to bottom
 	boundary[n_found]=copy_cell_or_exit(boundary[i],1);
@@ -978,7 +978,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
 
       n_found++; //Just made a copy
     }
-  }else if (image_type==fret_bf_bottom_and_top){
+  }else if (parameters->image_type==fret_bf_bottom_and_top){
     //Continue fret split image stuff if we're searching both top and
     //bottom separately for cells
     if (fret_region_use==lower_fret_region){
@@ -1036,7 +1036,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
 	    k=j;
 	  }
 	}
-	if(I_over_U_max>=I_over_U_for_match){ //Found a match
+	if(I_over_U_max>=parameters->I_over_U_for_match){ //Found a match
 	  //Make dx and dy from the means of the two cells.
 	  //(Unfortunately haven't calculated that yet, so waste time
 	  //calculating again here)
@@ -1145,7 +1145,7 @@ int find_cells(struct point ***boundary_out,struct point ***interior_out){
 	  k=j;
 	}
       }
-      if (I_over_U_max<I_over_U_for_match){ //No good match
+      if (I_over_U_max<parameters->I_over_U_for_match){ //No good match
 
 	if (I_over_U_max>0.0){
 	  //We're going to delete the smaller of the two cells, and then
@@ -1749,9 +1749,11 @@ void remove_overlaps(void){
  *      as they are on a black image (no pixel above 0.1). find_cells() finds no
  *      cells in such an image and, since 1.5.1, says so in the log (B18).
  *
+ * @param parameters The parameters (read only, core/parameters.h).
+ *
  * @ingroup segmentation
  */
-void calculate_cut(){
+void calculate_cut(const struct parameters *parameters){
 //Calculates cut for the intensity level when finding cell borders.
 
 
@@ -1789,8 +1791,8 @@ void calculate_cut(){
   rms_other=0.0;
   n_other=0;
   cut_other=-1.0;
-  if ((image_type==fret_bf_bottom_only)||
-      (image_type==fret_bf_top_only)){
+  if ((parameters->image_type==fret_bf_bottom_only)||
+      (parameters->image_type==fret_bf_top_only)){
     //Calculate other region first for a cut value (do this since if
     //it's only the bottom part, for exapmle, the upper can be very low
     //compared to the bottom part and that can screw up the histogram
@@ -1865,8 +1867,8 @@ void calculate_cut(){
   cut=min_pixel_value+( (mu+3.0*sig)/w );
 
   //cut-values;
-  cut_low=min_pixel_value+( (mu-background_reject_factor*sig)/w );
-  cut_high=min_pixel_value+( (mu+background_reject_factor*sig)/w );
+  cut_low=min_pixel_value+( (mu-parameters->background_reject_factor*sig)/w );
+  cut_high=min_pixel_value+( (mu+parameters->background_reject_factor*sig)/w );
 
   if (cut_low<min_pixel_value){
     cut_low=min_pixel_value;

@@ -13,6 +13,15 @@ void load_global_arrays(int, float *, int *, int, int);
 
 extern int new_phase;
 
+/* Parameters that change during a run, so they are not in struct parameters
+ * (core/parameters.h): main() sets the cuts for each bright field (_t0 values
+ * for the first one) and find_cells() turns off max_d_over_s_cut for
+ * hexagonal_grid; recalculate_internal is a flag between main() and
+ * internal_structure(). Formerly in parameters.h and image_type.h. */
+extern double max_d_over_s_cut;
+extern double max_split_d_over_minor;
+extern int recalculate_internal;
+
 /* Shared variables (defined in core/state.c) and the constants they need. */
 #define max_cells 200000
 extern int n_found;

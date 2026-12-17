@@ -59,6 +59,10 @@ stopped at the second time point and now give results (B31).
 - Module `fret` no longer ends the program: its two internal errors return a status,
   `cellid_status` (new `include/cellid.h`, whose values are the exit codes), and `cell`
   still ends with exit code 9. Neither error can happen with images of 200 rows or more.
+- The 8 parameters that do not change during a run are no longer global variables: they
+  are `struct parameters` (`src/core/parameters.h`, with the constants of `image_type.h`),
+  which `main()` fills and passes as `const` to the functions that read them.
+  `parameters.h` and `image_type.h` are removed.
 
 ### Fixed
 
