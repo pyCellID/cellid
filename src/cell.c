@@ -1917,7 +1917,7 @@ int main(int argc, char *argv[]){
       }
 
       //Make sure call load_global_arrays() first:
-      n_found_cells=find_cells(&parameters,&found_boundary_points,&found_interior_points);
+      n_found_cells=find_cells(&parameters,&images,&found_boundary_points,&found_interior_points);
       //We now have a list of interior and boundary points as well as the
       //mean x and mean y of the interior points. (These are saved in
       //global variables in find_cells().)

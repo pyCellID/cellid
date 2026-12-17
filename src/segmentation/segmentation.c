@@ -93,7 +93,7 @@ End-copyright-notice-for-Libtiff
 #define ccd_floorp1 129.0
 
 
-void calculate_cut(const struct parameters *);
+void calculate_cut(const struct parameters *,const struct images *);
 float mid; //Cuts from gaussian fit to histogram
 //of pixels (cut, cut_high and cut_low are in core/state.c).
 float max_d_over_s(struct point *, struct point **, struct point **);
@@ -141,8 +141,8 @@ int nucleus_n_offset=0;
 
 
 
-struct point *make_boundary_list(int,int,int);
-int neighboring_points(int, int, int);
+struct point *make_boundary_list(const struct images *,int,int,int);
+int neighboring_points(const struct images *,int, int, int);
 
 //For my own data allocation system
 //#define n_mem_blocks 1000
@@ -201,7 +201,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  *
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,struct point ***boundary_out,struct point ***interior_out){
+int find_cells(const struct parameters *parameters,const struct images *images,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
 
@@ -306,16 +306,16 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 
   csearch=(&csearch_memory);
   //Define some arrays for the contiguous searching.
-  (csearch->data_array)=c;
-  (csearch->label_array)=d;
-  (csearch->xmax)=xmax;
-  (csearch->ymax)=ymax;
+  (csearch->data_array)=images->c;
+  (csearch->label_array)=images->d;
+  (csearch->xmax)=images->xmax;
+  (csearch->ymax)=images->ymax;
 
   n_pixels_for_background=0;
 
 
   if (parameters->image_type==bright_field){
-    flatten_image(c,xmax,ymax,overwrite_image,x_and_y,linear);
+    flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_and_y,linear);
   }
   if ((parameters->image_type==fret_bf_bottom_only)||
       (parameters->image_type==fret_bf_top_only)||
@@ -323,7 +323,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 
     have_fret_image=1;
     //x-projection only
-    flatten_image(c,xmax,ymax,overwrite_image,x_only,nonlinear);
+    flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_only,nonlinear);
   }
 
   //Which region of BF to use. (If we're doing bottom and top, then
@@ -346,24 +346,24 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
     fret_mx=0.0; //Starting values passed in
     fret_my=0.0;
     fret_bx=0.0;
-    fret_by=-(float)(ymax/2);
+    fret_by=-(float)(images->ymax/2);
     if (parameters->image_type!=fret_bf_bottom_and_top){
       calculate_split_offset(fret_labels,
-			     fl,
+			     images->fl,
 			     &fret_mx,
 			     &fret_bx,
 			     &fret_my,
 			     &fret_by,
-			     xmax,ymax);
+			     images->xmax,images->ymax);
     }else{
       calculate_split_offset(fret_labels,
 			     //c,
-			     fl,
+			     images->fl,
 			     &fret_mx,
 			     &fret_bx,
 			     &fret_my,
 			     &fret_by,
-			     xmax,ymax);
+			     images->xmax,images->ymax);
     }
 
   }
@@ -397,7 +397,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
   //Calculate cut to put on the data for the searching
   if((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
                                ||(have_fret_image==1)){
-    calculate_cut(parameters);
+    calculate_cut(parameters,images);
     smallest_white_area=75;
     smallest_circumference=(float)sqrt(((double)smallest_white_area)/3.14159)
       *2.0*3.14159;
@@ -479,13 +479,13 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 
     free(fft_in);
     free(fft_out);
-    fft_in=(struct complex *)malloc(xmax_ymax*sizeof(struct complex));
-    for(k=0;i<xmax_ymax;k++){
-      fft_in[k].r=(double)(c[k]);
+    fft_in=(struct complex *)malloc(images->xmax_ymax*sizeof(struct complex));
+    for(k=0;i<images->xmax_ymax;k++){
+      fft_in[k].r=(double)(images->c[k]);
       fft_in[k].i=0.0;
     }
 
-    fft_out=FFT_2d(fft_in,xmax,1);
+    fft_out=FFT_2d(fft_in,images->xmax,1);
 
     //Find top six locations
     max1=1.0e50;
@@ -494,10 +494,10 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
     n_fft_cur=0;
     l=0;
     while(l<n_fft){
-      for(i=0;i<xmax;i++){
-	      for(j=0;j<ymax;j++){
+      for(i=0;i<images->xmax;i++){
+	      for(j=0;j<images->ymax;j++){
 	        if((i==0)&&(j==0)) continue;  //Skip the 0-frequency part.
-	        k=(j*xmax+i);
+	        k=(j*images->xmax+i);
 	        dtmp=(fft_out[k].r)*(fft_out[k].r)+(fft_out[k].i)*(fft_out[k].i);
 	        if(dtmp>=max1) continue;
 	        if(dtmp>cur_max){
@@ -518,38 +518,38 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
     n_fft=n_fft_cur;
 
     //Zero everything but the top n_fft points
-    for(k=0;k<(xmax_ymax);k++){
+    for(k=0;k<(images->xmax_ymax);k++){
       fft_in[k].r=0.0;
       fft_in[k].i=0.0;
     }
     for(l=0;l<n_fft;l++){
       i=i_fft[l];
       j=j_fft[l];
-      k=(j*xmax+i);
+      k=(j*images->xmax+i);
       fft_in[k].r=re_fft[l];
       fft_in[k].i=im_fft[l];
       printf("(%i,%i)=(%e,%e)\n",i,j,fft_in[k].r,fft_in[k].i);
     }
 
     free(fft_out); //To prevent memory leak
-    fft_out=FFT_2d(fft_in,xmax,-1);
+    fft_out=FFT_2d(fft_in,images->xmax,-1);
 
     //Now reset c[] to be the real part of the fixed image.
     max1=-1.0e50;
     min1=1.0e50;
-    for(i=0;i<xmax;i++){
-      for(j=0;j<ymax;j++){
-	      k=(j*xmax+i);
+    for(i=0;i<images->xmax;i++){
+      for(j=0;j<images->ymax;j++){
+	      k=(j*images->xmax+i);
 	      dtmp=fft_out[k].r;
-	      c[k]=(float)(dtmp);
+	      images->c[k]=(float)(dtmp);
 	      if(dtmp>max1) max1=dtmp;
 	      if(dtmp<min1) min1=dtmp;
       }
     }
     //Subtract off minimum so c[] is always >=0
     tmp1=(float)min1;
-    for(i=0;i<xmax_ymax;i++){
-	    c[i]-=tmp1;
+    for(i=0;i<images->xmax_ymax;i++){
+	    images->c[i]-=tmp1;
     }
 
     cut_high=0.4*((float)(max1-min1));
@@ -576,20 +576,20 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
   //Now, the cells are surrounded by a dark region and inside the cells is
   //higher than the background. Divide the pixels into high pixels, low
   //pixels and middle pixels (background).
-  for(i=0;i<xmax_ymax;i++){
-    if(c[i]>cut_high){      //inside cells
-      d[i]=cell_in;
-    }else if(c[i]>cut_low){ //background
-      d[i]=cell_out;
+  for(i=0;i<images->xmax_ymax;i++){
+    if(images->c[i]>cut_high){      //inside cells
+      images->d[i]=cell_in;
+    }else if(images->c[i]>cut_low){ //background
+      images->d[i]=cell_out;
     }else{
-      d[i]=cell_border;
+      images->d[i]=cell_border;
     }
   }
 
   //Change the behavior of the contiguous search to use the
   //integer array d[]
 
-  (csearch->label_array)=d;
+  (csearch->label_array)=images->d;
   (csearch->cut_behavior)=equal_to_labels;
   (csearch->p)=NULL; //No point list means use entire image
 
@@ -608,31 +608,31 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
   }else if(parameters->image_type==metamorph_deconvolution){ //deconvolution case
     max_size=1000;
 
-    for(k=0;k<xmax;k++){
-      j=xmax-1-k;
+    for(k=0;k<images->xmax;k++){
+      j=images->xmax-1-k;
       for(i=k;i<=j;i++){ //Proceed around border in decreasing squares
 	      l=0;
-	      u=(i*xmax+k);
-	      if (c[u]<0.5){
-	        d[u]=cell_in;
+	      u=(i*images->xmax+k);
+	      if (images->c[u]<0.5){
+	        images->d[u]=cell_in;
 	      }else{
 	        l++; //count how many of the four cases failed.
 	      }
-	      u=(i*xmax+j);
-	      if (c[u]<0.5){
-	        d[u]=cell_in;
+	      u=(i*images->xmax+j);
+	      if (images->c[u]<0.5){
+	        images->d[u]=cell_in;
 	      }else{
 	        l++; //count how many of the four cases failed.
 	      }
-	      u=(k*xmax+i);
-	      if (c[u]<0.5){
-	        d[u]=cell_in;
+	      u=(k*images->xmax+i);
+	      if (images->c[u]<0.5){
+	        images->d[u]=cell_in;
 	      }else{
 	        l++; //count how many of the four cases failed.
 	      }
-	      u=(j*xmax+i);
-	      if (c[u]<0.5){
-	        d[u]=cell_in;
+	      u=(j*images->xmax+i);
+	      if (images->c[u]<0.5){
+	        images->d[u]=cell_in;
 	      }else{
 	        l++; //count how many of the four cases failed.
 	      }
@@ -662,7 +662,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 	     clist_x=(csearch->list_found_x);
 	     clist_y=(csearch->list_found_y);
 	     for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	       d[(clist_y[k]*xmax)+(clist_x[k])]=pixel_removed;
+	       images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
 	     }
       }
       point_free(csearch->p);
@@ -679,7 +679,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 
     (csearch->p)=NULL; //Use entire array
     (csearch->cut_behavior)=equal_to_labels;
-    (csearch->label_array)=d;
+    (csearch->label_array)=images->d;
     (csearch->label_value)=cell_out;
     do_contiguous_search(csearch);
     (clist_x)=(csearch->list_found_x);
@@ -707,12 +707,12 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
         //}
 	      //Now remove these pixels
 	      for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	        d[(clist_y[k]*xmax)+(clist_x[k])]=pixel_removed;
+	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
 	      }
       }else{ //Otherwise set them to cell_in to correct interior of
 	           //cells for background
         for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	        d[(clist_y[k]*xmax)+(clist_x[k])]=cell_in;
+	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=cell_in;
         }
       }
     }
@@ -723,7 +723,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 
     (csearch->p)=NULL; //Use entire array
     (csearch->cut_behavior)=equal_to_labels;
-    (csearch->label_array)=d;
+    (csearch->label_array)=images->d;
     (csearch->label_value)=cell_border;
     do_contiguous_search(csearch);
     (clist_x)=(csearch->list_found_x);
@@ -733,7 +733,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
       list_cur=(csearch->list_start)[i];
       if(n_contiguous<50){ //Set them to cell_in
 	      for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	        d[(clist_y[k]*xmax)+(clist_x[k])]=cell_in;
+	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=cell_in;
 	      }
       }
     }
@@ -745,7 +745,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
   //their own label
   (csearch->p)=NULL; //Use entire array
   (csearch->cut_behavior)=equal_to_labels;
-  (csearch->label_array)=d;
+  (csearch->label_array)=images->d;
   (csearch->label_value)=cell_in;
   do_contiguous_search(csearch);
   (clist_x)=(csearch->list_found_x);
@@ -755,12 +755,12 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
     list_cur=(csearch->list_start)[i];
     if(n_contiguous<smallest_white_area){ //Remove points
       for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	      d[(clist_y[k]*xmax)+(clist_x[k])]=pixel_removed;
+	      images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
       }
     }else{ //Save these guys with their own label
       n_p=100+n_cells;
       for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	      d[(clist_y[k]*xmax)+(clist_x[k])]=n_p;
+	      images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=n_p;
       }
       pixel_list[n_cells]=list_cur;
       n_cells++;
@@ -771,23 +771,23 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
   //We have the start of each location in the clist_x,clist_y arrays
   //in pixel_list[n_cells].  Now take each blob and make a border.
   //Set work_array[] to 0 since make_boundary_list() uses it.
-  memset(work_array,0,(xmax_ymax)*sizeof(int));
+  memset(work_array,0,(images->xmax_ymax)*sizeof(int));
 
   for(i=0;i<n_cells;i++){
     j=pixel_list[i];
-    p=make_boundary_list(clist_x[j],clist_y[j],100+i);
+    p=make_boundary_list(images,clist_x[j],clist_y[j],100+i);
 
     //Remove cells that have a border point on edge of image
     j=0;
     for(ptmp=p;ptmp!=NULL;ptmp=ptmp->next){
-      if((ptmp->i==0)||(ptmp->i==(xmax-1))||(ptmp->j==0)||(ptmp->j==(ymax-1))){
+      if((ptmp->i==0)||(ptmp->i==(images->xmax-1))||(ptmp->j==0)||(ptmp->j==(images->ymax-1))){
 	      j=1;
 	      break;
       }
       //Do same for the split image edges
       if(have_fret_image==1){
-	      u=((ptmp->j)+1)*xmax+(ptmp->i);
-	      if (u>=xmax_ymax){
+	      u=((ptmp->j)+1)*images->xmax+(ptmp->i);
+	      if (u>=images->xmax_ymax){
 	        j=1;
 	        break;
 	      }else{
@@ -796,7 +796,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 	          break;
 	        }
 	      }
-	      u=((ptmp->j)-1)*xmax+(ptmp->i);
+	      u=((ptmp->j)-1)*images->xmax+(ptmp->i);
 	      if (u<0){
 	        j=1;
 	        break;
@@ -806,8 +806,8 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 	          break;
 	        }
 	      }
-	      u=(ptmp->j)*xmax+((ptmp->i)+1);
-	      if (u>=xmax_ymax){
+	      u=(ptmp->j)*images->xmax+((ptmp->i)+1);
+	      if (u>=images->xmax_ymax){
 	        j=1;
 	        break;
 	      }else{
@@ -816,7 +816,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 	          break;
 	        }
 	      }
-	      u=(ptmp->j)*xmax+((ptmp->i)-1);
+	      u=(ptmp->j)*images->xmax+((ptmp->i)-1);
 	      if (u<0){
 	        j=1;
 	        break;
@@ -1013,8 +1013,8 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 	  fret_offy=((int)(fret_by+fret_my*tmp+0.5));
 	  ix=(p->i)+fret_offx; //Note it may not be in image!
 	  iy=(p->j)+fret_offy;
-	  if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	    u=(iy*xmax+ix);
+	  if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	    u=(iy*images->xmax+ix);
 	    over[u]=overlap_value;
 	  }
 	}
@@ -1122,8 +1122,8 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
 	fret_offy=((int)(fret_by+fret_my*tmp+0.5));
 	ix=(p->i)+fret_offx; //Note it may not be in image!
 	iy=(p->j)+fret_offy;
-	if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-	  u=(iy*xmax+ix);
+	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+	  u=(iy*images->xmax+ix);
 	  over[u]=overlap_value;
 	}
       }
@@ -1359,7 +1359,7 @@ int find_cells(const struct parameters *parameters,struct point ***boundary_out,
  *
  * @ingroup segmentation
  */
-struct point *make_boundary_list(int x, int y, int v){
+struct point *make_boundary_list(const struct images *images,int x, int y, int v){
 
   int xcur,ycur;
   struct point *p;
@@ -1376,9 +1376,9 @@ struct point *make_boundary_list(int x, int y, int v){
   //printf("Boundary list for (%i,%i): ",x,y);
   //fflush(stdout);
 
-  u=(y*xmax+x);
+  u=(y*images->xmax+x);
   //Make sure we're in the region we're interested in
-  if(d[u]!=v) return NULL;
+  if(images->d[u]!=v) return NULL;
 
   p=point_malloc();
   p->prev=NULL; //To mark start of list
@@ -1387,8 +1387,8 @@ struct point *make_boundary_list(int x, int y, int v){
   //Go one pixel past the edge in any direction
   xcur=x;
   ycur=y;
-  u=ycur*xmax;
-  while(d[(u+xcur)]==v){
+  u=ycur*images->xmax;
+  while(images->d[(u+xcur)]==v){
     xcur--;
     if(xcur<0){
       xcur++;
@@ -1402,11 +1402,11 @@ struct point *make_boundary_list(int x, int y, int v){
   for(i=0;i<8;i++){
     xtmp=xcur+xloop[i];
     ytmp=ycur+yloop[i];
-    if((xtmp>=0)&&(xtmp<xmax)&&(ytmp>=0)&&(ytmp<ymax)){
-      u=(ytmp*xmax+xtmp);
-      if((d[u]!=v)||(xtmp==0)||(ytmp==0)||(xtmp==xmax-1)||(ytmp==ymax-1)){
+    if((xtmp>=0)&&(xtmp<images->xmax)&&(ytmp>=0)&&(ytmp<images->ymax)){
+      u=(ytmp*images->xmax+xtmp);
+      if((images->d[u]!=v)||(xtmp==0)||(ytmp==0)||(xtmp==images->xmax-1)||(ytmp==images->ymax-1)){
 	      //Search points that aren't in the region, or the boundary
-	      n=neighboring_points(xtmp,ytmp,v);
+	      n=neighboring_points(images,xtmp,ytmp,v);
 	      if(n>nmax){
 	        nmax=n;
 	        imax=xtmp;
@@ -1422,7 +1422,7 @@ struct point *make_boundary_list(int x, int y, int v){
     p->next=point_malloc();
     (p->next)->prev=p;
     p=p->next; //Ready for next point
-    u=(jmax*xmax+imax);
+    u=(jmax*images->xmax+imax);
     work_array[u]=v;
     xcur=imax;
     ycur=jmax;
@@ -1442,12 +1442,12 @@ struct point *make_boundary_list(int x, int y, int v){
     for(i=0;i<8;i++){
       xtmp=xcur+xloop[i];
       ytmp=ycur+yloop[i];
-      if((xtmp>=0)&&(xtmp<xmax)&&(ytmp>=0)&&(ytmp<ymax)){
-	      u=(ytmp*xmax+xtmp);
+      if((xtmp>=0)&&(xtmp<images->xmax)&&(ytmp>=0)&&(ytmp<images->ymax)){
+	      u=(ytmp*images->xmax+xtmp);
 	      if(work_array[u]!=v){
-	        if((d[u]!=v)||(xtmp==0)||(ytmp==0)||(xtmp==xmax-1)||(ytmp==ymax-1)){
+	        if((images->d[u]!=v)||(xtmp==0)||(ytmp==0)||(xtmp==images->xmax-1)||(ytmp==images->ymax-1)){
 	          //Search points that aren't in the region, or the boundary
-	          n=neighboring_points(xtmp,ytmp,v);
+	          n=neighboring_points(images,xtmp,ytmp,v);
 	          if(n>nmax){
 	            nmax=n;
 	            imax=xtmp;
@@ -1467,7 +1467,7 @@ struct point *make_boundary_list(int x, int y, int v){
       p=p->next; //Ready for next point
       xcur=imax;
       ycur=jmax;
-      u=(ycur*xmax+xcur);
+      u=(ycur*images->xmax+xcur);
       work_array[u]=v;
     }else{
 
@@ -1543,7 +1543,7 @@ struct point *make_boundary_list(int x, int y, int v){
  *
  * @ingroup segmentation
  */
-int neighboring_points(int x, int y, int v){
+int neighboring_points(const struct images *images,int x, int y, int v){
   //Count how many of the 8 neighboring points are equal to v.  If we leave
   //the image area, then count those non-pixels are not equal to v.
 
@@ -1554,34 +1554,34 @@ int neighboring_points(int x, int y, int v){
 
   n=0;
 
-  u1=y*xmax+x;
-  u2=u1-xmax;
-  u3=u1+xmax;
+  u1=y*images->xmax+x;
+  u2=u1-images->xmax;
+  u3=u1+images->xmax;
 
-  if((x+1)<xmax){
-    if(d[u1+1]==v)n++;
+  if((x+1)<images->xmax){
+    if(images->d[u1+1]==v)n++;
   }
   if((x-1)>=0){
-    if(d[u1-1]==v)n++;
+    if(images->d[u1-1]==v)n++;
   }
 
   if((y-1)>=0){
-    if(d[u2]==v)n++;
-    if((x+1)<xmax){
-      if(d[u2+1]==v)n++;
+    if(images->d[u2]==v)n++;
+    if((x+1)<images->xmax){
+      if(images->d[u2+1]==v)n++;
     }
     if((x-1)>=0){
-      if(d[u2-1]==v)n++;
+      if(images->d[u2-1]==v)n++;
     }
   }
 
-  if((y+1)<ymax){
-    if(d[u3]==v)n++;
-    if((x+1)<xmax){
-      if(d[u3]==v)n++;
+  if((y+1)<images->ymax){
+    if(images->d[u3]==v)n++;
+    if((x+1)<images->xmax){
+      if(images->d[u3]==v)n++;
     }
     if((x-1)>=0){
-      if(d[u3]==v)n++;
+      if(images->d[u3]==v)n++;
     }
   }
 
@@ -1753,7 +1753,7 @@ void remove_overlaps(void){
  *
  * @ingroup segmentation
  */
-void calculate_cut(const struct parameters *parameters){
+void calculate_cut(const struct parameters *parameters,const struct images *images){
 //Calculates cut for the intensity level when finding cell borders.
 
 
@@ -1797,8 +1797,8 @@ void calculate_cut(const struct parameters *parameters){
     //it's only the bottom part, for exapmle, the upper can be very low
     //compared to the bottom part and that can screw up the histogram
     //below, and vice versa.
-    for(i=0;i<xmax_ymax;i++){
-      tmp=c[i];
+    for(i=0;i<images->xmax_ymax;i++){
+      tmp=images->c[i];
       if (fret_labels[i]!=fret_region_use){ //other region (upper if
 	     //looking at lower, lower if looking at upper)
 	     mean_other+=tmp;
@@ -1828,8 +1828,8 @@ void calculate_cut(const struct parameters *parameters){
   scale=0.0;
 
   //Loop over all the pixels of the bright field image array
-  for(i=0;i<xmax_ymax;i++){
-    tmp=c[i];
+  for(i=0;i<images->xmax_ymax;i++){
+    tmp=images->c[i];
     if(have_fret_image==1){
       if (fret_labels[i]!=fret_region_use){
 	      continue;
