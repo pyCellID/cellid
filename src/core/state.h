@@ -1,21 +1,14 @@
 /* Shared state of Cell-ID (module core): the declarations of the global
  * variables defined in core/state.c, used by several modules. Formerly
- * segment.h; transitional until stage 2 (docs/developer/reorganization.md).
- * The declarations of segmentation functions below go to its own header
- * when segment.c moves. */
+ * segment.h; transitional until stage 2 (docs/developer/reorganization.md). */
 
 #ifndef _point_
    #define _point_
    #include "point.h"
 #endif
 
-int find_cells(struct point ***,struct point ***);
-int calculate_fluorescence(void);
-void remove_overlaps(void);
-float circumference_squared_over_area(int);
 
 
-float integrate_data_along_cell_boundary(struct point *);
 void load_global_arrays(int, float *, int *, int, int);
 
 extern int new_phase;

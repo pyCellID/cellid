@@ -70,6 +70,7 @@ End-copyright-notice-for-Libtiff
 
 #include "io/io.h"
 #include "core/state.h"
+#include "segmentation.h"
 #include "tracking/tracking.h"
 #include "output/output.h"
 #include "geometry/geometry.h"

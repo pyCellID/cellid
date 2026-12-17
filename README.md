@@ -103,7 +103,7 @@ También aparece en el manual (`make docs`).
 
 ### Error principal
 
-- `neighboring_points()` (`src/segment.c`) no cuenta los vecinos diagonales de la fila
+- `neighboring_points()` (`src/segmentation/segmentation.c`) no cuenta los vecinos diagonales de la fila
   de abajo y cuenta tres veces el de abajo. Está presente desde la versión 1.0 y afecta el
   trazado de contornos. Se mantiene sin corregir porque es el comportamiento de referencia.
 
