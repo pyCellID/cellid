@@ -81,9 +81,17 @@ float diff_stat_reg1_reg2(float,float,float,float,float,int *,
  * marking each pixel as between the images (0), in the lower one (1) or in the
  * upper one (2).
  *
+ * @param fl         The fluorescence image.
+ * @param xmax       Its width.
+ * @param ymax       Its height.
+ * @param split_out  Receives the array, xmax by ymax; NULL on error.
+ * @return CELLID_OK; CELLID_ERR_INTERNAL when the middle region is lost
+ *         (until 1.6.0, exit code 9).
+ * @bug With fewer than 200 rows, it writes outside the array (B34).
+ *
  * @ingroup fret
  */
-int *find_split_regions(float *fl, int xmax, int ymax){
+cellid_status find_split_regions(float *fl, int xmax, int ymax, int **split_out){
   //Assume we have a split image. Find a cut value that divides the
   //two images. 
   //We're going to return a pointer to an array of integers dimensioned
@@ -114,6 +122,7 @@ int *find_split_regions(float *fl, int xmax, int ymax){
   struct contiguous_search csearch_memory;
   struct contiguous_search *csearch;
   
+  *split_out=NULL;
   csearch=&csearch_memory;
   xmax_ymax=xmax*ymax;
 
@@ -193,7 +202,8 @@ int *find_split_regions(float *fl, int xmax, int ymax){
     sum/=((float)n_contiguous);
     if (sum==0.0){ //Couldn't find region even though was a region
       printf("Middle region was found and then lost.\n");
-      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
+      free(split);
+      return CELLID_ERR_INTERNAL;  // Was exit(9) until 1.6.0 (M18; 0 until 1.5.0)
     }
   }
 
@@ -235,7 +245,8 @@ int *find_split_regions(float *fl, int xmax, int ymax){
     }
   }
 
-  return split;
+  *split_out=split;
+  return CELLID_OK;
 }
 
 /*****************************************************/

@@ -1,8 +1,8 @@
 """Tests of single modules, written in C (tests/c/test_<module>.c).
 
 Each test program is compiled together with the files of its module only
-(src/<module>/*.c), not with the rest of Cell-ID: if the module needed
-anything else, it would not link. The program prints one line per check and
+(src/<module>/*.c), and of the modules it uses (DEPENDENCIES), not with the
+rest of Cell-ID: if the module needed anything else, it would not link. The program prints one line per check and
 exits with 0 when all of them pass (docs/developer/reorganization.md, "Tests").
 
 Every program is compiled as the Makefile compiles Cell-ID: with
@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PROGRAMS = sorted((ROOT / "tests" / "c").glob("test_*.c"))
 FP_FLAGS = ["-ffp-contract=off"]
 LIBS = ["-ltiff", "-lz", "-lm"]
+# Modules that a module uses, compiled with its test program.
+DEPENDENCIES = {"fret": ["regions"]}
 
 
 def module_of(program):
@@ -35,15 +37,18 @@ def module_of(program):
 
 @pytest.mark.parametrize("program", PROGRAMS, ids=module_of)
 def test_module(program, tmp_path):
-    sources = sorted((ROOT / "src" / module_of(program)).glob("*.c"))
-    assert sources, f"no sources in src/{module_of(program)}/"
+    module = module_of(program)
+    sources = sorted((ROOT / "src" / module).glob("*.c"))
+    assert sources, f"no sources in src/{module}/"
+    for used in DEPENDENCIES.get(module, []):
+        sources += sorted((ROOT / "src" / used).glob("*.c"))
     cc = os.environ.get("CC", "cc")
     flags = shlex.split(os.environ.get("CELLID_TEST_CFLAGS", "-O2 -g"))
     cppflags = shlex.split(os.environ.get("CPPFLAGS", ""))
     ldflags = shlex.split(os.environ.get("LDFLAGS", ""))
     binary = tmp_path / program.stem
     build = subprocess.run(
-        [cc, *flags, *FP_FLAGS, "-I", str(ROOT / "src"), *cppflags, str(program), *map(str, sources),
+        [cc, *flags, *FP_FLAGS, "-I", str(ROOT / "include"), "-I", str(ROOT / "src"), *cppflags, str(program), *map(str, sources),
          *ldflags, "-o", str(binary), *LIBS],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stderr

@@ -1905,7 +1905,8 @@ int main(int argc, char *argv[]){
       //upper and lower using the current fluorescence image.
       if (fret_image==1){
          free(fret_label_array);
-         fret_label_array=find_split_regions(fl,xmax,ymax); //using FL[] array
+         cellid_status status=find_split_regions(fl,xmax,ymax,&fret_label_array); //using FL[] array
+         if (status!=CELLID_OK) return status;  // exit code 9 (M18)
          //fret_labels() calculates top and bottom regions using fl[] array.
          load_global_arrays(4,NULL,fret_label_array,xmax,ymax);
       }else{
