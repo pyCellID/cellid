@@ -82,10 +82,9 @@ End-copyright-notice-for-Libtiff
 #include "segmentation/segmentation.h"
 #include "tracking/tracking.h"
 #include "measurements/measurements.h"
-#include "image_type.h"
+#include "core/parameters.h"
 #include "corrections/corrections.h"
 #include "fret/fret.h"
-#include "parameters.h"
 
 //V1.2a
 #include "file_type.h"
@@ -406,6 +405,8 @@ int main(int argc, char *argv[]){
   double max_d_over_s_cut_t0,max_d_over_s_cut_save;
   double max_split_d_over_minor_t0,max_split_d_over_minor_save;
 
+  struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
+
 
   #define n_recomb_cuts_max 100
   float recombination_cuts[n_recomb_cuts_max];
@@ -423,14 +424,14 @@ int main(int argc, char *argv[]){
   struct point **found_interior_points=NULL;
 
   third_image=NULL;                //Default in case don't have third image type
-  third_image_type=no_third_image; //default type, value defined in image_type.h as "#define no_third_image 4"
+  parameters.third_image_type=no_third_image; //default type, value defined in core/parameters.h as "#define no_third_image 4"
   nuclear_fret_lower=-1;
   recalculate_internal=1;          //First time through always do
-  image_type=bright_field;         //default, image_type.h says: "#define bright_field 0"
+  parameters.image_type=bright_field;         //default, core/parameters.h says: "#define bright_field 0"
   fret_image=0;                    //default to false (image_type for fret images also tells what _kind_ of fret image, so set this fret_image flag also).
 
   n_third=-1;
-  overall_id_offset=-1; //flag value, will be changed to 0 later
+  parameters.overall_id_offset=-1; //flag value, will be changed to 0 later
   strcpy(append,"w");
   do_append=0;
   for(i=0;i<max_files;i++){
@@ -444,16 +445,16 @@ int main(int argc, char *argv[]){
   max_split_d_over_minor_t0=-999.0;
   max_split_d_over_minor=0.5;
   max_d_over_s_cut=6.0;
-  max_pixels_per_cell=1500;
-  min_pixels_per_cell=75;
-  background_reject_factor=3.0;
-  I_over_U_for_match=0.2;
-  nucleus_radii[0]=2; //V1.4.5 radii size initialization
-  nucleus_radii[1]=3;
-  nucleus_radii[2]=4;
-  nucleus_radii[3]=5;
-  nucleus_radii[4]=6;
-  nucleus_radii[5]=7;
+  parameters.max_pixels_per_cell=1500;
+  parameters.min_pixels_per_cell=75;
+  parameters.background_reject_factor=3.0;
+  parameters.I_over_U_for_match=0.2;
+  parameters.nucleus_radii[0]=2; //V1.4.5 radii size initialization
+  parameters.nucleus_radii[1]=3;
+  parameters.nucleus_radii[2]=4;
+  parameters.nucleus_radii[3]=5;
+  parameters.nucleus_radii[4]=6;
+  parameters.nucleus_radii[5]=7;
 
 
   file_type=list_file; //V1.2a
@@ -707,9 +708,9 @@ int main(int argc, char *argv[]){
         }else if(strcmp(name,"max_dist_over_waist_t0")==0){
           max_d_over_s_cut_t0=double_tmp;
         }else if(strcmp(name,"background_reject_factor")==0){
-          background_reject_factor=double_tmp;
+          parameters.background_reject_factor=double_tmp;
         }else{ //tracking_comparison
-          I_over_U_for_match=double_tmp;
+          parameters.I_over_U_for_match=double_tmp;
         }
 
       //One whole decimal number.
@@ -721,17 +722,17 @@ int main(int argc, char *argv[]){
           snprintf(message,sizeof(message),"%s takes one whole number.",name);
           parameter_error(param_file,line_number,message,&parameter_errors);
         }else if(strcmp(name,"max_pixels_per_cell")==0){
-          max_pixels_per_cell=itmp;
+          parameters.max_pixels_per_cell=itmp;
         }else if(strcmp(name,"min_pixels_per_cell")==0){
-          min_pixels_per_cell=itmp;
+          parameters.min_pixels_per_cell=itmp;
         }else if(strcmp(name,"append_output")==0){
           if(itmp<0){ //Until 1.5.0, stopped later with exit code 0 (B27)
             parameter_error(param_file,line_number,"append_output must be 0 or more.",
                             &parameter_errors);
           }
-          overall_id_offset=itmp;
+          parameters.overall_id_offset=itmp;
         }else{ //nucleus_radius_1 to nucleus_radius_6
-          nucleus_radii[name[15]-'1']=itmp;
+          parameters.nucleus_radii[name[15]-'1']=itmp;
         }
 
       //A flag and a cut.
@@ -801,11 +802,11 @@ int main(int argc, char *argv[]){
         }else{
           fret_image=1; //To indicate that we have a fret split image
           if(strcmp(values[0],"bf_top_only")==0){
-            image_type=fret_bf_top_only;
+            parameters.image_type=fret_bf_top_only;
           }else if(strcmp(values[0],"bf_bottom_only")==0){
-            image_type=fret_bf_bottom_only;
+            parameters.image_type=fret_bf_bottom_only;
           }else if(strcmp(values[0],"bf_bottom_and_top")==0){
-            image_type=fret_bf_bottom_and_top;
+            parameters.image_type=fret_bf_bottom_and_top;
           }else if(strcmp(values[0],"nuclear_top")==0){
             nuclear_fret_lower=1;
           }else{ //nuclear_bottom
@@ -862,8 +863,8 @@ int main(int argc, char *argv[]){
   }
 
   //V1.4.5
-  printf("Using nucleus radii %i %i %i %i %i %i px.\n",nucleus_radii[0],nucleus_radii[1]
-              ,nucleus_radii[2],nucleus_radii[3],nucleus_radii[4],nucleus_radii[5]);
+  printf("Using nucleus radii %i %i %i %i %i %i px.\n",parameters.nucleus_radii[0],parameters.nucleus_radii[1]
+              ,parameters.nucleus_radii[2],parameters.nucleus_radii[3],parameters.nucleus_radii[4],parameters.nucleus_radii[5]);
 
   //Reading fret parameters form command line and steping on parameters.txt
   //if required.
@@ -872,13 +873,13 @@ int main(int argc, char *argv[]){
     if (strstr(fret_bf,"top")!=NULL){
         //Now check if the split-brightfield has an image on top only or
         //bottom only, or bottom and top
-      image_type=fret_bf_top_only;
+      parameters.image_type=fret_bf_top_only;
       //printf("Cells on top part of BF image only.\n");
     }else if((strstr(fret_bf,"bottom"))!=NULL){
-        image_type=fret_bf_bottom_only;
+        parameters.image_type=fret_bf_bottom_only;
         //printf("Cells on bottom part of BF image only.\n");
       }else if((strstr(fret_bf,"both"))!=NULL){
-        image_type=fret_bf_bottom_and_top;
+        parameters.image_type=fret_bf_bottom_and_top;
         //printf("Cells on bottom and top part of BF image.\n");
       }
   }
@@ -894,16 +895,16 @@ int main(int argc, char *argv[]){
   //Printing the final fret and image type parameters
   if (fret_image==1){
      printf("Searching a split FRET image.\n");
-    if(image_type==fret_bf_top_only){
+    if(parameters.image_type==fret_bf_top_only){
       printf("Cells on top part of BF image only.\n");
-    }else if(image_type==fret_bf_bottom_only){
+    }else if(parameters.image_type==fret_bf_bottom_only){
         printf("Cells on bottom part of BF image only.\n");
-      }else if(image_type==fret_bf_bottom_and_top){
+      }else if(parameters.image_type==fret_bf_bottom_and_top){
         printf("Cells on bottom and top part of BF image.\n");
       }
     //If nuclear_fret_lower wasn't set, set to defaults
     if (nuclear_fret_lower==(-1)){
-      if (third_image_type==no_third_image){
+      if (parameters.third_image_type==no_third_image){
           nuclear_fret_lower=1; //Upper part if third image
       }else{
           nuclear_fret_lower=0; //Lower part if no third image
@@ -918,19 +919,19 @@ int main(int argc, char *argv[]){
   } else {
     //image_type is either a fret type, or one of the following
     if (strstr(pnt_image_type,"bright")!=NULL){
-        image_type=bright_field;                                         // "#define bright_field 0" at image_type.h
+        parameters.image_type=bright_field;                                         // "#define bright_field 0" at core/parameters.h
         printf("Searching brightfield image for cells.\n");
       }else if(strstr(pnt_image_type,"decon")!=NULL){
-        image_type=metamorph_deconvolution;
+        parameters.image_type=metamorph_deconvolution;
         printf("Searching metamorph_deconvolution image for cells.\n");
       }else if(strstr(pnt_image_type,"hex")!=NULL){
-        image_type=hexagonal_grid;
+        parameters.image_type=hexagonal_grid;
         printf("Searching hexagonal_grid image type for cells.\n");
       //}else if(strstr(str_image_type,"membrane_tagged_fl")!=NULL){
       //  image_type=membrane_tagged_fl;
       //  printf("Searching a membrane tagged fluor image for cells.\n");
       }else if(strstr(pnt_image_type,"confocal")!=NULL){
-        image_type=confocal_transmission;
+        parameters.image_type=confocal_transmission;
         printf("Searching a confocal transmission image for cells.\n");
       }
   }
@@ -965,16 +966,16 @@ int main(int argc, char *argv[]){
   //Cheking for third image type, note that the same string has been read in
   //parametes.txt and steped on with GOptions
   if((strstr(pnt_third_img_label,"nuclear")!=NULL)){
-      third_image_type=nuclear_label;
+      parameters.third_image_type=nuclear_label;
       printf("    Third image will be used to label nucleus.\n");
     }else if(strstr(pnt_third_img_label,"vacuole")!=NULL){
-      third_image_type=vacuole_label;
+      parameters.third_image_type=vacuole_label;
       printf("    Third image will be used to correct for vacuole.\n");
     }else{
       if(third_list_file!=NULL){
       printf("    Unknown third image type, ignoring third images.");
     }
-      third_image_type=no_third_image;
+      parameters.third_image_type=no_third_image;
     }
 
   //printing values
@@ -986,7 +987,7 @@ int main(int argc, char *argv[]){
   }
 
 
-  if (overall_id_offset>=0){
+  if (parameters.overall_id_offset>=0){
 
       strcpy(append,"a");
       do_append=1;
@@ -1001,10 +1002,10 @@ int main(int argc, char *argv[]){
       printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
       printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
       printf("All cells will be given ID offset %i.\n",
-        overall_id_offset);
+        parameters.overall_id_offset);
 
   }else{ //-1: no append_output line (a negative offset is an error, B27)
-    overall_id_offset=0;
+    parameters.overall_id_offset=0;
   }
 
 
@@ -1035,10 +1036,10 @@ int main(int argc, char *argv[]){
   printf("Using parameters:\n");
   printf("    max_dist_over_minor_axis=%le\n",max_split_d_over_minor);
   printf("    max_dist_over_waist=%le\n",max_d_over_s_cut);
-  printf("    background_reject_factor=%le\n",background_reject_factor);
-  printf("    max_pixels_per_cell=%i\n",max_pixels_per_cell);
-  printf("    min_pixels_per_cell=%i\n",min_pixels_per_cell);
-  printf("    I_over_U_for_match (tracking_comparison parameter)=%le\n",I_over_U_for_match);
+  printf("    background_reject_factor=%le\n",parameters.background_reject_factor);
+  printf("    max_pixels_per_cell=%i\n",parameters.max_pixels_per_cell);
+  printf("    min_pixels_per_cell=%i\n",parameters.min_pixels_per_cell);
+  printf("    I_over_U_for_match (tracking_comparison parameter)=%le\n",parameters.I_over_U_for_match);
   max_d_over_s_cut_save=max_d_over_s_cut;
   max_split_d_over_minor_save=max_split_d_over_minor;
   if (max_d_over_s_cut_t0>-10.0){
@@ -1724,7 +1725,7 @@ int main(int argc, char *argv[]){
             return 6;  // Exit code for problems with an image's dimensions.
           }
           //Subtract fluorescence image as a test--for vacuole type
-          if(third_image_type==vacuole_label){
+          if(parameters.third_image_type==vacuole_label){
             nloop=xmax*ymax;
             tmp1=0.0;
             tmp2=0.0;
@@ -1758,7 +1759,7 @@ int main(int argc, char *argv[]){
       //fluorescence image.
       j_min=-1;
       dt_min=(int)(0x1ffffff);
-      if (image_type==metamorph_deconvolution){
+      if (parameters.image_type==metamorph_deconvolution){
         //asg--Assume a 1-1 correspondence between the two file sets for
         //the metamorph-deconvolution case (since the decon was probably done
         //off line).
@@ -1818,7 +1819,7 @@ int main(int argc, char *argv[]){
           memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
 
           if(label_cells==1){                  // mask_mod
-            add_cell_number_to_the_data(i-1);  // its argument is "int i_t", maybe its the "time"
+            add_cell_number_to_the_data(&parameters,i-1);  // its argument is "int i_t", maybe its the "time"
           }
           add_boundary_points_to_data(NULL);   // only executed for enabled do_recombination (default disabled)
 
@@ -1915,7 +1916,7 @@ int main(int argc, char *argv[]){
       }
 
       //Make sure call load_global_arrays() first:
-      n_found_cells=find_cells(&found_boundary_points,&found_interior_points);
+      n_found_cells=find_cells(&parameters,&found_boundary_points,&found_interior_points);
       //We now have a list of interior and boundary points as well as the
       //mean x and mean y of the interior points. (These are saved in
       //global variables in find_cells().)
@@ -1960,7 +1961,7 @@ int main(int argc, char *argv[]){
     add_boundary_points_to_data(NULL); // mask_mod: this is the key call to add boundaries to FL.out images
 
     //Check for nucleus or vacuole, etc, using third image.
-    if ((third_image_type!=no_third_image)||(fret_image==1)){
+    if ((parameters.third_image_type!=no_third_image)||(fret_image==1)){
 
       //Conditions to find internal structure, etc
       if (third_labels==NULL){
@@ -1978,22 +1979,22 @@ int main(int argc, char *argv[]){
       //of third image in internal_structure().
       //In other words, if you take out the third image for a FRET image
       //it defaults to using the upper part of the image for the nucleus.
-      if (third_image_type==no_third_image){
+      if (parameters.third_image_type==no_third_image){
           recalculate_internal=1; //Always re-do if not using a third image
       }
       if(nuclear_fret_lower==0){
-          internal_structure(0,1); //Use lower part for fret image
+          internal_structure(&parameters,0,1); //Use lower part for fret image
       }else{
-          internal_structure(1,1); //Use upper part for fret image
+          internal_structure(&parameters,1,1); //Use upper part for fret image
       }
     }else{
       //do internal_structure() always using FL image
 
       recalculate_internal=1; //Re-do search for centers
       if (force_nucleus_in_center==1){
-          internal_structure(0,0);
+          internal_structure(&parameters,0,0);
       }else{
-          internal_structure(0,1);
+          internal_structure(&parameters,0,1);
       }
 
     }
@@ -2021,7 +2022,7 @@ int main(int argc, char *argv[]){
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
     dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
-    update_list_of_found_cells(i,dt,flag[i]);
+    update_list_of_found_cells(&parameters,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
     //E.g. if this is the 2nd time we've seen this flag value,
@@ -2111,10 +2112,10 @@ int main(int argc, char *argv[]){
 
     // mask_mod:
     if(mask_output>0){
-      add_cell_mask_data(NULL, i, fill_interior, label_cells, interior_offset);
+      add_cell_mask_data(&parameters, NULL, i, fill_interior, label_cells, interior_offset);
     }
     else{
-      add_cell_number_to_the_data(i);  // its argument is "int i_t"
+      add_cell_number_to_the_data(&parameters,i);  // its argument is "int i_t"
       add_boundary_points_to_data(NULL);
     }
 
@@ -2167,7 +2168,7 @@ int main(int argc, char *argv[]){
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 
     if(label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
-      add_cell_number_to_the_data(i-1);  // mask_mod: its argument is "int i_t"
+      add_cell_number_to_the_data(&parameters,i-1);  // mask_mod: its argument is "int i_t"
     }
     add_boundary_points_to_data(NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 

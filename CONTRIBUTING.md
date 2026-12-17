@@ -77,7 +77,9 @@ The C code comes from Cell-ID 1.5.0, where it was 14 files, one of them (`segmen
 more than 7000 lines, and most functions communicating through global variables. Since
 1.6.0 it is organized in one folder per **module** under `src/` (`src/<module>/`, with its
 header `<module>.h`); the global variables shared by several modules are in
-`src/core/state.c`. `include/cellid.h` is the public interface of the future library; for
+`src/core/state.c`, and the parameters that do not change during a run are a structure,
+`struct parameters` in `src/core/parameters.h`, passed as `const` to the functions that
+read them. `include/cellid.h` is the public interface of the future library; for
 now it has `cellid_status`, the status that functions return instead of calling `exit()`,
 with the exit codes as values. The Doxygen comments group the functions the same way
 (`@ingroup`; one page per module in the manual):

@@ -5,6 +5,7 @@
    #define _point_
    #include "point.h"
 #endif
+#include "core/parameters.h"
 
-int find_cells(struct point ***,struct point ***);
+int find_cells(const struct parameters *,struct point ***,struct point ***);
 void remove_overlaps(void);

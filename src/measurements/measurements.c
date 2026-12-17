@@ -76,8 +76,7 @@ End-copyright-notice-for-Libtiff
 #include "core/state.h"
 #include "geometry/geometry.h"
 #include "io/io.h"
-#include "image_type.h"
-#include "parameters.h"
+#include "core/parameters.h"
 #include "measurements.h"
 
 /* Variables moved from segment.c, used only by this module. */
@@ -97,6 +96,7 @@ struct point *p_nuclear_center[max_cells];
  * and the f.nucl and f.nucl.tag columns, cut by the contour; f.nucl and a.nucl
  * repeat the third disc (P05, C56). The vacuole comes from find_vacuole().
  *
+ * @param parameters The parameters (read only, core/parameters.h).
  * @param flag  Which image to search (fluorescence, or part of a FRET image).
  * @param flag2 0 to use the cell's geometric centre
  *              (`force_nucleus_in_center`, P06), 1 to search the image. With a
@@ -109,7 +109,7 @@ struct point *p_nuclear_center[max_cells];
  *
  * @ingroup measurements
  */
-void internal_structure(int flag,int flag2){
+void internal_structure(const struct parameters *parameters,int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
   //of the fluorescence in that cell.
@@ -225,8 +225,8 @@ void internal_structure(int flag,int flag2){
   //If there is a nuclear_labelled image use that, otherwise
   //use the FL[] image itself.
   if ((third_image!=NULL)&&
-      ((third_image_type==nuclear_label)||
-       (third_image_type==vacuole_label))){
+      ((parameters->third_image_type==nuclear_label)||
+       (parameters->third_image_type==vacuole_label))){
     array=third_image;
     printf("Internal structure using third image.\n");
   }else{
@@ -242,7 +242,7 @@ void internal_structure(int flag,int flag2){
 				//Now loop over each interior point and maximize a disk of
 				//of fluorescence centered at that point.  Make sure the disk
 				//is entirely within the cell.
-	  		nucleus_radius=((float)nucleus_radii[itype]);
+	  		nucleus_radius=((float)parameters->nucleus_radii[itype]);
 
 				maximum_pixels_within_fixed_radius(array,xmax,ymax,
 						   interior[i],
@@ -270,7 +270,7 @@ void internal_structure(int flag,int flag2){
 				fl_nucleus[i][itype]=sum1; //Value from fluorescence array
 				fl_nucleus_from_search[i][itype]=sum2; //The value from search image
 
-				if ((array==third_image)&&(third_image_type==nuclear_label)&&
+				if ((array==third_image)&&(parameters->third_image_type==nuclear_label)&&
 	    		(itype==0)){
 	  			//Mark nuclear boundaries in d[] array
 	  			//printf("For cell %i: %i pixels\n",i,n_list);fflush(stdout);
