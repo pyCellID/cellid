@@ -336,7 +336,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   if (have_fret_image==1){
 
-    if(fret_labels==NULL){
+    if(images->fret_labels==NULL){
       printf("Haven't calculated upper and lower regions from");
       printf("fluorescence image (while removing edge points).\n");
       fflush(stdout);
@@ -348,7 +348,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     fret_bx=0.0;
     fret_by=-(float)(images->ymax/2);
     if (parameters->image_type!=fret_bf_bottom_and_top){
-      calculate_split_offset(fret_labels,
+      calculate_split_offset(images->fret_labels,
 			     images->fl,
 			     &fret_mx,
 			     &fret_bx,
@@ -356,7 +356,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 			     &fret_by,
 			     images->xmax,images->ymax);
     }else{
-      calculate_split_offset(fret_labels,
+      calculate_split_offset(images->fret_labels,
 			     //c,
 			     images->fl,
 			     &fret_mx,
@@ -791,7 +791,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	        j=1;
 	        break;
 	      }else{
-	        if (fret_labels[u]!=fret_region_use){
+	        if (images->fret_labels[u]!=fret_region_use){
 	          j=1;
 	          break;
 	        }
@@ -801,7 +801,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	        j=1;
 	        break;
 	      }else{
-	        if (fret_labels[u]!=fret_region_use){
+	        if (images->fret_labels[u]!=fret_region_use){
 	          j=1;
 	          break;
 	        }
@@ -811,7 +811,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	        j=1;
 	        break;
 	      }else{
-	        if (fret_labels[u]!=fret_region_use){
+	        if (images->fret_labels[u]!=fret_region_use){
 	          j=1;
 	          break;
 	        }
@@ -821,7 +821,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	        j=1;
 	        break;
 	      }else{
-	        if (fret_labels[u]!=fret_region_use){
+	        if (images->fret_labels[u]!=fret_region_use){
 	          j=1;
 	          break;
 	        }
@@ -1779,7 +1779,7 @@ void calculate_cut(const struct parameters *parameters,const struct images *imag
   cut_low=0.0;
   cut_high=0.0;
 
-  if((have_fret_image==1)&&(fret_labels==NULL)){
+  if((have_fret_image==1)&&(images->fret_labels==NULL)){
     printf("Haven't calculated upper and lower regions from");
     printf("fluorescence image.\n");
     fflush(stdout);
@@ -1799,7 +1799,7 @@ void calculate_cut(const struct parameters *parameters,const struct images *imag
     //below, and vice versa.
     for(i=0;i<images->xmax_ymax;i++){
       tmp=images->c[i];
-      if (fret_labels[i]!=fret_region_use){ //other region (upper if
+      if (images->fret_labels[i]!=fret_region_use){ //other region (upper if
 	     //looking at lower, lower if looking at upper)
 	     mean_other+=tmp;
 	     rms_other+=(tmp*tmp);
@@ -1831,7 +1831,7 @@ void calculate_cut(const struct parameters *parameters,const struct images *imag
   for(i=0;i<images->xmax_ymax;i++){
     tmp=images->c[i];
     if(have_fret_image==1){
-      if (fret_labels[i]!=fret_region_use){
+      if (images->fret_labels[i]!=fret_region_use){
 	      continue;
       }
       if (tmp<cut_other) continue; //for FRET case only

@@ -23,6 +23,7 @@ struct images {
   float *fl;          /**< fluorescence */
   float *third_image; /**< third image, when there is one */
   int *d;             /**< labels in use (bright field or third image labels) */
+  int *fret_labels;   /**< FRET split image: the half of each pixel (find_split_regions()) */
 };
 
 #endif

@@ -670,7 +670,7 @@ void background_level(const struct images *images,int i_time){
   //Get max and min pixel value for histogramming
   //Only use pixels that aren't in any other cells
   if (have_fret_image==1){
-    if (fret_labels==NULL){
+    if (images->fret_labels==NULL){
       printf("No split-labels for split image in background");
       printf(" calculation.\n");
       exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
@@ -684,7 +684,7 @@ void background_level(const struct images *images,int i_time){
   max_pixel_value=-1.0;
   if (have_fret_image==1){
     for(u=0;u<images->xmax_ymax;u++){
-      if (fret_labels[u]==fret_region){
+      if (images->fret_labels[u]==fret_region){
 	if(over[u]!=overlap_value){
 	  tmp=images->fl[u];
 	  if (tmp<=0.1) continue;
@@ -735,7 +735,7 @@ void background_level(const struct images *images,int i_time){
 
     if (have_fret_image==1){
       for(u=0;u<images->xmax_ymax;u++){
-	if(fret_labels[u]==fret_region){
+	if(images->fret_labels[u]==fret_region){
 	  if(over[u]!=overlap_value){
 	    k=(int)(  (images->fl[u] - min_pixel_value)*inv_bin_width );
 	    if((k>=0)&&(k<nbins_for_cut_calculation)){
@@ -1146,7 +1146,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
       iy=(p->j);
       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	u=iy*images->xmax+ix;
-	fret_region=fret_labels[u];
+	fret_region=images->fret_labels[u];
       }
     }
     for(j=0;j<2;j++){
@@ -1179,7 +1179,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
 	      (pixelstotal[j])[i]+=1.0;
 	      if (over[u]==overlap_value) continue;
 	      if (have_fret_image==1){//If we have a fret image
-		if (fret_labels[u]!=fret_region) continue;
+		if (images->fret_labels[u]!=fret_region) continue;
 	      }
 	      //If we're here, then we're not in another cell, or
 	      //we haven't crossed a fret-boundary for fret images.
