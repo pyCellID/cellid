@@ -1984,18 +1984,18 @@ int main(int argc, char *argv[]){
           recalculate_internal=1; //Always re-do if not using a third image
       }
       if(nuclear_fret_lower==0){
-          internal_structure(&parameters,0,1); //Use lower part for fret image
+          internal_structure(&parameters,&images,0,1); //Use lower part for fret image
       }else{
-          internal_structure(&parameters,1,1); //Use upper part for fret image
+          internal_structure(&parameters,&images,1,1); //Use upper part for fret image
       }
     }else{
       //do internal_structure() always using FL image
 
       recalculate_internal=1; //Re-do search for centers
       if (force_nucleus_in_center==1){
-          internal_structure(&parameters,0,0);
+          internal_structure(&parameters,&images,0,0);
       }else{
-          internal_structure(&parameters,0,1);
+          internal_structure(&parameters,&images,0,1);
       }
 
     }
@@ -2008,9 +2008,9 @@ int main(int argc, char *argv[]){
     //Note that the third_labels[] arrays gets sent to calculate_flu...
     //through the load_global_arrays() subroutine.
 
-    calculate_fluorescence_with_r_info();
+    calculate_fluorescence_with_r_info(&images);
 
-    background_level(i);  //Calculate mode of fl[] array of pixels not
+    background_level(&images,i);  //Calculate mode of fl[] array of pixels not
                           //included in any found cell
 
     next_prev_fl_comparison();  //Collect information by comparing
