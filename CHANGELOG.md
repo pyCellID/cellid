@@ -73,6 +73,8 @@ stopped at the second time point and now give results (B31).
   global variables; module `tracking` reads it as `const`.
 - The FRET split regions (`fret_labels`) are part of `struct images` instead of a global
   variable.
+- What module `geometry` measures in each cell (centre, axes, volumes, perimeter, surface,
+  FFT ratio: 18 arrays) is a structure, `struct cell_shape`, instead of global variables.
 
 ### Fixed
 

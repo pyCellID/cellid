@@ -110,7 +110,7 @@ struct point *p_nuclear_center[max_cells];
  *
  * @ingroup measurements
  */
-void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,int flag,int flag2){
+void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
   //of the fluorescence in that cell.
@@ -301,8 +301,8 @@ void internal_structure(const struct parameters *parameters,const struct images 
 	  			}else{
 	    			icopy=i-n_before_fret_copy; //top to bottom
 	  			}
-	  			vec_x=((int)(mean_x[icopy]-mean_x[i])); //To go from cell i
-	  			vec_y=((int)(mean_y[icopy]-mean_y[i])); //to cell icopy
+	  			vec_x=((int)(shape->mean_x[icopy]-shape->mean_x[i])); //To go from cell i
+	  			vec_y=((int)(shape->mean_y[icopy]-shape->mean_y[i])); //to cell icopy
 	  			//if ((fret_copy_type[i]==0)&&
 	  			//    (fret_copy_type[icopy]==0)){
 	  			//  printf("%e   %e   %e\n",mean_x[i],

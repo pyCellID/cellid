@@ -126,13 +126,6 @@ struct blob {
 };
 extern struct blob *cs[];
 #define max_time 50000
-extern float circumference[];
-extern float fft_stat[];
-extern float major_axis1[], major_axis2[], mean_x[], mean_y[], minor_axis1[];
-extern float minor_axis2[], surface_area[];
-extern float vol_cone[], vol_eff_1[];
-extern float vol_eff_2[], vol_eff_3[], vol_eff_4[], vol_eff_5[], vol_eff_6[];
-extern float vol_rotation[], vol_sphere[];
 extern int fret_copy_type[], n_points[];
 extern int n_before_fret_copy;
 #define nbins_for_cut_calculation 1000

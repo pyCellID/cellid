@@ -128,22 +128,8 @@ struct point *interior_m3[max_cells];
 struct point *boundary_p5[max_cells];
 struct point *boundary_phalfminor[max_cells];
 
-float mean_x[max_cells],mean_y[max_cells];
-
-float fft_stat[max_cells];
-float vol_rotation[max_cells];
-float vol_cone[max_cells];
-float vol_sphere[max_cells];
-float surface_area[max_cells];
-float vol_eff_1[max_cells];
-float vol_eff_2[max_cells];
-float vol_eff_3[max_cells];
-float vol_eff_4[max_cells];
-float vol_eff_5[max_cells];
-float vol_eff_6[max_cells];
-float circumference[max_cells];
-float major_axis1[max_cells],minor_axis1[max_cells];
-float major_axis2[max_cells],minor_axis2[max_cells];
+//Position, axes, volumes, perimeter, surface and FFT of each cell:
+//struct cell_shape (geometry/geometry.h).
 int n_points[max_cells];
 //Fluorescence, areas, nucleus, vacuole and local background of each cell:
 //struct cell_fluorescence (measurements/measurements.h).
