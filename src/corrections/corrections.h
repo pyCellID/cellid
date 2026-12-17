@@ -16,4 +16,5 @@ void align_image(float *,int,int,int);
 
 /* From segment.c */
 #include "core/images.h"
-void align_found_cells_to_fl(const struct images *,int);
+struct overlap_map;  // geometry/geometry.h
+void align_found_cells_to_fl(const struct images *,struct overlap_map *,int);

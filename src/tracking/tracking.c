@@ -101,7 +101,7 @@ int total_time=0;
 /* Declarations moved from segment.c (used only inside this module). */
 int combine_cells_in_cs_array(const struct images *,int,int,int);
 float diff_fl_prev(const struct images *,int,int); //For calculating offset
-int total_overlap_of_all_cells(int,int);
+int total_overlap_of_all_cells(const struct overlap_map *,int,int);
 
 /*************************************************************/
 /**
@@ -122,7 +122,7 @@ int total_overlap_of_all_cells(int,int);
  *
  * @ingroup tracking
  */
-int recombination_check(const struct images *images,int i_t0,
+int recombination_check(const struct images *images,struct overlap_map *map,int i_t0,
 			                  int n_cuts,
 			                  int *cut_type,
 			                  int *cut_flag,
@@ -286,8 +286,8 @@ int recombination_check(const struct images *images,int i_t0,
     //compare interior-to-interior if a cell has a previous time point,
     //and will end up (effectively)
     //doing boundary-to-boundary is cell doesn't have a previous time point.
-    update_overlap_value();
-    fill_overlap_array_with_point_list(b0->interior);
+    update_overlap_value(map);
+    fill_overlap_array_with_point_list(map,b0->interior);
     //Now also include the boundary+1
     for(ptmp=(b0->boundary);ptmp!=NULL;ptmp=(ptmp->next)){
       ix=ptmp->i;
@@ -295,22 +295,22 @@ int recombination_check(const struct images *images,int i_t0,
       if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	u0=iy*images->xmax+ix;
 	u=u0;
-	over[u]=overlap_value;
+	map->over[u]=map->overlap_value;
 	if ((ix+1)<images->xmax){
 	  u=u0+1;
-	  over[u]=overlap_value;
+	  map->over[u]=map->overlap_value;
 	}
 	if ((ix-1)>=0){
 	  u=u0-1;
-	  over[u]=overlap_value;
+	  map->over[u]=map->overlap_value;
 	}
 	if ((iy+1)<images->ymax){
 	  u=u0+images->xmax;
-	  over[u]=overlap_value;
+	  map->over[u]=map->overlap_value;
 	}
 	if ((iy-1)>=0){
 	  u=u0-images->xmax;
-	  over[u]=overlap_value;
+	  map->over[u]=map->overlap_value;
 	}
       }
     }
@@ -339,7 +339,7 @@ int recombination_check(const struct images *images,int i_t0,
 	//we reached the end. Reset it to current time
 	b1=cs[k];
       }
-      isection=overlap(b1->interior,0,0);
+      isection=overlap(map,b1->interior,0,0);
       tmp=( (float) isection )/tmp_n;
       if (tmp>max_overlap){
 	max_overlap=tmp;
@@ -355,29 +355,29 @@ int recombination_check(const struct images *images,int i_t0,
       }else{
 	try_again++;
 	//Add an extra ring to the boundary
-	overlap_value_save=overlap_value;
-	update_overlap_value();
+	overlap_value_save=map->overlap_value;
+	update_overlap_value(map);
 	for(ix=0;ix<images->xmax;ix++){
 	  for(iy=0;iy<images->ymax;iy++){
 	    u0=iy*images->xmax+ix;
-	    if (over[u0]==overlap_value_save){
+	    if (map->over[u0]==overlap_value_save){
 	      //Add 4 sides
-	      over[u0]=overlap_value;
+	      map->over[u0]=map->overlap_value;
 	      if ((ix+1)<images->xmax){
 		u=u0+1;
-		over[u]=overlap_value;
+		map->over[u]=map->overlap_value;
 	      }
 	      if ((ix-1)>=0){
 		u=u0-1;
-		over[u]=overlap_value;
+		map->over[u]=map->overlap_value;
 	      }
 	      if ((iy+1)<images->ymax){
 		u=u0+images->xmax;
-		over[u]=overlap_value;
+		map->over[u]=map->overlap_value;
 	      }
 	      if ((iy-1)>=0){
 		u=u0-images->xmax;
-		over[u]=overlap_value;
+		map->over[u]=map->overlap_value;
 	      }
 	    }
 	  }
@@ -982,7 +982,7 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
@@ -1039,13 +1039,13 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
     i=0;
     if (total_time>1){ //Was a previous image at all
       //Note that we just incremented total_time above
-      update_overlap_value();
+      update_overlap_value(map);
       for(j=0;j<loop_total;j++){
 	      b=cs[j];  //cs[j] is the previous time point found for cell j
 	      if (b->x<=0) continue; //As a flag
 	      if((b->i_time)==(i_t-1)){ //We only want the previous image
 	        i++;
-	        fill_overlap_array_with_point_list(b->interior);
+	        fill_overlap_array_with_point_list(map,b->interior);
 	      }
       }
       //The overlap array now contains all the points found from the
@@ -1063,7 +1063,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	      for(tmp_i=-250;tmp_i<250;tmp_i+=10){
 	        //printf("%i: (%i,%i)=%i.\n",tmp_i,offset_i,offset_j,current_total);
 	        for(tmp_j=-250;tmp_j<250;tmp_j+=10){
-	          if((j=total_overlap_of_all_cells(tmp_i,tmp_j))>current_total){
+	          if((j=total_overlap_of_all_cells(map,tmp_i,tmp_j))>current_total){
 	            current_total=j;
 	            offset_i=tmp_i;
 	            offset_j=tmp_j;
@@ -1079,28 +1079,28 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	    offset_i=tmp_i;
 	    offset_j=tmp_j;
 	    while(
-	          (isection=total_overlap_of_all_cells(tmp_i+1,tmp_j))>
+	          (isection=total_overlap_of_all_cells(map,tmp_i+1,tmp_j))>
 	          current_total ){
 	      current_total=isection;
 	      tmp_i++;
 	    }
 	    if(tmp_i==offset_i){ //Didn't gain anything going right, check left
 	      while(
-	    	(isection=total_overlap_of_all_cells(tmp_i-1,tmp_j))>
+	    	(isection=total_overlap_of_all_cells(map,tmp_i-1,tmp_j))>
 	    	current_total ){
 	        current_total=isection;
 	        tmp_i--;
 	      }
 	    }
 	    while(
-	          (isection=total_overlap_of_all_cells(tmp_i,tmp_j+1))>
+	          (isection=total_overlap_of_all_cells(map,tmp_i,tmp_j+1))>
 	          current_total ){
 	      current_total=isection;
 	      tmp_j++;
 	    }
 	    if(tmp_j==offset_j){ //Didn't gain anything going right, check left
 	      while(
-	    	(isection=total_overlap_of_all_cells(tmp_i,tmp_j-1))>
+	    	(isection=total_overlap_of_all_cells(map,tmp_i,tmp_j-1))>
 	    	current_total ){
 	        current_total=isection;
 	        tmp_j--;
@@ -1271,8 +1271,8 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
       }else{
 	      I_over_U_max=-1.0;
 	      //Prepare for calculation over intersection with all known points below
-	      update_overlap_value(); //Do each cell separately
-	      fill_overlap_array_with_point_list(interior[i]);
+	      update_overlap_value(map); //Do each cell separately
+	      fill_overlap_array_with_point_list(map,interior[i]);
 	      n_p=n_points[i];
 	      /*
 	        area=area_of_cell(boundary[i]);
@@ -1309,7 +1309,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	          printf("!!!!!!!!!! (%i, %i) !!!!!!!!!\n",i_t,j);
 	          break;
 	        }
-	        isection=overlap(b->interior,offset_i,offset_j);
+	        isection=overlap(map,b->interior,offset_i,offset_j);
 	        uon=((b->n)+n_p) - isection; //union of points
 	        I_over_U=((float)isection)/((float)uon);
 	        if(I_over_U>I_over_U_max){
@@ -1441,14 +1441,14 @@ void free_pixels_from_earlier_time_points(){
  *
  * @ingroup tracking
  */
-int total_overlap_of_all_cells(int offset_i, int offset_j){
+int total_overlap_of_all_cells(const struct overlap_map *map,int offset_i, int offset_j){
 
   int total;
   int i;
 
   total=0;
   for(i=0;i<n_found;i++){
-    total += overlap(interior[i],offset_i,offset_j);
+    total += overlap(map,interior[i],offset_i,offset_j);
   }
 
   //printf("Current overlap: (%i,%i) gives %i.\n",offset_i,offset_j,total);

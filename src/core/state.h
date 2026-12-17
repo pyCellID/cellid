@@ -11,7 +11,8 @@
 
 #include "core/images.h"
 
-void load_global_arrays(struct images *, int, float *, int *, int, int);
+struct overlap_map;  // geometry/geometry.h
+void load_global_arrays(struct images *, struct overlap_map *, int, float *, int *, int, int);
 
 extern int new_phase;
 
@@ -134,7 +135,5 @@ extern float *c;   // only get_data_from_text_file() of legacy uses it (2.0.0, M
 extern float *fl;  // only sort_list_by_fl() of legacy reads it (2.0.0, M16)
 extern int xmax,ymax;
 extern int xmax_ymax;
-extern unsigned char *over;
-extern unsigned char overlap_value;
 extern struct point *interior_m1[];
 extern int *work_array;

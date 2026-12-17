@@ -83,6 +83,11 @@ End-copyright-notice-for-Libtiff
 #include "fit.h"
 #include "legacy.h"
 
+//The map of marked pixels of the code here (struct overlap_map,
+//geometry/geometry.h). It used the global variables over and overlap_value,
+//which became an argument in 1.6.0; this code has its own, as nothing calls it.
+static struct overlap_map legacy_map;
+
 /* Copies of the constants of the files the code comes from, with the same
  * text: they are private to those files today. */
 #define twopi 2.0*3.1415926535           /* segment.c */
@@ -531,12 +536,12 @@ float calculate_volume_cone_old(struct point *p_interior){
   //The interior seems to include at least some of the boundary
   //points, so I'm only going to use the interior points here.
   //We look at neighboring points, so clear out the over[] array
-  update_overlap_value();
-  memset(over,overlap_value,(xmax_ymax)*sizeof(unsigned char));
+  update_overlap_value(&legacy_map);
+  memset(legacy_map.over,legacy_map.overlap_value,(xmax_ymax)*sizeof(unsigned char));
 
-  update_overlap_value();
-  fill_overlap_array_with_point_list(p_interior);
-  interior_value=overlap_value;
+  update_overlap_value(&legacy_map);
+  fill_overlap_array_with_point_list(&legacy_map,p_interior);
+  interior_value=legacy_map.overlap_value;
   current_outer_value=interior_value; //will increment below
 
   voxels=0;
@@ -566,7 +571,7 @@ float calculate_volume_cone_old(struct point *p_interior){
       //check if this guy already been removed
       if((ix>=0)&&(iy>=0)&&(ix<xmax)&&(iy<ymax)){
 	u=(iy*xmax+ix);
-	if (over[u]!=interior_value)continue;
+	if (legacy_map.over[u]!=interior_value)continue;
       }else{
 	continue; //Just ignore points outside boundary.
       }
@@ -581,9 +586,9 @@ float calculate_volume_cone_old(struct point *p_interior){
       //Check 4 neighboring squares and 4 diagonal squares
       if ((ix+1)<xmax){
 	u1=u+1;             //(x+1,y+0)
-	if ((over[u1]!=interior_value)
-	    &&(over[u1]!=current_outer_value)){
-	  over[u]=current_outer_value;
+	if ((legacy_map.over[u1]!=interior_value)
+	    &&(legacy_map.over[u1]!=current_outer_value)){
+	  legacy_map.over[u]=current_outer_value;
 	  continue;
 	}
 	/* -->Ignore diagonal squares
@@ -609,9 +614,9 @@ float calculate_volume_cone_old(struct point *p_interior){
 
       if ((ix-1)>=0){
 	u1=u-1;        //(x-1,y+0)
-	if ((over[u1]!=interior_value)
-	    &&(over[u1]!=current_outer_value)){
-	  over[u]=current_outer_value;
+	if ((legacy_map.over[u1]!=interior_value)
+	    &&(legacy_map.over[u1]!=current_outer_value)){
+	  legacy_map.over[u]=current_outer_value;
 	  continue;
 	}
 	/* -->Ignore diagonal squares
@@ -637,17 +642,17 @@ float calculate_volume_cone_old(struct point *p_interior){
 
       if ((iy+1)<ymax){  //(x+0,y+1)
 	u1=u+xmax;
-	if ((over[u1]!=interior_value)
-	    &&(over[u1]!=current_outer_value)){
-	  over[u]=current_outer_value;
+	if ((legacy_map.over[u1]!=interior_value)
+	    &&(legacy_map.over[u1]!=current_outer_value)){
+	  legacy_map.over[u]=current_outer_value;
 	  continue;
 	}
       }
       if ((iy-1)>=0){    //(x+0,y-1)
 	u1=u-xmax;
-	if ((over[u1]!=interior_value)
-	    &&(over[u1]!=current_outer_value)){
-	  over[u]=current_outer_value;
+	if ((legacy_map.over[u1]!=interior_value)
+	    &&(legacy_map.over[u1]!=current_outer_value)){
+	  legacy_map.over[u]=current_outer_value;
 	  continue;
 	}
       }
@@ -723,18 +728,18 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
     //Increment overlap value to be above around 25 (to reduce chance
     //that it's not high enough to get all the way to the middle of the
     //cell)
-    update_overlap_value(); //Bigger than every other point in over[]
-    while (overlap_value<25) update_overlap_value();
+    update_overlap_value(&legacy_map); //Bigger than every other point in over[]
+    while (legacy_map.overlap_value<25) update_overlap_value(&legacy_map);
 
     //First mark the outer boundary
-    fill_overlap_array_with_point_list(p_int);
-    over_start=overlap_value;
+    fill_overlap_array_with_point_list(&legacy_map,p_int);
+    over_start=legacy_map.overlap_value;
     pnew=p_int; //Next list to loop over
     pold=NULL;
     //Loop over pold and save all neighboring points with
     //over[]<current overlap_value to the new list and mark
     //the over[] array with over_cur. Keep going until reach nmax.
-    while((overlap_value-over_start)<nmax){ //
+    while((legacy_map.overlap_value-over_start)<nmax){ //
 
       //pnew points to list of recently added points.
       //Set pold to pnew and then setup pnew for a new list
@@ -745,9 +750,9 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
       pnew->prev=NULL;
 
       //Update overlap value for the next exterior boundary points
-      over_prev=overlap_value;
-      update_overlap_value();
-      if (overlap_value<over_prev) break; //was reset, will start over
+      over_prev=legacy_map.overlap_value;
+      update_overlap_value(&legacy_map);
+      if (legacy_map.overlap_value<over_prev) break; //was reset, will start over
 
       for(p=pold;p!=NULL;p=p->next){
 	ix0=(p->i);
@@ -760,8 +765,8 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
 	  iy=(iy0+bound_y[ibounds]);
 	  if ((ix<0)||(iy<0)||(ix>=xmax)||(iy>=ymax)) continue;
 	  u=(iy*xmax+ix);
-	  if (over[u]<over_prev){
-	    over[u]=overlap_value;
+	  if (legacy_map.over[u]<over_prev){
+	    legacy_map.over[u]=legacy_map.overlap_value;
 	    pnew->i=ix;
 	    pnew->j=iy;
 	    pnew->next=(struct point *)malloc(sizeof(struct point));
@@ -783,7 +788,7 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
     if (pold!=p_int) point_list_free(pold);
     if (pnew!=p_int) point_list_free(pnew);
 
-    if (overlap_value<over_start) continue;
+    if (legacy_map.overlap_value<over_start) continue;
     //The overlap_value<overstart is a hack. It avoids the case that
     //the overlap_value got reset doing the isearch++ loop. When that
     //happens the entire arrays gets re-initialized. It also ensures
@@ -813,12 +818,12 @@ int mark_distance_from_boundary(struct point *p_int, int nmax){
 	  if ((ix<0)||(iy<0)||(ix>=xmax)||(iy>=ymax)) continue;
 	  u=(iy*xmax+ix);
 	  i_tot++;
-	  if (over[u]>over_prev) break;
+	  if (legacy_map.over[u]>over_prev) break;
 	  i_in++;
 	}
 	if (i_in==i_tot){ //Was totally interior point
 	  tot_in++;
-	  over[u0]=over_cur;
+	  legacy_map.over[u0]=over_cur;
 	}
       }//Done with loop over p_int interior points.
 
@@ -905,7 +910,7 @@ void neighbor_interpolation(int ix0,int iy0,
   ds=dy/dr;
   theta0=(float)acos(dc);
   if (ds<0.0) theta0=-theta0;
-  over0=over[u0];
+  over0=legacy_map.over[u0];
   r0=((float)over0);
 
   nuse=0;
@@ -918,7 +923,7 @@ void neighbor_interpolation(int ix0,int iy0,
 
       u=(j*xmax+i);
       if ((u<0)||(u>=xmax_ymax)) continue; //out of bounds
-      if (over[u]==0) continue;//0 is used to mark bad points
+      if (legacy_map.over[u]==0) continue;//0 is used to mark bad points
 
       //Calculate theta with respect to centroid
       dx=((double)(i)-((double)centerx));
@@ -930,7 +935,7 @@ void neighbor_interpolation(int ix0,int iy0,
       if (ds<0.0) theta=-theta;
 
       //Radial location
-      dover=over[u]-over0;
+      dover=legacy_map.over[u]-over0;
       if ((dover>1)||(dover<-1))continue;
       xinterp[nuse]=((float)dover);
 
@@ -1122,7 +1127,7 @@ int get_median(int ix, int iy,int n,float *array,float *smallest,
   inext=0;
   u=(iy*xmax+ix);
 
-  overlap_group=over[u];
+  overlap_group=legacy_map.over[u];
 
   for(j=-n;j<=n;j++){
     iy2=(iy+j);
@@ -1131,7 +1136,7 @@ int get_median(int ix, int iy,int n,float *array,float *smallest,
       u2++;
       if ((j==0)&&(i==0)) continue;
       if ((u2<0)||(u2>=xmax_ymax)) continue;
-      if (over[u2]!=overlap_group) continue;
+      if (legacy_map.over[u2]!=overlap_group) continue;
       val=array[u2];
 
       //Where to put it
@@ -1200,7 +1205,7 @@ int get_median_deviations(int ix, int iy,float y0,float *array,float *dev){
   if (i>0) return 1; //error
   //median=y0;
 
-  overlap_group=over[u];
+  overlap_group=legacy_map.over[u];
   for(j=-2;j<=2;j++){
     iy2=(iy+j);
     u2=iy2*xmax+(ix-3); //Will increment in i loop
@@ -1208,7 +1213,7 @@ int get_median_deviations(int ix, int iy,float y0,float *array,float *dev){
       u2++;
       if ((j==0)&&(i==0)) continue;
       if ((u2<0)||(u2>=xmax_ymax))continue;
-      if (over[u2]!=overlap_group) continue;
+      if (legacy_map.over[u2]!=overlap_group) continue;
       val=fabsf(array[u2]-median);
 
       //Where to put it

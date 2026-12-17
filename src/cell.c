@@ -415,6 +415,7 @@ int main(int argc, char *argv[]){
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
   struct images images={0};     //Filled by load_global_arrays() (core/images.h)
+  struct overlap_map map={NULL,0}; //Marked pixels for overlaps (geometry/geometry.h)
 
 
   #define n_recomb_cuts_max 100
@@ -1675,7 +1676,7 @@ int main(int argc, char *argv[]){
     }
     skip_flat:
 
-    load_global_arrays(&images,1,fl,NULL,xmax,ymax); //Add new fl image to
+    load_global_arrays(&images,&map,1,fl,NULL,xmax,ymax); //Add new fl image to
     //global arrays (won't use FL until after find_cells() unless we're
     //doing a FRET image since we use the fl array to do the alignment)
     //so add it here also (also do it below in case we re-align the
@@ -1759,7 +1760,7 @@ int main(int argc, char *argv[]){
           recalculate_internal=1; //Must re-calculate centers
           output_third_image=1; //Haven't written it out yet
           //Make sure to add new array to global variables in segment.
-          load_global_arrays(&images,2,third_image,NULL,xmax,ymax);
+          load_global_arrays(&images,&map,2,third_image,NULL,xmax,ymax);
       }
     }
 
@@ -1814,14 +1815,14 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(&images,i_last_find_cell_call,
+        recombination_check(&images,&map,i_last_find_cell_call,
                             n_recomb_cuts,
                             recombination_cuts_type,
                             recombination_cuts_flag,
                             recombination_cuts);
         if (first!=0){
           //Make output with re-combined data
-          load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);  // "just in case"
+          load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  // "just in case"
                                                               // con type==3, bf_fl_labels se _asocia_ con el array "d"
                                                               // bf_fl_labels is declared above as "int *bf_fl_labels=NULL;" and not used in other files
 
@@ -1893,7 +1894,7 @@ int main(int argc, char *argv[]){
       }
 
       //Make sure to add new array to global variables in segment.
-      load_global_arrays(&images,0,bf,NULL,xmax,ymax);
+      load_global_arrays(&images,&map,0,bf,NULL,xmax,ymax);
 
       //In case of aligning to bf, load the current bf image
       if (align_fl==2){
@@ -1909,7 +1910,7 @@ int main(int argc, char *argv[]){
         bf_fl_labels=(int *)malloc(xmax*ymax*sizeof(int));  // declarar bf_fl_labels como un array para los pixeles
       }                                                     // ver: www.geeksforgeeks.org/dynamic-memory-allocation-in-c-using-malloc-calloc-free-and-realloc
       memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));       // luego lo llena de ceros (porque se inicializa con "junk")
-      load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
+      load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
 
       //Now if we have a fret image, find the split between the
       //upper and lower using the current fluorescence image.
@@ -1918,14 +1919,14 @@ int main(int argc, char *argv[]){
          cellid_status status=find_split_regions(fl,xmax,ymax,&fret_label_array); //using FL[] array
          if (status!=CELLID_OK) return status;  // exit code 9 (M18)
          //fret_labels() calculates top and bottom regions using fl[] array.
-         load_global_arrays(&images,4,NULL,fret_label_array,xmax,ymax);
+         load_global_arrays(&images,&map,4,NULL,fret_label_array,xmax,ymax);
       }else{
-         load_global_arrays(&images,4,NULL,NULL,xmax,ymax);//just in case to
+         load_global_arrays(&images,&map,4,NULL,NULL,xmax,ymax);//just in case to
          //force a crash if there's something weird going on.
       }
 
       //Make sure call load_global_arrays() first:
-      n_found_cells=find_cells(&parameters,&images,&shape,&found_boundary_points,&found_interior_points);
+      n_found_cells=find_cells(&parameters,&images,&shape,&map,&found_boundary_points,&found_interior_points);
       //We now have a list of interior and boundary points as well as the
       //mean x and mean y of the interior points. (These are saved in
       //global variables in find_cells().)
@@ -1950,7 +1951,7 @@ int main(int argc, char *argv[]){
       }
 
     }
-    load_global_arrays(&images,1,fl,NULL,xmax,ymax); // Make sure to add new fl[] array to global variables in segment.c
+    load_global_arrays(&images,&map,1,fl,NULL,xmax,ymax); // Make sure to add new fl[] array to global variables in segment.c
                                              // se pasa fl a v1, y despues fl=v1; o sea que fl = fl ?? no entiendo
 
     //Each cell may have wiggled a bit. If the correction option was
@@ -1959,9 +1960,9 @@ int main(int argc, char *argv[]){
     // mask_mod: This bit aligns/offsets points in many arrays such as boundary[i], for each "n_found"
     if (align_individual_cells==1){
       if (align_individual_cells_boundary==1){
-        align_found_cells_to_fl(&images,2); //2 to use boundary
+        align_found_cells_to_fl(&images,&map,2); //2 to use boundary
       }else{
-        align_found_cells_to_fl(&images,0);
+        align_found_cells_to_fl(&images,&map,0);
       }
     }
 
@@ -1980,7 +1981,7 @@ int main(int argc, char *argv[]){
 
       //The third_labels[] may be used in calculate_fluorescence...
       //to determine which pixels to ignore.
-      load_global_arrays(&images,3,NULL,third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
+      load_global_arrays(&images,&map,3,NULL,third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
       memset(third_labels,0,(xmax*ymax*sizeof(int)));
 
       //If there is no third image, then we use the top part of the fret
@@ -2016,9 +2017,9 @@ int main(int argc, char *argv[]){
     //Note that the third_labels[] arrays gets sent to calculate_flu...
     //through the load_global_arrays() subroutine.
 
-    calculate_fluorescence_with_r_info(&images,&cell_fl);
+    calculate_fluorescence_with_r_info(&images,&cell_fl,&map);
 
-    background_level(&images,i);  //Calculate mode of fl[] array of pixels not
+    background_level(&images,&map,i);  //Calculate mode of fl[] array of pixels not
                           //included in any found cell
 
     next_prev_fl_comparison(&images,&shape);  //Collect information by comparing
@@ -2031,7 +2032,7 @@ int main(int argc, char *argv[]){
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
     dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
-    update_list_of_found_cells(&parameters,&cell_fl,&shape,i,dt,flag[i]);
+    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
     //E.g. if this is the 2nd time we've seen this flag value,
@@ -2103,7 +2104,7 @@ int main(int argc, char *argv[]){
   }
 
   if (align_individual_cells==1){
-    align_found_cells_to_fl(&images,1); //Re-set the BF boundaries, etc
+    align_found_cells_to_fl(&images,&map,1); //Re-set the BF boundaries, etc
   }
 
   if(new_phase==1){ //Haven't written out yet
@@ -2113,7 +2114,7 @@ int main(int argc, char *argv[]){
     //fluorescence stuff already.
     //Label each cell in the tiff file with a number
 
-    load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
+    load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
 
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
@@ -2165,14 +2166,14 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (do_recombination==1){
 
-    recombination_check(&images,i_last_find_cell_call,
+    recombination_check(&images,&map,i_last_find_cell_call,
                         n_recomb_cuts,
                         recombination_cuts_type,
                         recombination_cuts_flag,
                         recombination_cuts);
 
     //Make output with re-combined data
-    load_global_arrays(&images,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
+    load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 

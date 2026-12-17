@@ -101,12 +101,8 @@ float back_pixels[max_time];
 float back_pixels_1[max_time];
 float back_pixels_2[max_time];
 
-//Use over[] array to record where the cells are for overlap calculation.
-//Put it up here so don't have to keep re-allocating the space.  Will
-//calloc() space for it below, so it must be initialized to NULL otherwise
-//space won't be allocated for it.
-unsigned char *over=NULL;
-unsigned char overlap_value=0;
+//The over[] array that records where the cells are for overlap calculation,
+//and its overlap_value: struct overlap_map (geometry/geometry.h).
 
 //We define a "cell" as a closed set of segments.
 //struct point *vacuole[max_cells];
@@ -156,6 +152,8 @@ int n_known=0;
  * docs/developer/reorganization.md).
  *
  * @param images   The images of the current time point (core/images.h).
+ * @param map      The map of marked pixels; reserved here the first time
+ *                 (geometry/geometry.h).
  * @param type     Role of the image.
  * @param v1       Image (floats).
  * @param v2       Label array, when used.
@@ -164,7 +162,7 @@ int n_known=0;
  *
  * @ingroup core
  */
-void load_global_arrays(struct images *images, int type, float *v1, int *v2,int xmax_in, int ymax_in){
+void load_global_arrays(struct images *images, struct overlap_map *map, int type, float *v1, int *v2,int xmax_in, int ymax_in){
   // load_global_arrays() just copies the pointer
   xmax=xmax_in;
   ymax=ymax_in;
@@ -176,8 +174,8 @@ void load_global_arrays(struct images *images, int type, float *v1, int *v2,int 
   if (work_array==NULL){
     work_array=(int *)malloc(xmax_ymax*sizeof(int));
   }
-  if (over==NULL){
-    update_overlap_value(); //Will malloc over() if over==NULL
+  if (map->over==NULL){
+    update_overlap_value(map); //Will malloc over() if over==NULL
   }
   if (type==0){
     c=v1;

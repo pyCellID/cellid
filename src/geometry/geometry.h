@@ -9,6 +9,29 @@
 
 #include "core/limits.h"
 
+#ifndef CELLID_OVERLAP_MAP_H
+#define CELLID_OVERLAP_MAP_H
+/**
+ * @brief Which pixels belong to the cell or set of cells being compared.
+ *
+ * One byte per pixel: a pixel is marked when it holds the current mark,
+ * overlap_value. update_overlap_value() starts a new set by raising the mark
+ * (and reserves over the first time), so the array need not be cleared;
+ * fill_overlap_array_with_point_list() marks a cell and overlap() counts how
+ * many points of another one are marked. Formerly the global variables over
+ * and overlap_value; geometry, segmentation, tracking, measurements and
+ * corrections use it, the last four also directly. main() has one; legacy has
+ * its own. Stage 2 of docs/developer/reorganization.md; hiding the mark behind
+ * functions is planned for stage 3.
+ *
+ * @ingroup geometry
+ */
+struct overlap_map {
+  unsigned char *over;          /**< one byte per pixel, NULL until reserved */
+  unsigned char overlap_value;  /**< the current mark */
+};
+#endif
+
 #ifndef CELLID_CELL_SHAPE_H
 #define CELLID_CELL_SHAPE_H
 /**
@@ -75,21 +98,21 @@ extern int next_block;
 extern int over_array_max;
 
 /* From segment.h */
-int overlap(struct point *,int,int);
+int overlap(const struct overlap_map *,struct point *,int,int);
 int do_segments_intersect(float, float,
                           float, float,
                           float, float,
                           float, float,
                           float *, float *);
-void fill_overlap_array_with_point_list_offset(struct point *,int,int);
+void fill_overlap_array_with_point_list_offset(struct overlap_map *,struct point *,int,int);
 void point_list_adjust(struct point *,int,int);
 struct point *point_malloc(void);
 struct point *find_interior_points(struct point *);
 void point_free(struct point *);
 void point_list_free(struct point *);
 float circumference_of_cell(struct point *);
-void update_overlap_value(void);
-void fill_overlap_array_with_point_list(struct point *);
+void update_overlap_value(struct overlap_map *);
+void fill_overlap_array_with_point_list(struct overlap_map *,struct point *);
 
 /* From segment.c */
 void r_vs_theta_from_boundary(struct point*);

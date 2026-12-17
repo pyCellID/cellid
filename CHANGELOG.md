@@ -75,6 +75,9 @@ stopped at the second time point and now give results (B31).
   variable.
 - What module `geometry` measures in each cell (centre, axes, volumes, perimeter, surface,
   FFT ratio: 18 arrays) is a structure, `struct cell_shape`, instead of global variables.
+- The map of marked pixels used to compare cells (`over`, `overlap_value`) is a structure,
+  `struct overlap_map`, passed to the 15 functions that use it, instead of global
+  variables; `legacy` has its own.
 
 ### Fixed
 

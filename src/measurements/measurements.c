@@ -597,7 +597,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
  *
  * @ingroup measurements
  */
-void background_level(const struct images *images,int i_time){
+void background_level(const struct images *images,struct overlap_map *map,int i_time){
   //Calculate the mode of all the pixels that aren't found in the
   //interior of any cells.  Also calculate the total fluorescence in
   //all cells that are found.
@@ -661,10 +661,10 @@ void background_level(const struct images *images,int i_time){
 
   //First add all known cells to overlap array so we can remove them
   //from the mode calculation
-  update_overlap_value();
+  update_overlap_value(map);
   for(i=0;i<n_found;i++){//was "<n_known" before 03/12/04-which is
     //wrong. interior[] is only defined for n_found.
-    fill_overlap_array_with_point_list(interior[i]);
+    fill_overlap_array_with_point_list(map,interior[i]);
   }
 
   //Get max and min pixel value for histogramming
@@ -685,7 +685,7 @@ void background_level(const struct images *images,int i_time){
   if (have_fret_image==1){
     for(u=0;u<images->xmax_ymax;u++){
       if (images->fret_labels[u]==fret_region){
-	if(over[u]!=overlap_value){
+	if(map->over[u]!=map->overlap_value){
 	  tmp=images->fl[u];
 	  if (tmp<=0.1) continue;
 	  if(tmp<min_pixel_value) min_pixel_value=tmp;
@@ -695,7 +695,7 @@ void background_level(const struct images *images,int i_time){
     }
   }else{
     for(u=0;u<images->xmax_ymax;u++){
-      if(over[u]!=overlap_value){
+      if(map->over[u]!=map->overlap_value){
 	tmp=images->fl[u];
 	if (tmp<=0.1) continue;
 	if(tmp<min_pixel_value) min_pixel_value=tmp;
@@ -736,7 +736,7 @@ void background_level(const struct images *images,int i_time){
     if (have_fret_image==1){
       for(u=0;u<images->xmax_ymax;u++){
 	if(images->fret_labels[u]==fret_region){
-	  if(over[u]!=overlap_value){
+	  if(map->over[u]!=map->overlap_value){
 	    k=(int)(  (images->fl[u] - min_pixel_value)*inv_bin_width );
 	    if((k>=0)&&(k<nbins_for_cut_calculation)){
 	      h[k]+=1.0;
@@ -746,7 +746,7 @@ void background_level(const struct images *images,int i_time){
       }
     }else{
       for(u=0;u<images->xmax_ymax;u++){
-	if(over[u]!=overlap_value){
+	if(map->over[u]!=map->overlap_value){
 	  k=(int)(  (images->fl[u] - min_pixel_value)*inv_bin_width );
 	  if((k>=0)&&(k<nbins_for_cut_calculation)){
 	    h[k]+=1.0;
@@ -873,7 +873,7 @@ void background_level(const struct images *images,int i_time){
  *
  * @ingroup measurements
  */
-int calculate_fluorescence_with_r_info(const struct images *images,struct cell_fluorescence *cell_fl){
+int calculate_fluorescence_with_r_info(const struct images *images,struct cell_fluorescence *cell_fl,struct overlap_map *map){
 
   int i,j;
   struct point *p;
@@ -1118,9 +1118,9 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
   //Now do local background calculations using
   //boundary_p5 and boundary_phalfminor. To do this, mark the
   //pixels that correspond to found cells. Use the +1 radii
-  update_overlap_value();
+  update_overlap_value(map);
   for(i=0;i<n_found;i++){
-    fill_overlap_array_with_point_list(interior_p1[i]);
+    fill_overlap_array_with_point_list(map,interior_p1[i]);
   }
   //Copy stuff from "add_boundary_points_to_data" code. The boundary points
   //aren't necessarily contiguous....We could do interior_p5 and then
@@ -1177,7 +1177,7 @@ int calculate_fluorescence_with_r_info(const struct images *images,struct cell_f
 	    if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
 	      u=iy*images->xmax+ix;
 	      (pixelstotal[j])[i]+=1.0;
-	      if (over[u]==overlap_value) continue;
+	      if (map->over[u]==map->overlap_value) continue;
 	      if (have_fret_image==1){//If we have a fret image
 		if (images->fret_labels[u]!=fret_region) continue;
 	      }
