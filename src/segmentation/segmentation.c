@@ -201,7 +201,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  *
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,const struct images *images,struct point ***boundary_out,struct point ***interior_out){
+int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
 
@@ -1312,7 +1312,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   //Push the next part off to a subroutine so can change arrays more
   //easily.
-  calculate_global_stats_from_interior_and_boundary();
+  calculate_global_stats_from_interior_and_boundary(shape);
 
   *boundary_out=boundary;
   *interior_out=interior;

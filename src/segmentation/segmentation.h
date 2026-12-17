@@ -8,5 +8,6 @@
 #include "core/parameters.h"
 #include "core/images.h"
 
-int find_cells(const struct parameters *,const struct images *,struct point ***,struct point ***);
+struct cell_shape;  // geometry/geometry.h
+int find_cells(const struct parameters *,const struct images *,struct cell_shape *,struct point ***,struct point ***);
 void remove_overlaps(void);

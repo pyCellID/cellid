@@ -71,4 +71,5 @@ extern int label_cur;
 /* From segment.h */
 int calculate_fluorescence_with_r_info(const struct images *,struct cell_fluorescence *);
 void background_level(const struct images *,int);
-void internal_structure(const struct parameters *,const struct images *,struct cell_fluorescence *,int,int);
+struct cell_shape;  // geometry/geometry.h
+void internal_structure(const struct parameters *,const struct images *,struct cell_fluorescence *,const struct cell_shape *,int,int);

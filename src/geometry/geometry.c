@@ -120,7 +120,7 @@ double max_gaussian_integral=5.0;
  *
  * @ingroup geometry
  */
-void calculate_global_stats_from_interior_and_boundary(){
+void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape){
 
   int i,j;
   float r_save[n_points_r_vs_theta];
@@ -132,21 +132,21 @@ void calculate_global_stats_from_interior_and_boundary(){
 
 
   for(i=0;i<n_found;i++){
-    fft_stat[i]=((float)(FFT_ratio(boundary[i])));
+    shape->fft_stat[i]=((float)(FFT_ratio(boundary[i])));
     r_vs_theta_from_boundary(boundary[i]);
 
     for(j=0;j<n_points_r_vs_theta;j++){
       r_save[j]=r_vs_theta[j];
     }
     //Pause here to get some statistics using r_vs_theta
-    circumference[i]=0.0; //Flag so calculate everything
+    shape->circumference[i]=0.0; //Flag so calculate everything
     statistics_from_r_vs_theta(1,
-			       (circumference+i), //Address in array
-			       (major_axis1+i),
-			       (minor_axis1+i),
-			       (major_axis2+i),
-			       (minor_axis2+i),
-			       (vol_rotation+i));
+			       (shape->circumference+i), //Address in array
+			       (shape->major_axis1+i),
+			       (shape->minor_axis1+i),
+			       (shape->major_axis2+i),
+			       (shape->minor_axis2+i),
+			       (shape->vol_rotation+i));
 
 
     //Plus 1
@@ -199,18 +199,18 @@ void calculate_global_stats_from_interior_and_boundary(){
 
     //Calculate volume and some other parameters
     calculate_volume(interior[i],boundary[i],
-		     (vol_sphere+i),
-		     (vol_cone+i),
-		     (vol_eff_1+i),
-		     (vol_eff_2+i),
-		     (vol_eff_3+i),
-		     (vol_eff_4+i),
-		     (vol_eff_5+i),
-		     (vol_eff_6+i)
+		     (shape->vol_sphere+i),
+		     (shape->vol_cone+i),
+		     (shape->vol_eff_1+i),
+		     (shape->vol_eff_2+i),
+		     (shape->vol_eff_3+i),
+		     (shape->vol_eff_4+i),
+		     (shape->vol_eff_5+i),
+		     (shape->vol_eff_6+i)
 		     );
     //Re-calculate volume at r+1 to get surface area
     calculate_volume(interior_p1[i],boundary_p1[i],
-		     (surface_area+i),
+		     (shape->surface_area+i),
 		     &tmp,
 		     &tmp,
 		     &tmp,
@@ -218,7 +218,7 @@ void calculate_global_stats_from_interior_and_boundary(){
 		     &tmp,
 		     &tmp,
 		     &tmp);
-    surface_area[i]-=vol_sphere[i];
+    shape->surface_area[i]-=shape->vol_sphere[i];
 
     //And we do +5 and +minor/2 for local background stuff. Here
     //we only calculate boundary points though.
@@ -229,7 +229,7 @@ void calculate_global_stats_from_interior_and_boundary(){
     boundary_p5[i]=boundary_from_r_vs_theta();
 
     //Plus minor/2
-    tmp1=(minor_axis1[i])/2.0;
+    tmp1=(shape->minor_axis1[i])/2.0;
     for(j=0;j<n_points_r_vs_theta;j++){
       r_vs_theta[j]=(r_save[j]+tmp1);
     }
@@ -249,11 +249,11 @@ void calculate_global_stats_from_interior_and_boundary(){
     }
     tmp=(float)n_p;
     if(n_p>0){
-      mean_x[i]=tmp_x/tmp;
-      mean_y[i]=tmp_y/tmp;
+      shape->mean_x[i]=tmp_x/tmp;
+      shape->mean_y[i]=tmp_y/tmp;
     }else{
-      mean_x[i]=-1.0;
-      mean_y[i]=-1.0;
+      shape->mean_x[i]=-1.0;
+      shape->mean_y[i]=-1.0;
     }
   }
 

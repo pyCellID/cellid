@@ -702,7 +702,7 @@ int combine_cells_in_cs_array(const struct images *images,int i0, int i1, int i_
  *
  * @ingroup tracking
  */
-void next_prev_fl_comparison(const struct images *images){
+void next_prev_fl_comparison(const struct images *images,const struct cell_shape *shape){
   //Collect information by comparing
   //pixel-by-pixel the found cells and the same
   //pixel locations in the previous image.
@@ -830,8 +830,8 @@ void next_prev_fl_comparison(const struct images *images){
   //each cell we found.
   for(n=0;n<n_found;n++){ //Loop over all the cells
 
-    mu_x=((double)mean_x[n]);
-    mu_y=((double)mean_y[n]);
+    mu_x=((double)shape->mean_x[n]);
+    mu_y=((double)shape->mean_y[n]);
 
     pos_mean_x=0.0;
     pos_mean_y=0.0;
@@ -982,7 +982,7 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,int i_t, int secs, int flag){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
@@ -1134,23 +1134,23 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
     //decide where in the cs[] array of linked lists to put it.
     bnew=(struct blob *)malloc(sizeof(struct blob));
     bnew->next=NULL; //Will be last in the linked list one way or other
-    bnew->x=mean_x[i];
-    bnew->y=mean_y[i];
-    bnew->circumference=circumference[i];
-    bnew->vol_rotation=vol_rotation[i];
-    bnew->vol_cone=vol_cone[i];
-    bnew->vol_sphere=vol_sphere[i];
-    bnew->surface_area=surface_area[i];
-    bnew->vol_eff_1=vol_eff_1[i];
-    bnew->vol_eff_2=vol_eff_2[i];
-    bnew->vol_eff_3=vol_eff_3[i];
-    bnew->vol_eff_4=vol_eff_4[i];
-    bnew->vol_eff_5=vol_eff_5[i];
-    bnew->vol_eff_6=vol_eff_6[i];
-    bnew->major_axis_length1=major_axis1[i];
-    bnew->minor_axis_length1=minor_axis1[i];
-    bnew->major_axis_length2=major_axis2[i];
-    bnew->minor_axis_length2=minor_axis2[i];
+    bnew->x=shape->mean_x[i];
+    bnew->y=shape->mean_y[i];
+    bnew->circumference=shape->circumference[i];
+    bnew->vol_rotation=shape->vol_rotation[i];
+    bnew->vol_cone=shape->vol_cone[i];
+    bnew->vol_sphere=shape->vol_sphere[i];
+    bnew->surface_area=shape->surface_area[i];
+    bnew->vol_eff_1=shape->vol_eff_1[i];
+    bnew->vol_eff_2=shape->vol_eff_2[i];
+    bnew->vol_eff_3=shape->vol_eff_3[i];
+    bnew->vol_eff_4=shape->vol_eff_4[i];
+    bnew->vol_eff_5=shape->vol_eff_5[i];
+    bnew->vol_eff_6=shape->vol_eff_6[i];
+    bnew->major_axis_length1=shape->major_axis1[i];
+    bnew->minor_axis_length1=shape->minor_axis1[i];
+    bnew->major_axis_length2=shape->major_axis2[i];
+    bnew->minor_axis_length2=shape->minor_axis2[i];
     bnew->fluor=cell_fl->fluorescence[i];
     bnew->i_time=i_t;
     bnew->flag=flag;
@@ -1178,7 +1178,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 		bnew->x_nucleus=cell_fl->x_nucl[i]; //V1.4.5
 		bnew->y_nucleus=cell_fl->y_nucl[i];
 
-    bnew->fft_stat=fft_stat[i];
+    bnew->fft_stat=shape->fft_stat[i];
     bnew->vacuole_area=cell_fl->vacuole_area[i];
     bnew->vacuole_fl=cell_fl->vacuole_fl[i];
     bnew->area_nucleus1=cell_fl->area_nucleus[i][0];

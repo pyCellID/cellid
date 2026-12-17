@@ -82,7 +82,8 @@ header `<module>.h`); the global variables shared by several modules are in
 read them. The images of the current time point and their size are becoming another,
 `struct images` in `src/core/images.h`, module by module. The measurements of the cells go
 into one structure per module that produces them, defined in that module's header (the
-first, `struct cell_fluorescence` in `src/measurements/measurements.h`). `include/cellid.h` is the public interface of the future library; for
+first, `struct cell_fluorescence` in `src/measurements/measurements.h`, and `struct
+cell_shape` in `src/geometry/geometry.h`). `include/cellid.h` is the public interface of the future library; for
 now it has `cellid_status`, the status that functions return instead of calling `exit()`,
 with the exit codes as values. The Doxygen comments group the functions the same way
 (`@ingroup`; one page per module in the manual):

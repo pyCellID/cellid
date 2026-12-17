@@ -7,6 +7,43 @@
    #include "point.h"
 #endif
 
+#include "core/limits.h"
+
+#ifndef CELLID_CELL_SHAPE_H
+#define CELLID_CELL_SHAPE_H
+/**
+ * @brief What module geometry measures in each cell of the current image:
+ * centre, axes, volumes, perimeter, surface and FFT ratio.
+ *
+ * One array per measurement, indexed by the cell (0 to n_found-1, the cells
+ * found by segmentation): the cell i is the same in every structure of the
+ * cells. Only calculate_global_stats_from_interior_and_boundary() writes it;
+ * tracking and measurements read it through a pointer to const. Formerly
+ * global variables of core/state.c; main() has one, static, because it is
+ * large (about 14 MB). Stage 2 of docs/developer/reorganization.md.
+ *
+ * @ingroup geometry
+ */
+struct cell_shape {
+  float mean_x[max_cells],mean_y[max_cells];
+
+  float fft_stat[max_cells];
+  float vol_rotation[max_cells];
+  float vol_cone[max_cells];
+  float vol_sphere[max_cells];
+  float surface_area[max_cells];
+  float vol_eff_1[max_cells];
+  float vol_eff_2[max_cells];
+  float vol_eff_3[max_cells];
+  float vol_eff_4[max_cells];
+  float vol_eff_5[max_cells];
+  float vol_eff_6[max_cells];
+  float circumference[max_cells];
+  float major_axis1[max_cells],minor_axis1[max_cells];
+  float major_axis2[max_cells],minor_axis2[max_cells];
+};
+#endif
+
 /* From fft.h */
 #ifndef _complex_
    #define _complex_
@@ -67,4 +104,4 @@ int calculate_volume(struct point *,struct point *,
 		     float *,float *,
 		     float *,float *);
 float integrate_gaussian_from_0_to_x(float,float);
-void calculate_global_stats_from_interior_and_boundary();
+void calculate_global_stats_from_interior_and_boundary(struct cell_shape *);
