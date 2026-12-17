@@ -59,6 +59,7 @@ sanitize:
 	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -w -Isrc $(FP_FLAGS) \
 	    -o build-asan/cell $(SRC) $(LDLIBS)
 	CELLID_BIN=build-asan/cell ASAN_OPTIONS=detect_leaks=0 \
+	    CELLID_TEST_CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
 	    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(PYTHON) -m pytest -q
 
 # Time and peak memory of Cell-ID on three workloads (benchmarks/run.py).
@@ -110,7 +111,7 @@ check-moved:
 	$(PYTHON) tests/check_functions_unchanged.py $(BASE)
 
 # New code only: src/ is the original Cell-ID code and keeps its own format
-FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c)
+FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c tests/c/*.c)
 format-check:
 	clang-format --dry-run --Werror $(FORMAT_FILES)
 

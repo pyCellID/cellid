@@ -189,7 +189,8 @@ They do not say which module failed.
   `date_and_time.c`, `fft.c`, `flatten.c`, `align_image.c`; `fl_dist.c` and
   `split_and_overlap.c` need only `do_contiguous_search()`.
 - So each module gets its tests when its stage 2 ends: `regions` and `io` first, `tracking`
-  last.
+  last. The first one is `tests/c/test_regions.c`, run by `tests/test_modules.py`
+  (CONTRIBUTING, "Tests of a module").
 - Calling the library from Python (`ctypes`) waits until `cellid.h` offers cases 2 and 4.
 
 ## Security
@@ -301,6 +302,29 @@ into arguments and structures. Nine variables of `segment.c` are used by no func
 (`pixels_for_background_x`, `_y`, `med_fl`, `mad_fl`, `mcd_fl`, `mcd_rms_fl`,
 `nucleus_offset_x`, `_y`, `nucleus_n_offset`): they stay where they are, to be removed
 with the rest of the unused code in 2.0.0.
+
+### Stage 2
+
+Where it starts, from who writes and who reads each of the 88 variables of
+`core/state.c` after stage 1 (clang's syntax tree, module by module):
+
+| Group | Variables | Written by | Only read by |
+| --- | --- | --- | --- |
+| Parameters | 11 | `cell.c` (reading the file); segmentation changes one, measurements one | segmentation, tracking, measurements, output |
+| Current image (`c`, `fl`, `d`, `xmax`, `over`...) | 10 | core, segmentation, geometry... | almost every module |
+| Threshold (`cut`, `cut_high`, `cut_low`) | 3 | segmentation | nobody else |
+| History (`cs`, `n_known`, backgrounds) | 5 | tracking, measurements | output |
+| FRET | 4 | segmentation, core | measurements, tracking, output |
+| Cells of the current image | 55 | measurements, geometry, segmentation | tracking (43), measurements, geometry, corrections |
+
+`regions`, `io` and `fret` use none of them. Order agreed: first the test programs of
+those three modules (and `fret`'s `exit(9)` becomes a returned status); then the
+parameters as a read-only structure, with the two that change (`max_d_over_s_cut`,
+`recalculate_internal`) kept apart as state; then the image; the cells last.
+
+| Step | Pull request | Checked with |
+| --- | --- | --- |
+| `regions`: its test program, `tests/c/test_regions.c` (four neighbours, strict thresholds, scan order and first pixel (C20), labels, starting points, a region filling the image (B20), size change, unknown criterion) | 1.6.0 | the program, also under the sanitizers: with the stack one place short, as before 1.5.1, AddressSanitizer reports the overflow |
 
 ## Not now
 

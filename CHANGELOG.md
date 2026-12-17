@@ -75,6 +75,9 @@ stopped at the second time point and now give results (B31).
   checked. It compares gcc's intermediate code before optimization (GIMPLE, as gcc reads
   each function), which depends only on the function's own text and declarations, not on
   the rest of the file; moved functions must have the same code too.
+- Tests of a single module, in C (`tests/c/test_<module>.c`, run by
+  `tests/test_modules.py`), compiled with the files of that module only. The first one is
+  for `regions`. `make sanitize` builds them with the sanitizers.
 - `SECURITY.md`: what counts as a vulnerability, how to report it privately, and which
   versions get fixes.
 - First tests of FRET split images, on a synthetic split image (`test_fret.py`): how the
