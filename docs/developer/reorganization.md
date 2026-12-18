@@ -483,6 +483,7 @@ then `main()` and `find_cells()`.
 | Step | Pull request | Checked with |
 | --- | --- | --- |
 | `output`: the sorting of `cs[]` (cells followed over more time points first), the same block in `output_cells()` and `output_cells_single_file()`, becomes `sort_by_time_points()` (`static`). It still sorts in place | 1.6.0 | its 24 lines are the block taken out of `output_cells()`, and the block of `output_cells_single_file()` differs only in indentation (script); `make check-moved`: the two callers changed and the new function, 107 the same; the tests run every line of the block; the same compiler warnings |
+| `output`: the background written for each cell (f.bg; with a FRET split image, the one of the half the cell is in), the same block in both output functions, becomes `background_of_cell()` (`static`), which returns it | 1.6.0 | its 9 lines are the block of `output_cells_single_file()` one level less indented, and the block of `output_cells()` differs only in spaces (script); `make check-moved`: the two callers changed and the new function, 108 the same; the tests run both branches; the same compiler warnings |
 
 ## Not now
 
