@@ -16,15 +16,6 @@ void load_global_arrays(struct images *, struct overlap_map *, int, float *, int
 
 extern int new_phase;
 
-/* Parameters that change during a run, so they are not in struct parameters
- * (core/parameters.h): main() sets the cuts for each bright field (_t0 values
- * for the first one) and find_cells() turns off max_d_over_s_cut for
- * hexagonal_grid. Formerly in parameters.h. (recalculate_internal, a flag
- * between main() and internal_structure(), is now a local variable of main()
- * passed by pointer.) */
-extern double max_d_over_s_cut;
-extern double max_split_d_over_minor;
-
 /* Shared variables (defined in core/state.c) and the constants they need. */
 #include "core/limits.h"  // max_cells, nucleus_distribution_types, max_time
 #define fret_offset 1000

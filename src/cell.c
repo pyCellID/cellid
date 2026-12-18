@@ -417,8 +417,8 @@ int main(int argc, char *argv[]){
   float exposure[max_files];
   float t_exposure;
 
-  double max_d_over_s_cut_t0,max_d_over_s_cut_save;
-  double max_split_d_over_minor_t0,max_split_d_over_minor_save;
+  double max_d_over_s_cut,max_d_over_s_cut_t0,max_d_over_s_cut_save;
+  double max_split_d_over_minor,max_split_d_over_minor_t0,max_split_d_over_minor_save;
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
   struct images images={0};     //Filled by load_global_arrays() (core/images.h)
@@ -1934,7 +1934,7 @@ int main(int argc, char *argv[]){
       }
 
       //Make sure call load_global_arrays() first:
-      n_found_cells=find_cells(&parameters,&images,&shape,&map,&cells,&found_boundary_points,&found_interior_points);
+      n_found_cells=find_cells(&parameters,&images,&shape,&map,&cells,max_d_over_s_cut,max_split_d_over_minor,&found_boundary_points,&found_interior_points);
       //We now have a list of interior and boundary points as well as the
       //mean x and mean y of the interior points. (These are saved in
       //global variables in find_cells().)

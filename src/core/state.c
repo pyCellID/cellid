@@ -81,8 +81,6 @@ int xmax,ymax;    // Note: made static on contiguous.c
 int xmax_ymax;    // Note: these were made static on contiguous.c
 
 // declare locally thsese "extern" variables from header files, because the compiler failed
-double max_d_over_s_cut;           // from parameters.h (now state.h)
-double max_split_d_over_minor;     // from parameters.h (now state.h)
 // end declare locally
 
 
