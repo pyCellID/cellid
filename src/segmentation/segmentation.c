@@ -95,7 +95,8 @@ End-copyright-notice-for-Libtiff
 
 void calculate_cut(const struct parameters *,const struct images *,const struct found_cells *);
 float mid; //Cuts from gaussian fit to histogram
-//of pixels (cut, cut_high and cut_low are in core/state.c).
+//of pixels. cut, cut_high and cut_low are static: only this file uses them.
+static float cut,cut_high,cut_low;
 float max_d_over_s(struct point *, struct point **, struct point **);
 
 

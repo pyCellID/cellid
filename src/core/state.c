@@ -93,8 +93,6 @@ float *fl=NULL;   //Fluorescence image array; only sort_list_by_fl() of legacy r
 
 int *work_array=NULL;
 
-float cut,cut_high,cut_low; //Cuts from gaussian fit to histogram
-//of pixels.
 
 //The background of each time point: struct time_background
 //(measurements/measurements.h).

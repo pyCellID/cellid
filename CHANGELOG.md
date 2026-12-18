@@ -84,6 +84,8 @@ stopped at the second time point and now give results (B31).
   global variables.
 - The cells followed over time (`cs`, `n_known`) are a structure, `struct cell_history`,
   instead of global variables: no data of the cells is a global variable any more.
+- The threshold cuts of segmentation (`cut`, `cut_high`, `cut_low`) are private to
+  `segmentation.c` (`static`).
 
 ### Fixed
 
