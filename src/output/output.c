@@ -257,6 +257,33 @@ static void sort_by_time_points(struct cell_history *tracked){
 
 /**********************************************************/
 /**
+ * @brief Background of a cell at its time point, as both output formats write
+ * it (f.bg): with a FRET split image, the background of the half the cell is in.
+ *
+ * @param cells Found cells (whether there is a FRET image).
+ * @param background Backgrounds of each time point.
+ * @param b The cell at one time point.
+ * @return The background.
+ *
+ * @ingroup output
+ */
+static float background_of_cell(const struct found_cells *cells,const struct time_background *background,const struct blob *b){
+  float back;
+
+  if(cells->have_fret_image!=1){ //Don't have fret image
+    back=background->back_pixels[b->i_time];
+  }else{
+    if((b->index)<fret_offset){ //high y-cells (lower in image)
+      back=background->back_pixels_1[b->i_time];
+    }else{
+      back=background->back_pixels_2[b->i_time];
+    }
+  }
+  return back;
+}
+
+/**********************************************************/
+/**
  * @brief Draws the number of every cell found at a time point on the annotated
  * image.
  *
@@ -510,15 +537,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
       fprintf(fp,"%10.6e\t",b->vacuole_area);
       fprintf(fp,"%10.6e\t",b->vacuole_fl);
 
-      if(cells->have_fret_image!=1){ //Don't have fret image
-        back=background->back_pixels[b->i_time];
-      }else{
-        if((b->index)<fret_offset){ //high y-cells (lower in image)
-          back=background->back_pixels_1[b->i_time];
-        }else{
-          back=background->back_pixels_2[b->i_time];
-        }
-      }
+      back=background_of_cell(cells,background,b);
       fprintf(fp,"%10.6e\t",back);
       //fprintf(fp,"\n");
 
@@ -889,15 +908,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
       //fprintf(fp,"% 10.6e ",total_fluorescence[b->i_time]);
       fprintf(fp,"% 10.6e ",b->vacuole_area);
       fprintf(fp,"% 10.6e ",b->vacuole_fl);
-      if (cells->have_fret_image!=1){ //Don't have fret image
-				back=background->back_pixels[b->i_time];
-      }else{
-				if ((b->index)<fret_offset){ //high y-cells (lower in image)
-	  			back=background->back_pixels_1[b->i_time];
-				}else{
-	  			back=background->back_pixels_2[b->i_time];
-				}
-      }
+      back=background_of_cell(cells,background,b);
       fprintf(fp,"% 10.6e ",back);
       fprintf(fp,"\n");
       //And stuff related to changing the radius of the cells
