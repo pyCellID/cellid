@@ -462,6 +462,28 @@ is checked as follows; each check was added after it caught something.
 - *`git fetch`* before saying anything about the state of the remote repository: the local
   copy may still hold a patch that is already merged.
 
+### Stage 3
+
+Functions are split by responsibility, not by length: a piece becomes a function when it
+is a step with a name of its own (Ousterhout 2018: a function that only moves lines adds
+an interface without hiding anything). Length is a hint, not the criterion: up to about
+200 lines it does not raise the error rate by itself; above 500 it does (McConnell 2004,
+§7.4, from the studies it cites). Two functions pass 500 lines, `main()` (1,956) and
+`find_cells()` (1,120); they are split, and so are the ones with work noted for this stage
+(`output_cells()` for B40, the functions on the way up of the remaining `exit(9)`).
+
+Each step is an extraction (Fowler 2018, *Extract Function*), one pull request each. It
+is checked with: the lines of the new function are the lines taken out, unchanged but for
+the data that now arrive as arguments (checked by script); `make check-moved` shows only
+the functions of the step as changed or new; the suite, the golden references and the
+sanitizers; and the tests must run the lines moved (`make coverage`), or a
+characterization test comes first. Order: `output_cells()` (small, to try the method),
+then `main()` and `find_cells()`.
+
+| Step | Pull request | Checked with |
+| --- | --- | --- |
+| `output`: the sorting of `cs[]` (cells followed over more time points first), the same block in `output_cells()` and `output_cells_single_file()`, becomes `sort_by_time_points()` (`static`). It still sorts in place | 1.6.0 | its 24 lines are the block taken out of `output_cells()`, and the block of `output_cells_single_file()` differs only in indentation (script); `make check-moved`: the two callers changed and the new function, 107 the same; the tests run every line of the block; the same compiler warnings |
+
 ## Not now
 
 - **Extensions** (new measurements, new image types, the new options M06, M07, M22–M24):
@@ -489,9 +511,12 @@ is checked as follows; each check was added after it caught something.
 - Brent, R. P. An improved Monte Carlo factorization algorithm. *BIT* 20(2), 1980 (the
   cycle detection used in `read_tags()`).
 - Feathers, M. *Working Effectively with Legacy Code.* Prentice Hall, 2004.
+- Fowler, M. *Refactoring: Improving the Design of Existing Code*, 2nd ed. Addison-Wesley,
+  2018.
 - ISO/IEC 25010, *Systems and software quality models* (maintainability).
 - Knuth, D. E. Structured programming with go to statements. *Computing Surveys* 6(4), 1974.
 - Lehman, M. M. Laws of software evolution, 1974–1996.
+- McConnell, S. *Code Complete*, 2nd ed. Microsoft Press, 2004.
 - MITRE. *2025 CWE Top 25 Most Dangerous Software Weaknesses.*
 - OpenSSF. *Compiler Options Hardening Guide for C and C++.*
 - Ousterhout, J. *A Philosophy of Software Design.* Yaknyam Press, 2018.

@@ -214,6 +214,49 @@ int output_individual_cells_to_file(const struct cell_history *tracked,int i_t,
 
 /**********************************************************/
 /**
+ * @brief Sorts cs[] so that the cells followed over more time points come
+ * first, as both output formats write them.
+ *
+ * Sorts in place, so writing the output changes the order of the history:
+ * harmless while output runs last (docs/developer/reorganization.md).
+ *
+ * @param tracked History of the cells; its cs[] is reordered.
+ *
+ * @ingroup output
+ */
+static void sort_by_time_points(struct cell_history *tracked){
+  int i,j;
+  struct blob *b;
+  int time1,time2;
+
+  //First sort the cs[] list based on how many timepoints are in each
+  //of the linked lists (ie, how many nodes in each linked list).
+  for(i=0;i<(tracked->n_known-1);i++){
+    b=tracked->cs[i];
+    time1=0;
+    while((b->prev)!=NULL){
+      b=b->prev;
+      time1++;
+    }
+    for(j=i+1;j<tracked->n_known;j++){
+      b=tracked->cs[j];
+      time2=0;
+      while((b->prev)!=NULL){
+	b=b->prev;
+	time2++;
+      }
+      if(time2>time1){
+	b=tracked->cs[i];
+	tracked->cs[i]=tracked->cs[j];
+	tracked->cs[j]=b;
+	time1=time2;
+      }
+    }
+  }
+}
+
+/**********************************************************/
+/**
  * @brief Draws the number of every cell found at a time point on the annotated
  * image.
  *
@@ -318,7 +361,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
   fflush(stdout);
 
   //char sys_cmd[500];
-  int time1,time2;
+  int time1;
   float back;
 
   char wa[3];
@@ -330,30 +373,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
   }
 
 
-  //First sort the cs[] list based on how many timepoints are in each
-  //of the linked lists (ie, how many nodes in each linked list).
-  for(i=0;i<(tracked->n_known-1);i++){
-    b=tracked->cs[i];
-    time1=0;
-    while((b->prev)!=NULL){
-      b=b->prev;
-      time1++;
-    }
-    for(j=i+1;j<tracked->n_known;j++){
-      b=tracked->cs[j];
-      time2=0;
-      while((b->prev)!=NULL){
-	      b=b->prev;
-	      time2++;
-      }
-      if(time2>time1){
-	      b=tracked->cs[i];
-	      tracked->cs[i]=tracked->cs[j];
-	      tracked->cs[j]=b;
-	      time1=time2;
-      }
-    }
-  }
+  sort_by_time_points(tracked);
 
   //Put all cells into one file --4/24/03, so no more writing out a
   //separate file for each and every cell.
@@ -715,7 +735,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
 
-  int i,j;
+  int i;
   struct blob *b;
   FILE *fp=NULL;
   FILE *fp2=NULL;
@@ -730,7 +750,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   char file5[520];
   char file6[520];
   //char sys_cmd[500];
-  int time1,time2;
+  int time1;
   float back;
 
   char wa[3];
@@ -742,30 +762,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   }
 
 
-  //First sort the cs[] list based on how many timepoints are in each
-  //of the linked lists (ie, how many nodes in each linked list).
-  for(i=0;i<(tracked->n_known-1);i++){
-    b=tracked->cs[i];
-    time1=0;
-    while((b->prev)!=NULL){
-      b=b->prev;
-      time1++;
-    }
-    for(j=i+1;j<tracked->n_known;j++){
-      b=tracked->cs[j];
-      time2=0;
-      while((b->prev)!=NULL){
-	b=b->prev;
-	time2++;
-      }
-      if(time2>time1){
-	b=tracked->cs[i];
-	tracked->cs[i]=tracked->cs[j];
-	tracked->cs[j]=b;
-	time1=time2;
-      }
-    }
-  }
+  sort_by_time_points(tracked);
 
   //Put all cells into one file --4/24/03, so no more writing out a
   //separate file for each and every cell.
