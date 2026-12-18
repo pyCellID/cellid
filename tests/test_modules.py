@@ -53,5 +53,7 @@ def test_module(program, tmp_path):
         capture_output=True, text=True)
     assert build.returncode == 0, build.stderr
     env = dict(os.environ, ASAN_OPTIONS=os.environ.get("ASAN_OPTIONS", "detect_leaks=0"))
-    run = subprocess.run([str(binary)], capture_output=True, text=True, env=env, cwd=tmp_path)
+    # A timeout turns a program that loops for ever into a failure (B38).
+    run = subprocess.run([str(binary)], capture_output=True, text=True, env=env, cwd=tmp_path,
+                         timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr

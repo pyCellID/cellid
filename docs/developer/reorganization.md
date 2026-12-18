@@ -364,7 +364,11 @@ reserved and closes the file on every error. What remains, reviewed:
 - A strip shorter than its header says: libtiff warns (*"Bogus StripByteCounts"*) and reads
   the bytes that follow in the file, so the image is garbage; Cell-ID silences libtiff's
   warnings while opening the file, so the user does not see it. Left as it is, noted.
-- `date_and_time.c` (B33, and its own TIFF parser, `read_tags()`) is the next PR.
+- `date_and_time.c`: B33 (`get_exposure()`) and B38 (`read_tags()`: a directory without
+  tags, directories in a loop) fixed, with tests; its reservations checked and its tag list
+  freed by one function, `free_tag_list()`, on every path. `tests/test_modules.py` gives
+  each program 120 seconds, so a program that loops for ever fails instead of hanging.
+  `gcc -fanalyzer` reports nothing left in `io`'s date and time code.
 
 **Work arrays.** Arrays as large as an image, used as scratch or as a shared map, each
 with its owner:
@@ -426,6 +430,8 @@ is checked as follows; each check was added after it caught something.
 ## References
 
 - Bloch, J. *How to design a good API and why it matters.* OOPSLA companion, 2006.
+- Brent, R. P. An improved Monte Carlo factorization algorithm. *BIT* 20(2), 1980 (the
+  cycle detection used in `read_tags()`).
 - Feathers, M. *Working Effectively with Legacy Code.* Prentice Hall, 2004.
 - ISO/IEC 25010, *Systems and software quality models* (maintainability).
 - Knuth, D. E. Structured programming with go to statements. *Computing Surveys* 6(4), 1974.
