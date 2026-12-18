@@ -370,6 +370,13 @@ reserved and closes the file on every error. What remains, reviewed:
   each program 120 seconds, so a program that loops for ever fails instead of hanging.
   `gcc -fanalyzer` reports nothing left in `io`'s date and time code.
 
+**Security review of `fret`.** B34 fixed in `find_split_regions()`: it looks for the band
+between the halves in the 200 rows around the middle, so an image of fewer rows is refused
+with `CELLID_ERR_IMAGE` (exit code 4); the test checks 150, 199 and 200 rows. `gcc
+-fanalyzer` reports one use of an uninitialized `sum0` in `calculate_split_offset()`: a
+false alarm, since the loop that sets it always runs at least once (`step_b` starts at 1
+and `eps_b` is 0.25).
+
 **Work arrays.** Arrays as large as an image, used as scratch or as a shared map, each
 with its owner:
 

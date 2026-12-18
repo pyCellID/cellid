@@ -110,7 +110,7 @@ The exit code says how the run ended (C06):
 | 0 | Done (check the log anyway: most mistakes are silent) |
 | 2 | The parameters file has errors; the log lists them, with their lines |
 | 3 | The lists have different lengths: `-b` and `-f`, or `-g` and `-f` |
-| 4 | An image cannot be opened: missing, not a TIFF, a path with a space, or not supported (more than one sample per pixel, tiled, too many pixels) |
+| 4 | An image cannot be opened: missing, not a TIFF, a path with a space, or not supported (more than one sample per pixel, tiled, too many pixels, a FRET split image of fewer than 200 rows) |
 | 5 | A flat image (`-F`) has no acquisition time, when images are paired by time (the default `bf_fl_mapping`); with `bf_fl_mapping list` the time is not read |
 | 6 | Images of different sizes |
 | 7 | A file cannot be opened: the parameters file, a missing `-b` or `-f`, or the folder of `-o` does not exist |
