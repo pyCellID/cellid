@@ -377,6 +377,37 @@ with `CELLID_ERR_IMAGE` (exit code 4); the test checks 150, 199 and 200 rows. `g
 false alarm, since the loop that sets it always runs at least once (`step_b` starts at 1
 and `eps_b` is 0.25).
 
+**Security review of the other modules.** An inventory, without changing code: the
+failures found inside the long functions (`main()`, `output_cells()`, `find_cells()`) wait
+for stage 3. Two kinds of evidence: `gcc -fanalyzer` on every module except `legacy`, `io`
+and `fret` (74 warnings), and `valgrind --track-origins=yes` on two whole runs (the real
+data with two channels per bright field, and a FRET split image with two channels).
+
+| Kind | Warnings | Where | Class |
+|------|---------:|-------|-------|
+| `malloc` not checked (possibly-NULL use) | 28 | all modules (output 2) | robustness: Cell-ID would crash only when memory runs out |
+| Files and memory not freed on an error return | 32 | output 30, `fl_dist.c` 2 | robustness: Cell-ID ends soon after (B40 for the message) |
+| Uninitialized value | 14 | below | 12 false alarms, 2 robustness |
+
+The uninitialized values, one by one:
+
+- False alarms. `measurements.c`, `nloop_low` (3): `flag` is always 0 or 1 when there is a
+  FRET image. `measurements.c`, `fret_region` (2): read only with a FRET image, where it is
+  set from the first interior point, always inside the image. `segmentation.c`, `ptmp`:
+  `r_max` starts at -1, so it is only compared after `ptmp` is set. `tracking.c`, `flprev`:
+  the first call fills it and returns before reading it. `tracking.c`, `I_over_U_max` and
+  `iloc` (3): without a new bright field, `I_over_U_max` is 999 and the match is taken.
+  `geometry.c` (2): `cos_theta`, `sin_theta` and `gaussian_integral` are filled right after
+  being reserved. `valgrind` agrees: it reports none of them in either run.
+- Robustness. `tracking.c`, `combine_cells_in_cs_array()`, `p1max` and `p0min`: they stay
+  unset only if a contour has a single point. Not reached in the tests.
+
+What `valgrind` found that the analyzer did not: B39, a log line that prints a value never
+set in `find_cells()`. Also checked: output names up to the 499-character limit (B15) run
+clean under AddressSanitizer, so the `strcpy()` and `strcat()` of `main()` and `output.c`
+stay within their buffers. LeakSanitizer reports about 390 KB not freed at the end of a
+run: memory the system takes back when Cell-ID ends.
+
 **Work arrays.** Arrays as large as an image, used as scratch or as a shared map, each
 with its owner:
 
