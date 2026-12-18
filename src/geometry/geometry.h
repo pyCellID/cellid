@@ -8,6 +8,7 @@
 #endif
 
 #include "core/limits.h"
+#include "core/images.h"
 
 #ifndef CELLID_OVERLAP_MAP_H
 #define CELLID_OVERLAP_MAP_H
@@ -29,6 +30,8 @@
 struct overlap_map {
   unsigned char *over;          /**< one byte per pixel, NULL until reserved */
   unsigned char overlap_value;  /**< the current mark */
+  int xmax, ymax;               /**< size of the images, set by load_global_arrays() */
+  int over_array_max;           /**< xmax*ymax, the length of over */
 };
 #endif
 
@@ -95,7 +98,6 @@ extern struct point_mem *mem_blocks[];
 extern struct point_mem *pmem_cur;
 extern struct point_mem *pmem_start;
 extern int next_block;
-extern int over_array_max;
 
 /* From segment.h */
 int overlap(const struct overlap_map *,struct point *,int,int);
@@ -107,7 +109,7 @@ int do_segments_intersect(float, float,
 void fill_overlap_array_with_point_list_offset(struct overlap_map *,struct point *,int,int);
 void point_list_adjust(struct point *,int,int);
 struct point *point_malloc(void);
-struct point *find_interior_points(struct point *);
+struct point *find_interior_points(const struct images *,struct point *);
 void point_free(struct point *);
 void point_list_free(struct point *);
 float circumference_of_cell(struct point *);
@@ -121,11 +123,11 @@ void fill_cos_sin_arrays(void);
 void statistics_from_r_vs_theta(int,
 				float *,float *,float *,float *,
 				float *,float *);
-int calculate_volume(struct point *,struct point *,
+int calculate_volume(const struct images *,struct point *,struct point *,
 		     float *,float *,
 		     float *,float *,
 		     float *,float *,
 		     float *,float *);
 float integrate_gaussian_from_0_to_x(float,float);
 struct found_cells;  // segmentation/segmentation.h
-void calculate_global_stats_from_interior_and_boundary(struct cell_shape *,struct found_cells *);
+void calculate_global_stats_from_interior_and_boundary(const struct images *,struct cell_shape *,struct found_cells *);

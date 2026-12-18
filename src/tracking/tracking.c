@@ -625,7 +625,7 @@ int combine_cells_in_cs_array(const struct images *images,struct found_cells *ce
   (p1_a->prev)->next=NULL;
   (p1_a->prev)=NULL;
   p1=p1_a;
-  p1tmp=find_interior_points(p1);
+  p1tmp=find_interior_points(images,p1);
 
   //Change the n_found list partially (so is screwed up after this also)
   //because we might be outputting the cells later.

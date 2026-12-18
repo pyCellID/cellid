@@ -79,6 +79,7 @@ End-copyright-notice-for-Libtiff
 
 int xmax,ymax;    // Note: made static on contiguous.c
 int xmax_ymax;    // Note: these were made static on contiguous.c
+//Only legacy reads the size now (2.0.0, M16); the modules use images or map.
 
 // declare locally thsese "extern" variables from header files, because the compiler failed
 // end declare locally
@@ -88,7 +89,6 @@ int xmax_ymax;    // Note: these were made static on contiguous.c
 float *c=NULL;    //Bright field image array; only get_data_from_text_file() of legacy uses it (2.0.0, M16)
 float *fl=NULL;   //Fluorescence image array; only sort_list_by_fl() of legacy reads it (2.0.0, M16)
 
-int *work_array=NULL;
 
 
 //The background of each time point: struct time_background
@@ -142,10 +142,9 @@ void load_global_arrays(struct images *images, struct overlap_map *map, int type
   images->xmax=xmax;
   images->ymax=ymax;
   images->xmax_ymax=xmax_ymax;
-  over_array_max=xmax_ymax;
-  if (work_array==NULL){
-    work_array=(int *)malloc(xmax_ymax*sizeof(int));
-  }
+  map->xmax=xmax;
+  map->ymax=ymax;
+  map->over_array_max=xmax_ymax;
   if (map->over==NULL){
     update_overlap_value(map); //Will malloc over() if over==NULL
   }

@@ -90,6 +90,9 @@ stopped at the second time point and now give results (B31).
   `internal_structure()`, instead of a global variable.
 - The split cuts of each image (`max_d_over_s_cut`, `max_split_d_over_minor`) are local
   variables of `main()` passed to `find_cells()` by value, instead of global variables.
+- Segmentation and geometry each have their own scratch array (`work_array`) instead of
+  sharing a global one; the map of marked pixels knows its size, and the functions of
+  geometry that need the size receive `struct images`. Only `legacy` reads the global size.
 
 ### Fixed
 

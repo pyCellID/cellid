@@ -97,6 +97,9 @@ void calculate_cut(const struct parameters *,const struct images *,const struct 
 float mid; //Cuts from gaussian fit to histogram
 //of pixels. cut, cut_high and cut_low are static: only this file uses them.
 static float cut,cut_high,cut_low;
+//Scratch array of find_cells() and make_boundary_list(), one int per pixel,
+//reserved on first use. Private: geometry has its own (formerly one global).
+static int *work_array=NULL;
 float max_d_over_s(struct point *, struct point **, struct point **);
 
 
@@ -775,6 +778,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //We have the start of each location in the clist_x,clist_y arrays
   //in pixel_list[n_cells].  Now take each blob and make a border.
   //Set work_array[] to 0 since make_boundary_list() uses it.
+  if (work_array==NULL){
+    work_array=(int *)malloc(images->xmax_ymax*sizeof(int));
+  }
   memset(work_array,0,(images->xmax_ymax)*sizeof(int));
 
   for(i=0;i<n_cells;i++){
@@ -933,7 +939,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //since remove_overlaps() uses them. It also uses the number of points
   //in the array n_points[], so we have to calculate that here also.
   for(i=cells->n_before_fret_copy;i<cells->n_found;i++){
-    cells->interior[i]=find_interior_points(cells->boundary[i]);
+    cells->interior[i]=find_interior_points(images,cells->boundary[i]);
     n_p=0;
     for(p=cells->interior[i];p!=NULL;p=(p->next))n_p++;
     //Remove cells that are too large or too small
@@ -970,7 +976,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       }else{ //top to bottom
 	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],1);
       }
-      cells->interior[cells->n_found]=find_interior_points(cells->boundary[cells->n_found]);
+      cells->interior[cells->n_found]=find_interior_points(images,cells->boundary[cells->n_found]);
       //Number of interior points might be slightly different than
       //n_points[i].
       n_p=0;
@@ -1212,7 +1218,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	  cells->fret_copy_type[k]=0; //This cell was the original
 	  cells->fret_copy_type[j]=1; //This cell was a copy.
 	}
-	cells->interior[j]=find_interior_points(cells->boundary[j]);
+	cells->interior[j]=find_interior_points(images,cells->boundary[j]);
 	//Number of interior points might be slightly different than
 	//n_points[i or k].
 	n_p=0;
@@ -1289,7 +1295,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 	//Put the new lower cell at the location n_before_fret_copy
 	j=cells->n_before_fret_copy;
 	cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],1);
-	cells->interior[j]=find_interior_points(cells->boundary[j]);
+	cells->interior[j]=find_interior_points(images,cells->boundary[j]);
 	cells->fret_copy_type[i]=0; //This cell is the original
 	cells->fret_copy_type[j]=1; //This cell is a copy
 	//Number of interior points might be slightly different than
@@ -1316,7 +1322,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   //Push the next part off to a subroutine so can change arrays more
   //easily.
-  calculate_global_stats_from_interior_and_boundary(shape,cells);
+  calculate_global_stats_from_interior_and_boundary(images,shape,cells);
 
   *boundary_out=cells->boundary;
   *interior_out=cells->interior;
