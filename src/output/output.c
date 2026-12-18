@@ -773,6 +773,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   float back;
 
   char wa[3];
+  int status=1; //1 if every file was written, 0 if one could not be opened
 
   if ((append[0]=='a')||(append[0]=='A')){
     strcpy(wa,"a"); //write and append
@@ -806,32 +807,38 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   if((fp=fopen(file,wa))==NULL){
     printf("Couldn't open file %s\n",file);
     fflush(stdout);
-    return 0;
+    status=0;
+    goto close_files;  //Close the files already open (B40)
   }
   if((fp2=fopen(file2,wa))==NULL){
     printf("Couldn't open file %s\n",file2);
     fflush(stdout);
-    return 0;
+    status=0;
+    goto close_files;  //Close the files already open (B40)
   }
   if((fp3=fopen(file3,wa))==NULL){
     printf("Couldn't open file %s\n",file3);
     fflush(stdout);
-    return 0;
+    status=0;
+    goto close_files;  //Close the files already open (B40)
   }
   if((fp4=fopen(file4,wa))==NULL){
-    printf("Couldn't open file %s\n",file5);
+    printf("Couldn't open file %s\n",file4);
     fflush(stdout);
-    return 0;
+    status=0;
+    goto close_files;  //Close the files already open (B40)
   }
   if((fp5=fopen(file5,wa))==NULL){
     printf("Couldn't open file %s\n",file5);
     fflush(stdout);
-    return 0;
+    status=0;
+    goto close_files;  //Close the files already open (B40)
   }
   if((fp6=fopen(file6,wa))==NULL){
-    printf("Couldn't open file %s\n",file5);
+    printf("Couldn't open file %s\n",file6);
     fflush(stdout);
-    return 0;
+    status=0;
+    goto close_files;  //Close the files already open (B40)
   }
 
   for(i=0;i<tracked->n_known;i++){
@@ -986,6 +993,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
       b=b->next;
     }
   }
+ close_files:
   if (fp!=NULL)fclose(fp);
   if (fp2!=NULL)fclose(fp2);
   if (fp3!=NULL)fclose(fp3);
@@ -993,7 +1001,7 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   if (fp5!=NULL)fclose(fp5);
   if (fp6!=NULL)fclose(fp6);
 
-  return 1;
+  return status;
 }
 
 /****************************************************/

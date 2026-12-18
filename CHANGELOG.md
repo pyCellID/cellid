@@ -112,6 +112,9 @@ stopped at the second time point and now give results (B31).
   (B33). A small memory leak for each image whose tags were read is gone.
 - A FRET split image of fewer than 200 rows stops Cell-ID with exit code 4 and a message,
   instead of writing outside memory (B34).
+- When the measurements cannot be written (`out_all`, or a file of `paw_output`), Cell-ID
+  stops with exit code 7 instead of ending with 0 without them; the message names the
+  file that failed (B40).
 
 ### Added
 

@@ -386,7 +386,7 @@ data with two channels per bright field, and a FRET split image with two channel
 | Kind | Warnings | Where | Class |
 |------|---------:|-------|-------|
 | `malloc` not checked (possibly-NULL use) | 28 | all modules (output 2) | robustness: Cell-ID would crash only when memory runs out |
-| Files and memory not freed on an error return | 32 | output 30, `fl_dist.c` 2 | robustness: Cell-ID ends soon after; but see B40 |
+| Files and memory not freed on an error return | 32 | output 30, `fl_dist.c` 2 | robustness: Cell-ID ends soon after; but see B40 (fixed) |
 | Uninitialized value | 14 | below | 12 false alarms, 2 robustness |
 
 The uninitialized values, one by one:
@@ -484,6 +484,7 @@ then `main()` and `find_cells()`.
 | --- | --- | --- |
 | `output`: the sorting of `cs[]` (cells followed over more time points first), the same block in `output_cells()` and `output_cells_single_file()`, becomes `sort_by_time_points()` (`static`). It still sorts in place | 1.6.0 | its 24 lines are the block taken out of `output_cells()`, and the block of `output_cells_single_file()` differs only in indentation (script); `make check-moved`: the two callers changed and the new function, 107 the same; the tests run every line of the block; the same compiler warnings |
 | `output`: the background written for each cell (f.bg; with a FRET split image, the one of the half the cell is in), the same block in both output functions, becomes `background_of_cell()` (`static`), which returns it | 1.6.0 | its 9 lines are the block of `output_cells_single_file()` one level less indented, and the block of `output_cells()` differs only in spaces (script); `make check-moved`: the two callers changed and the new function, 108 the same; the tests run both branches; the same compiler warnings |
+| `output`: B40 fixed. In `output_cells()`, a file that cannot be opened is named in the message and jumps to the closing lines already at the end of the function (`goto`, the cleanup of SEI CERT C MEM12-C), instead of a function that opens the six files: smaller, and the six `FILE *` become an array in the next step. `main()` stops with exit code 7 when either output function fails | 1.6.0 | the two B40 tests pass (xfail before) and a new one for `out_all`; the three fail on `main`; B41 found (the masks file is not checked) and pinned with an xfail test; `make check-moved`: `output_cells()` and `main()` changed |
 
 ## Not now
 
