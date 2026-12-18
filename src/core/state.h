@@ -28,7 +28,6 @@ extern int recalculate_internal;
 /* Shared variables (defined in core/state.c) and the constants they need. */
 #include "core/limits.h"  // max_cells, nucleus_distribution_types, max_time
 #define fret_offset 1000
-extern float cut,cut_high,cut_low;
 // Declare the cell "blob"
 struct blob {
   int index;      //A unique number to label this cell list
