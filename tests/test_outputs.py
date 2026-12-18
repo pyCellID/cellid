@@ -236,24 +236,36 @@ def run_with_blocked_output(run, scene, part):
     return result, blocked
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B40 (docs/behavior.md): when the fourth or the sixth paw_output file "
-    "cannot be opened, the message names the fifth",
-)
 @pytest.mark.parametrize("part", [4, 6])
 def test_paw_output_names_the_file_it_cannot_open(run, scene, part):
     result, blocked = run_with_blocked_output(run, scene, part)
     assert f"Couldn't open file {blocked}\n" in result.log
 
 
+def test_paw_output_that_cannot_be_written_is_an_error(run, scene):
+    """B40: Cell-ID stops with exit code 7, as when the folder of -o is missing."""
+    result, _ = run_with_blocked_output(run, scene, 2)
+    assert result.returncode == 7, result.log
+    assert not (result.workdir / "out_bf_fl_mapping").exists()
+
+
+def test_r_output_that_cannot_be_written_is_an_error(run, scene):
+    """B40, the default format: out_all cannot be opened."""
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl, "out_all/keep": b""}, ["BF.tif"], ["FL.tif"])
+    assert result.returncode == 7, result.log
+    assert "Couldn't open file out_all\n" in result.log
+
+
 @pytest.mark.xfail(
     strict=True,
-    reason="Known bug B40 (docs/behavior.md): when a paw_output file cannot be opened, "
-    "Cell-ID still ends with exit code 0",
+    reason="Known bug B41 (docs/behavior.md): the masks file (-t) is opened without checking, "
+    "so when it cannot be written the masks are lost and Cell-ID ends with exit code 0",
 )
-def test_paw_output_that_cannot_be_written_is_an_error(run, scene):
-    result, _ = run_with_blocked_output(run, scene, 2)
+def test_masks_file_that_cannot_be_written_is_an_error(run, scene):
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl, "out_all_masks.tsv.gz/keep": b""},
+                 ["BF.tif"], ["FL.tif"], extra_args=("-t",))
     assert result.returncode == 7, result.log
 
 

@@ -2230,11 +2230,15 @@ int main(int argc, char *argv[]){
     printf("Output file in PAW format.\n");
     if(output_cells(&cells,&background,&tracked,output_basename,append,time_index)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
+      fflush(stdout);
+      return 7;  // Exit code for problems opening a file (B40).
     }
   } else {
     printf("Output file in R format.\n");
     if(output_cells_single_file(&images,&cells,&background,&tracked,output_basename,append,time_index, out_mask)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);
+      fflush(stdout);
+      return 7;  // Exit code for problems opening a file (B40).
     }
   }
 
