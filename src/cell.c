@@ -423,6 +423,7 @@ int main(int argc, char *argv[]){
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
   struct images images={0};     //Filled by load_global_arrays() (core/images.h)
   struct overlap_map map={NULL,0}; //Marked pixels for overlaps (geometry/geometry.h)
+  int recalculate_internal;     //1: internal_structure() must search again; it sets 0
 
 
   #define n_recomb_cuts_max 100
@@ -2000,18 +2001,18 @@ int main(int argc, char *argv[]){
           recalculate_internal=1; //Always re-do if not using a third image
       }
       if(nuclear_fret_lower==0){
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,0,1); //Use lower part for fret image
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,1); //Use lower part for fret image
       }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,1,1); //Use upper part for fret image
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,1,1); //Use upper part for fret image
       }
     }else{
       //do internal_structure() always using FL image
 
       recalculate_internal=1; //Re-do search for centers
       if (force_nucleus_in_center==1){
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,0,0);
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,0);
       }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,0,1);
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,1);
       }
 
     }

@@ -86,6 +86,8 @@ stopped at the second time point and now give results (B31).
   instead of global variables: no data of the cells is a global variable any more.
 - The threshold cuts of segmentation (`cut`, `cut_high`, `cut_low`) are private to
   `segmentation.c` (`static`).
+- `recalculate_internal` is a local variable of `main()` passed to
+  `internal_structure()`, instead of a global variable.
 
 ### Fixed
 
