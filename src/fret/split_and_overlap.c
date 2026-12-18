@@ -85,9 +85,9 @@ float diff_stat_reg1_reg2(float,float,float,float,float,int *,
  * @param xmax       Its width.
  * @param ymax       Its height.
  * @param split_out  Receives the array, xmax by ymax; NULL on error.
- * @return CELLID_OK; CELLID_ERR_INTERNAL when the middle region is lost
- *         (until 1.6.0, exit code 9).
- * @bug With fewer than 200 rows, it writes outside the array (B34).
+ * @return CELLID_OK; CELLID_ERR_IMAGE when the image has fewer than 200 rows
+ *         (B34: it wrote outside the array); CELLID_ERR_INTERNAL when the
+ *         middle region is lost (until 1.6.0, exit code 9).
  *
  * @ingroup fret
  */
@@ -123,6 +123,12 @@ cellid_status find_split_regions(float *fl, int xmax, int ymax, int **split_out)
   struct contiguous_search *csearch;
   
   *split_out=NULL;
+  //The band between the halves is looked for in the 200 rows around the
+  //middle, so they must exist (B34).
+  if (ymax<200){
+    printf("A FRET split image needs at least 200 rows: it has %i.\n",ymax);
+    return CELLID_ERR_IMAGE;
+  }
   csearch=&csearch_memory;
   xmax_ymax=xmax*ymax;
 

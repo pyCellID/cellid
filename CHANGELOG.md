@@ -110,6 +110,8 @@ stopped at the second time point and now give results (B31).
   (B38); the time of that image is then missing, as for a file without DateTime. Reading
   the exposure no longer writes outside memory when `Exposure: ` is not followed by a space
   (B33). A small memory leak for each image whose tags were read is gone.
+- A FRET split image of fewer than 200 rows stops Cell-ID with exit code 4 and a message,
+  instead of writing outside memory (B34).
 
 ### Added
 

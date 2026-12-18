@@ -8,9 +8,7 @@
  * (Feathers 2004). The tests pin down what the code does today
  * (characterization tests); calculate_split_offset() is not tested yet. The
  * program prints one line per check and exits with 1 if any fails.
- *
- * Not tested because it crashes: find_split_regions() on an image of fewer
- * than 200 rows writes outside its array (B34 in docs/behavior.md).
+
  */
 
 #include <stdio.h>
@@ -69,6 +67,29 @@ static void test_find_split_regions(void)
     check(upper, "find_split_regions", "rows 0 to 139 are the upper half (2)");
     check(band, "find_split_regions", "the dark band is between the halves (0)");
     check(lower, "find_split_regions", "rows 160 to 299 are the lower half (1)");
+    free(split);
+    free(fl);
+}
+
+/* With fewer than 200 rows there is no room for the band the function looks
+ * for around the middle: it wrote outside its array (B34); now it refuses
+ * the image. 200 rows is the smallest it handles. */
+static void test_find_split_regions_small_image(void)
+{
+    int xmax = 50;
+    float *fl = calloc(xmax * 200, sizeof(float));
+    for (int i = 0; i < xmax * 200; i++) {
+        fl[i] = 100.0f;
+    }
+    int *split = NULL;
+    cellid_status status = find_split_regions(fl, xmax, 150, &split);
+    check(status == CELLID_ERR_IMAGE && split == NULL, "find_split_regions_small_image",
+          "150 rows: CELLID_ERR_IMAGE and no array (B34)");
+    status = find_split_regions(fl, xmax, 199, &split);
+    check(status == CELLID_ERR_IMAGE && split == NULL, "find_split_regions_small_image",
+          "199 rows: CELLID_ERR_IMAGE (B34)");
+    status = find_split_regions(fl, xmax, 200, &split);
+    check(status != CELLID_ERR_IMAGE, "find_split_regions_small_image", "200 rows: accepted");
     free(split);
     free(fl);
 }
@@ -148,6 +169,7 @@ static void test_copy_cell_other_cases(void)
 int main(void)
 {
     test_find_split_regions();
+    test_find_split_regions_small_image();
     test_copy_cell();
     test_copy_cell_other_cases();
     printf("%s: %d failed\n", failures ? "FAIL" : "OK", failures);
