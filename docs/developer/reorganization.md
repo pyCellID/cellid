@@ -125,7 +125,7 @@ written to any table (nucleus slots 7–8 and `i_over_u`).
 | Configuration (12) | written by `core` when reading `parameters.txt` | a read-only structure passed by `core` |
 | Current image (8) | pixels, labels, size | an image structure passed as an argument |
 | Cells over time (5) | the history (`cs`) and the background of each time point | private to `tracking`; others read them through functions |
-| Work arrays (4) | overlap comparison | private to `geometry` (first idea; in stage 2 it turned out that six modules read or write `over` directly: `struct overlap_map` passed as an argument in stage 2, hidden behind functions in stage 3) |
+| Work arrays (4) | overlap comparison, scratch | each with its owner (first idea: private to `geometry`; see "Work arrays" in Stage 2) |
 | FRET split (4) | how the two halves overlap | private to `fret`, returned by the function that computes it |
 
 **Parameters and state are separated.** Two values that look like configuration change
@@ -351,6 +351,18 @@ change, not two as first thought:
 | What is left in `core/state.c`, threshold cuts: `cut`, `cut_high` and `cut_low` are used only in `segmentation.c` (`calculate_cut()` writes them, `find_cells()` reads them), so they become `static` there, private to the module, next to `mid`. regions has its own static `cut_high` and `cut_low`, unrelated. `cut` is written and never read: with `-O2` gcc drops it from the program | 1.6.0 | `make check-moved`: all 108 functions the same (the storage of a variable does not change the code that uses it); the same compiler warnings as before |
 | What is left in `core/state.c`, `recalculate_internal`: a flag that `main()` sets to 1 (at the start, for new cells, a new image, no third image) and `internal_structure()` reads and sets back to 0. It becomes a local variable of `main()`, passed as `int *` to `internal_structure()`, its only reader; the global is removed. `main()` sets it before any call, as before | 1.6.0 | the build, with the global removed; `make check-moved`: 106 functions the same; `internal_structure` (two lines read and write `*recalculate_internal`) and `main` (the local and the four calls) changed; the same compiler warnings as before |
 | What is left in `core/state.c`, the cuts of each image: `max_d_over_s_cut` and `max_split_d_over_minor` become local variables of `main()`, next to their `_t0` and `_save` copies, and arguments of `find_cells()` by value. `main()` reads them only while configuring (to print and save them), before any call to `find_cells()`; afterwards it only sets them, for each new bright field, right before calling `find_cells()`. So the 6e30 that `find_cells()` sets for `hexagonal_grid` never reaches `main()`: the line stays as it was and now changes only the function's own copy. No global variable is left that changes during a run | 1.6.0 | the build, with the globals removed; `make check-moved`: 106 functions the same; in the source of `find_cells` only the signature changed; its GIMPLE differs because a global is first copied into a temporary and a parameter is not (`tmp > cut` is then written `cut < tmp`, the same test); `main` changed in its declarations and the call; the same compiler warnings as before |
+| What is left in `core/state.c`, work array and size: `work_array` was one scratch array shared by segmentation (to mark the pixels visited while tracing a contour; cleared before use) and by `calculate_volume()` (each pixel's distance to the boundary, written before read). They shared the memory, never the contents, so each module now has its own, `static` and reserved on first use: about one more int per pixel. The size: the map knows its own (`map->xmax`, `map->ymax`, `map->over_array_max`, set by `load_global_arrays()`; the global `over_array_max` of geometry is removed), and `find_interior_points()`, `calculate_volume()` and `calculate_global_stats_from_interior_and_boundary()` receive `const struct images *`. Only `legacy` reads the global size now (2.0.0); `legacy_map` has size 0, harmless as nothing calls `legacy` | 1.6.0 | the build, with `work_array` and `over_array_max` removed; `make check-moved`: 97 functions the same; the 11 changed are the 8 of geometry and segmentation that use the size or the scratch array, `combine_cells_in_cs_array` (calls `find_interior_points()`), `load_global_arrays` and `main` (the map is now set to zero as a whole: `map = {}`); each changed body line only adds `images->` or `map->`, the rest are the two `static` arrays, their reservation, signatures and calls; the same compiler warnings as before |
+
+**Work arrays.** Arrays as large as an image, used as scratch or as a shared map, each
+with its owner:
+
+- `over` and `overlap_value`, the map of marked pixels: `struct overlap_map` (geometry),
+  passed to the 15 functions of six modules that use it; it knows its own size.
+- `work_array` of segmentation: `static` in `segmentation.c`, for `find_cells()` and
+  `make_boundary_list()` (pixels visited while tracing a contour).
+- `work_array` of geometry: `static` in `geometry.c`, for `calculate_volume()` (distance
+  of each pixel to the boundary).
+- regions has its own arrays and size, `static` in `contiguous.c`.
 
 **Checking a stage-2 change.** A stage-2 change does alter functions (a global read becomes
 `images->...`, a new argument appears), so `make check-moved` reports them as changed: what

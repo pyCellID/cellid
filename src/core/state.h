@@ -114,4 +114,3 @@ extern float *c;   // only get_data_from_text_file() of legacy uses it (2.0.0, M
 extern float *fl;  // only sort_list_by_fl() of legacy reads it (2.0.0, M16)
 extern int xmax,ymax;
 extern int xmax_ymax;
-extern int *work_array;

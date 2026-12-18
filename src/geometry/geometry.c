@@ -92,7 +92,9 @@ double *sin_theta=NULL;
 float centroid_x,centroid_y;
 double *gaussian_integral=NULL;
 int gaussian_integral_nbins=5000;
-int over_array_max=0;
+//Scratch array of calculate_volume(), one int per pixel, reserved on first
+//use. Private: segmentation has its own (formerly one global work_array).
+static int *work_array=NULL;
 struct point_mem *mem_blocks[n_mem_blocks];
 struct point_mem *pmem_cur=NULL;
 struct point_mem *pmem_start=NULL;
@@ -121,7 +123,7 @@ double max_gaussian_integral=5.0;
  *
  * @ingroup geometry
  */
-void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,struct found_cells *cells){
+void calculate_global_stats_from_interior_and_boundary(const struct images *images,struct cell_shape *shape,struct found_cells *cells){
 
   int i,j;
   float r_save[n_points_r_vs_theta];
@@ -172,7 +174,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,
     point_list_free(cells->boundary_phalfminor[i]);
 
     cells->boundary_p1[i]=boundary_from_r_vs_theta();
-    cells->interior_p1[i]=find_interior_points(cells->boundary_p1[i]);
+    cells->interior_p1[i]=find_interior_points(images,cells->boundary_p1[i]);
 
     //Minus 1
     for(j=0;j<n_points_r_vs_theta;j++){
@@ -180,7 +182,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
     cells->boundary_m1[i]=boundary_from_r_vs_theta();
-    cells->interior_m1[i]=find_interior_points(cells->boundary_m1[i]);
+    cells->interior_m1[i]=find_interior_points(images,cells->boundary_m1[i]);
 
     //Minus 2
     for(j=0;j<n_points_r_vs_theta;j++){
@@ -188,7 +190,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
     cells->boundary_m2[i]=boundary_from_r_vs_theta();
-    cells->interior_m2[i]=find_interior_points(cells->boundary_m2[i]);
+    cells->interior_m2[i]=find_interior_points(images,cells->boundary_m2[i]);
 
     //Minus 3
     for(j=0;j<n_points_r_vs_theta;j++){
@@ -196,10 +198,10 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
     cells->boundary_m3[i]=boundary_from_r_vs_theta();
-    cells->interior_m3[i]=find_interior_points(cells->boundary_m3[i]);
+    cells->interior_m3[i]=find_interior_points(images,cells->boundary_m3[i]);
 
     //Calculate volume and some other parameters
-    calculate_volume(cells->interior[i],cells->boundary[i],
+    calculate_volume(images,cells->interior[i],cells->boundary[i],
 		     (shape->vol_sphere+i),
 		     (shape->vol_cone+i),
 		     (shape->vol_eff_1+i),
@@ -210,7 +212,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,
 		     (shape->vol_eff_6+i)
 		     );
     //Re-calculate volume at r+1 to get surface area
-    calculate_volume(cells->interior_p1[i],cells->boundary_p1[i],
+    calculate_volume(images,cells->interior_p1[i],cells->boundary_p1[i],
 		     (shape->surface_area+i),
 		     &tmp,
 		     &tmp,
@@ -291,7 +293,7 @@ void calculate_global_stats_from_interior_and_boundary(struct cell_shape *shape,
  *
  * @ingroup geometry
  */
-struct point *find_interior_points(struct point *begin){
+struct point *find_interior_points(const struct images *images,struct point *begin){
   //begin points to a linked list of points.  Here we find all the
   //points interior to the polygon that's formed by connecting all the
   //points pointed to by begin.  Create a linked list of interior points.
@@ -317,7 +319,7 @@ struct point *find_interior_points(struct point *begin){
   float xmax_use; //=5000.0;
   //Make bigger than xmax and make negative smaller than any point.
   //(Note that points can go off the screen because of fret offsets)
-  xmax_use=xmax+10;
+  xmax_use=images->xmax+10;
   xmin_use=-10;
 
   if(begin==NULL){
@@ -335,7 +337,7 @@ struct point *find_interior_points(struct point *begin){
   r->next=NULL; //In case want to break out from error in middle
 
   //Find min and max value of j in the point list
-  jmin=ymax;
+  jmin=images->ymax;
   jmax=0;
   for(p0=begin;p0!=NULL;p0=p0->next){
     if((p0->j)<jmin) jmin=p0->j;
@@ -556,15 +558,15 @@ void update_overlap_value(struct overlap_map *map){
   //This way 0 can be used to consistently elsewhere to mark bad points
   //or some such thing.
   if(map->over==NULL){
-    map->over=(unsigned char *)malloc(over_array_max*sizeof(unsigned char));
+    map->over=(unsigned char *)malloc(map->over_array_max*sizeof(unsigned char));
     map->overlap_value=1;
-    for(u=0;u<over_array_max;u++) map->over[u]=map->overlap_value;
+    for(u=0;u<map->over_array_max;u++) map->over[u]=map->overlap_value;
   }
 
   map->overlap_value++;
   if (map->overlap_value>overlap_value_max){
     map->overlap_value=2;
-    for(u=0;u<over_array_max;u++) map->over[u]=1; //Reset array
+    for(u=0;u<map->over_array_max;u++) map->over[u]=1; //Reset array
 
   }
   return;
@@ -587,8 +589,8 @@ void fill_overlap_array_with_point_list(struct overlap_map *map,struct point *be
   while(r!=NULL){
     ix=(r->i);
     iy=(r->j);
-    if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-      u=(iy*xmax+ix);
+    if ((ix>=0)&&(ix<map->xmax)&&(iy>=0)&&(iy<map->ymax)){
+      u=(iy*map->xmax+ix);
       map->over[u]=map->overlap_value;
     }else{
       //printf("u too high!!!! (%i,%i).\n",r->i,r->j);
@@ -618,8 +620,8 @@ void fill_overlap_array_with_point_list_offset(struct overlap_map *map,struct po
   while(r!=NULL){
     ix=(r->i)+offx;
     iy=(r->j)+offy;
-    if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-      u=(iy*xmax+ix);
+    if ((ix>=0)&&(ix<map->xmax)&&(iy>=0)&&(iy<map->ymax)){
+      u=(iy*map->xmax+ix);
       map->over[u]=map->overlap_value;
     }else{
       //printf("u too high!!!! (%i,%i).\n",r->i,r->j);
@@ -655,8 +657,8 @@ int overlap(const struct overlap_map *map,struct point *begin, int offset_i, int
   while(r!=NULL){
     ix=(r->i)+offset_i;
     iy=(r->j)+offset_j;
-    if ((ix>=0)&&(ix<xmax)&&(iy>=0)&&(iy<ymax)){
-      u=iy*xmax+ix;
+    if ((ix>=0)&&(ix<map->xmax)&&(iy>=0)&&(iy<map->ymax)){
+      u=iy*map->xmax+ix;
       if(map->over[u]==map->overlap_value) n++;
     }else{
       //Can happen without an error if the offsets aren't 0
@@ -1038,7 +1040,7 @@ struct point *boundary_from_r_vs_theta(void){
  *
  * @ingroup geometry
  */
-int calculate_volume(struct point *p_interior,
+int calculate_volume(const struct images *images,struct point *p_interior,
 		     struct point *p_boundary,
 		     float *v_sphere_out,
 		     float *v_cone_out,
@@ -1094,23 +1096,26 @@ int calculate_volume(struct point *p_interior,
 
   //During loop over interior, keep track of min and max of {ix,iy} so
   //can make another array to keep track of heights.
-  ix_min=2*xmax;
-  iy_min=2*ymax;
-  ix_max=-xmax;
-  iy_max=-ymax;
+  if (work_array==NULL){
+    work_array=(int *)malloc(images->xmax_ymax*sizeof(int));
+  }
+  ix_min=2*images->xmax;
+  iy_min=2*images->ymax;
+  ix_max=-images->xmax;
+  iy_max=-images->ymax;
 
   v_cone=0.0;
-  dist_min2_start=xmax_ymax;
+  dist_min2_start=images->xmax_ymax;
   for(p1=p_interior;p1!=NULL;p1=p1->next){
     ix=(p1->i);
     iy=(p1->j);
-    if ((ix<0)||(iy<0)||(ix>=xmax)||(iy>=ymax)) continue;
+    if ((ix<0)||(iy<0)||(ix>=images->xmax)||(iy>=images->ymax)) continue;
     if (ix<ix_min)ix_min=ix;
     if (iy<iy_min)iy_min=iy;
     if (ix>ix_max)ix_max=ix;
     if (iy>iy_max)iy_max=iy;
 
-    u=(iy*xmax+ix);
+    u=(iy*images->xmax+ix);
     //Loop over boundary points to find minimum distance to this point
     dist_min2=dist_min2_start;
     for(p2=p_boundary;p2!=NULL;p2=p2->next){
@@ -1140,9 +1145,9 @@ int calculate_volume(struct point *p_interior,
   for(p1=p_interior;p1!=NULL;p1=p1->next){
     ix=(p1->i);
     iy=(p1->j);
-    if ((ix<0)||(iy<0)||(ix>=xmax)||(iy>=ymax)) continue;
+    if ((ix<0)||(iy<0)||(ix>=images->xmax)||(iy>=images->ymax)) continue;
     uh=(iy-iy_min)*xmax_cell+(ix-ix_min);
-    u=iy*xmax+ix;
+    u=iy*images->xmax+ix;
     ht=(float)sqrt((double)work_array[u])+1.0; //Add 1.0 so boundaries aren't 0
     height0[uh]=(ht*ht); //Squared again
 
@@ -1163,7 +1168,7 @@ int calculate_volume(struct point *p_interior,
   for(p1=p_interior;p1!=NULL;p1=p1->next){
     ix=(p1->i);
     iy=(p1->j);
-    if ((ix<0)||(iy<0)||(ix>=xmax)||(iy>=ymax)) continue;
+    if ((ix<0)||(iy<0)||(ix>=images->xmax)||(iy>=images->ymax)) continue;
     uh=(iy-iy_min)*xmax_cell+(ix-ix_min);
     ht_max=-1.0;
     for(p2=p_interior;p2!=NULL;p2=p2->next){
@@ -1191,7 +1196,7 @@ int calculate_volume(struct point *p_interior,
   for(p1=p_interior;p1!=NULL;p1=p1->next){
     ix=(p1->i);
     iy=(p1->j);
-    if ((ix<0)||(iy<0)||(ix>=xmax)||(iy>=ymax)) continue;
+    if ((ix<0)||(iy<0)||(ix>=images->xmax)||(iy>=images->ymax)) continue;
     uh=(iy-iy_min)*xmax_cell+(ix-ix_min);
     ht=height[uh];
     v_sphere+=ht;
