@@ -307,6 +307,34 @@ static void test_unsupported_images(void)
           "tiled: NULL (B37)");
 }
 
+/* A file with a TIFF header whose first tag directory (at byte 8) has no
+ * tags and points to next_directory (0: none). */
+static void write_directory_tif(const char *file, unsigned int next_directory)
+{
+    unsigned char bytes[14] = {'I', 'I', 42, 0, 8, 0, 0, 0, 0, 0};
+    for (int k = 0; k < 4; k++) {
+        bytes[10 + k] = (next_directory >> (8 * k)) & 0xff;
+    }
+    FILE *fp = fopen(file, "wb");
+    fwrite(bytes, 1, sizeof(bytes), fp);
+    fclose(fp);
+}
+
+/* read_tags(), the TIFF tag reader of get_date_and_time(), on damaged files:
+ * a directory without tags made it dereference NULL (B38), and a directory
+ * that points to itself made it loop for ever (B38). Both give 0, no time. */
+static void test_damaged_tag_directories(void)
+{
+    int d, t;
+    float x, y;
+    write_directory_tif("empty_directory.tif", 0);
+    check(get_date_and_time("empty_directory.tif", &d, &t, &x, &y) == 0, "damaged_tag_directories",
+          "a directory without tags: 0 (B38)");
+    write_directory_tif("cycle.tif", 8);
+    check(get_date_and_time("cycle.tif", &d, &t, &x, &y) == 0, "damaged_tag_directories",
+          "a directory that points to itself: 0 (B38)");
+}
+
 /* get_exposure() looks for the text "Exposure: " anywhere in the file and
  * reads the number after it; without it, -999 (C04). */
 static void test_exposure(void)
@@ -316,6 +344,9 @@ static void test_exposure(void)
     write_text("exposure.txt", "no exposure here\n");
     check(get_exposure("exposure.txt") == -999.0f, "exposure", "not found: -999");
     check(get_exposure("missing.txt") == -999.0f, "exposure", "no file: -999");
+    write_text("exposure.txt", "Exposure: 250");
+    check(get_exposure("exposure.txt") == 250.0f, "exposure",
+          "Exposure: 250 at the end of the file is 250 (B33)");
 }
 
 int main(void)
@@ -330,6 +361,7 @@ int main(void)
     test_labels_with_masks();
     test_unreadable_and_unwritable();
     test_unsupported_images();
+    test_damaged_tag_directories();
     test_exposure();
     printf("%s: %d failed\n", failures ? "FAIL" : "OK", failures);
     return failures ? 1 : 0;

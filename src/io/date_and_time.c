@@ -103,6 +103,8 @@ struct tag_list {
 };
 
 struct tag_list *read_tags(FILE *);
+static void free_tag_list(struct tag_list *);
+
 
 //Below are used to read characters into bytes and integers,
 //defined just before reading in tags
@@ -331,14 +333,7 @@ int get_date_and_time(char *name, int *d, int *t,
   
   fclose(fp);
   //Free tags linked list
-  if ((tags->next)==NULL){
-    free(tags);
-  }else{
-    for(tg=(tags->next);(tg->next)!=NULL;tg=tg->next){
-      free(tg->prev);
-    }
-    free(tg);
-  }
+  free_tag_list(tags);
 
   return good; //Done
 }
@@ -464,10 +459,27 @@ void Int_To_Hours_Minutes_Seconds(unsigned int t,
 
 /*****************************************************************/
 /**
+ * @brief Frees a list of tags read by read_tags(), from any of its elements.
+ *
+ * @ingroup io
+ */
+static void free_tag_list(struct tag_list *tags){
+  struct tag_list *next;
+  if (tags==NULL) return;
+  while ((tags->prev)!=NULL) tags=(tags->prev);
+  while (tags!=NULL){
+    next=tags->next;
+    free(tags);
+    tags=next;
+  }
+}
+
+/*****************************************************************/
+/**
  * @brief Reads all the tags of a TIFF file.
  *
  * Detects the byte order of the computer and of the file, and reads every tag
- * of the first image directory, including MetaMorph's private tags used by
+ * of every image directory, including MetaMorph's private tags used by
  * get_date_and_time().
  *
  * @ingroup io
@@ -484,6 +496,11 @@ struct tag_list *read_tags(FILE *fp){
 
   struct tag_list *tags=NULL;
   struct tag_list *cur;
+
+  //To stop at a directory that comes again (B38): one directory is kept and
+  //replaced after 1, 2, 4, 8... steps; in a loop it is met again (Brent 1980).
+  unsigned int kept_IFD=0;
+  int steps=0,power=1;
 
   int little_big_endian=0;
   int flip_endian=0;
@@ -544,6 +561,10 @@ struct tag_list *read_tags(FILE *fp){
 
   //Start the list
   tags=(struct tag_list *)malloc(sizeof(struct tag_list));
+  if (tags==NULL){
+    printf("Not enough memory to read the TIFF tags.\n");
+    return NULL;
+  }
   tags->next=NULL;
   tags->prev=NULL;
   tags->tag=0;
@@ -556,11 +577,24 @@ struct tag_list *read_tags(FILE *fp){
   IFD=four_bytes;
   while(IFD!=0){
 
+    //A damaged file can point back to a directory already read (B38)
+    if (IFD==kept_IFD){
+      printf("TIFF tag directories in a loop.\n");
+      free_tag_list(tags);
+      return NULL;
+    }
+    if (++steps==power){
+      kept_IFD=IFD;
+      power*=2;
+      steps=0;
+    }
+
     if ((error=fseek(fp,IFD,SEEK_SET))!=0){
       //SEEK_SET means offset is relative to start of file
       //SEEK_CUR would mean relative to current position
       //SEEK_END would mean relative to the end of the file
       printf("Error finding next IFD: %i\n",error);
+      free_tag_list(tags);
       return NULL;
     }
 
@@ -570,6 +604,11 @@ struct tag_list *read_tags(FILE *fp){
     for (i=0;i<n_entries;i++){
       //Make a new tag structure
       cur=(struct tag_list *)malloc(sizeof(struct tag_list));
+      if (cur==NULL){
+        printf("Not enough memory to read the TIFF tags.\n");
+        free_tag_list(tags);
+        return NULL;
+      }
       (*t1)=fgetc(fp);(*t2)=fgetc(fp);
       (cur->tag)=two_bytes;
 
@@ -613,6 +652,11 @@ struct tag_list *read_tags(FILE *fp){
   //Finally, remove the first element (which is just a marker) from
   //the list and return the start of the list.
   while ((tags->prev)!=NULL) tags=(tags->prev);
+
+  if ((tags->next)==NULL){ //No tags at all: only the marker (B38)
+    free(tags);
+    return NULL;
+  }
 
   if (tags!=NULL){
     tags=(tags->next);
@@ -675,7 +719,7 @@ float get_exposure(char *name){
 	c=(unsigned char)fc;
 	line[i]=c;
 	i++;
-      } while (c!=' ');
+      } while ((c!=' ')&&(fc!=EOF)&&(i<(int)sizeof(line))); //B33: end of file or of line
       line[i-1]='\0'; //Replace final ' ' with '\0'
       sscanf(line,"%e",&time);
       break;

@@ -105,6 +105,11 @@ stopped at the second time point and now give results (B31).
   more than one sample per pixel (a 16-bit RGB image wrote outside memory, an 8-bit one
   gave mixed rows, B35), more pixels than an `int` counts (B36) and tiled images (read as
   uninitialized memory, B37). The TIFF reader checks its memory reservations.
+- Damaged TIFF files no longer stop Cell-ID when pairing by time: a tag directory without
+  tags made it crash and one pointing back to an earlier directory made it loop for ever
+  (B38); the time of that image is then missing, as for a file without DateTime. Reading
+  the exposure no longer writes outside memory when `Exposure: ` is not followed by a space
+  (B33). A small memory leak for each image whose tags were read is gone.
 
 ### Added
 
