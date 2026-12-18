@@ -227,6 +227,36 @@ def test_paw_output_replaces_the_r_table(run, scene):
     assert not result.out_all.read_text().lstrip().startswith("cellID")
 
 
+def run_with_blocked_output(run, scene, part):
+    """A directory with the name of a paw_output file makes fopen() fail on it."""
+    bf, fl = scene
+    blocked = f"out_all_part{part}"
+    result = run({"BF.tif": bf, "FL.tif": fl, f"{blocked}/keep": b""}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, paw_output=True))
+    return result, blocked
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B40 (docs/behavior.md): when the fourth or the sixth paw_output file "
+    "cannot be opened, the message names the fifth",
+)
+@pytest.mark.parametrize("part", [4, 6])
+def test_paw_output_names_the_file_it_cannot_open(run, scene, part):
+    result, blocked = run_with_blocked_output(run, scene, part)
+    assert f"Couldn't open file {blocked}\n" in result.log
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B40 (docs/behavior.md): when a paw_output file cannot be opened, "
+    "Cell-ID still ends with exit code 0",
+)
+def test_paw_output_that_cannot_be_written_is_an_error(run, scene):
+    result, _ = run_with_blocked_output(run, scene, 2)
+    assert result.returncode == 7, result.log
+
+
 @pytest.mark.xfail(
     strict=True,
     reason="Known bug B28 (docs/behavior.md): output_individual_cells writes to cells/ + the "

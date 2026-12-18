@@ -386,7 +386,7 @@ data with two channels per bright field, and a FRET split image with two channel
 | Kind | Warnings | Where | Class |
 |------|---------:|-------|-------|
 | `malloc` not checked (possibly-NULL use) | 28 | all modules (output 2) | robustness: Cell-ID would crash only when memory runs out |
-| Files and memory not freed on an error return | 32 | output 30, `fl_dist.c` 2 | robustness: Cell-ID ends soon after (B40 for the message) |
+| Files and memory not freed on an error return | 32 | output 30, `fl_dist.c` 2 | robustness: Cell-ID ends soon after; but see B40 |
 | Uninitialized value | 14 | below | 12 false alarms, 2 robustness |
 
 The uninitialized values, one by one:
