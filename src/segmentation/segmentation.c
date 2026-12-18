@@ -192,6 +192,9 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  * depend on internal details (C16).
  *
  * @param parameters The parameters (read only, core/parameters.h).
+ * @param max_d_over_s_cut Cut of this image (main() picks the _t0 value for
+ *        the first one); a copy: hexagonal_grid sets it to 6e30 here only.
+ * @param max_split_d_over_minor Cut of this image, chosen the same way.
  * @param boundary_out Receives the array of contours (linked lists of points).
  * @param interior_out Receives the array of interiors.
  * @return Number of cells found.
@@ -202,7 +205,7 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  *
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,struct point ***boundary_out,struct point ***interior_out){
+int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
 

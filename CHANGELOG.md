@@ -88,6 +88,8 @@ stopped at the second time point and now give results (B31).
   `segmentation.c` (`static`).
 - `recalculate_internal` is a local variable of `main()` passed to
   `internal_structure()`, instead of a global variable.
+- The split cuts of each image (`max_d_over_s_cut`, `max_split_d_over_minor`) are local
+  variables of `main()` passed to `find_cells()` by value, instead of global variables.
 
 ### Fixed
 
