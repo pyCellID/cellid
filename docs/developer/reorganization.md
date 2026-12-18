@@ -408,6 +408,24 @@ clean under AddressSanitizer, so the `strcpy()` and `strcat()` of `main()` and `
 stay within their buffers. LeakSanitizer reports about 390 KB not freed at the end of a
 run: memory the system takes back when Cell-ID ends.
 
+**The `exit(9)` that remain.** M18 gave internal errors exit code 9; since 1.6.0 the
+functions of `fret` return `CELLID_ERR_INTERNAL` instead. The `exit(9)` of
+`point_malloc()` was unreachable: it sat after a `return`, in the old pool of points that
+Cell-ID stopped using long ago (the pool stays in the history of git), and it is gone. The
+other eight check states that valid inputs cannot reach. Returning a status from them means
+changing the long functions on the way up, so they wait for stage 3:
+
+| Where | Checks | Way up to `main()` |
+|-------|--------|--------------------|
+| `segmentation.c`, `copy_cell_or_exit()` | a contour copy failed (`fret`) | `find_cells()` |
+| `segmentation.c`, `find_cells()` | `fret_labels` not calculated | itself |
+| `segmentation.c`, `calculate_cut()` | `fret_labels` not calculated | `find_cells()` |
+| `fl_dist.c`, `maximum_pixels_within_fixed_radius()` | no work array (memory ran out) | `internal_structure()` |
+| `fl_dist.c`, `find_vacuole()` | no work array (memory ran out) | `calculate_fluorescence_with_r_info()` |
+| `tracking.c`, `update_list_of_found_cells()` | a FRET cell not marked as original or copy | itself |
+| `measurements.c`, `background_level()` | `fret_labels` not calculated | direct |
+| `core/state.c`, `load_global_arrays()` | an unknown array type (a constant in each call) | direct, 17 calls |
+
 **Work arrays.** Arrays as large as an image, used as scratch or as a shared map, each
 with its owner:
 

@@ -677,63 +677,12 @@ int overlap(const struct overlap_map *map,struct point *begin, int offset_i, int
  * @ingroup geometry
  */
 struct point *point_malloc(void){
-  //My own allocation system to keep things fast since I think I call
-  //malloc a lot otherwise.
-
-  //We need one more sizeof(struct point) bit of memory.  Next free
-  //location in the point_mem array is pointed at by pmem_cur.
   struct point *p;
-  struct point_mem *ptmp;
-  int i;
-  int j;
 
   //This system assumed that you would de-allocate points in reverse order
   //of their allocation, but I don't think that's really true anymore.
   //So just do malloc() and free().
   p=(struct point *)malloc(sizeof(struct point));
-  return p;
-
-
-  if(pmem_start==NULL){ //first time through
-    pmem_start=(struct point_mem *)malloc(sizeof(struct point_mem));
-    pmem_start->next=NULL;
-    pmem_cur=pmem_start;
-    i=(intptr_t)pmem_start;
-    j=(intptr_t)(&(pmem_start->p)); //Make sure these are the same, otherwise
-    //need to calculate an offset for point_free().
-    if(i!=j){
-      printf("Need to introduce an offset into point_free() to since\n");
-      printf("the structure and the memory-unit holding the structure\n");
-      printf("have different addresses (%i != %i) in point_malloc().\n",i,j);
-      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
-    }
-  }
-
-  if(pmem_cur->next==NULL){  //Allocate new block of memory
-    ptmp=(struct point_mem *)malloc((mem_size)*sizeof(struct point_mem));
-
-    //Set up the list
-    for (i=0;i<mem_size-1;i++){
-      ptmp[i].next=(ptmp+i+1);
-    }
-    ptmp[mem_size-1].next=NULL; //Last in list
-
-    pmem_cur->next=ptmp;
-
-    if(next_block>=n_mem_blocks){
-      printf("Giant memory leak!  Giving up keeping track of large");
-      printf("blocks of memory!");
-      next_block=0; //start over
-    }
-
-    mem_blocks[next_block]=pmem_cur; //Save all the allocated blocks so can
-    //delete completely later.
-    next_block++;  //Location to put next large block of memory
-  }
-
-  p=&(pmem_cur->p); //Address of "struct point" in the structure
-  pmem_cur=pmem_cur->next;
-
   return p;
 }
 
