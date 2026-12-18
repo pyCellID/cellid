@@ -66,6 +66,7 @@ End-copyright-notice-for-Libtiff
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <limits.h>
 #include <tiffio.h>
 #include <time.h>
 #include "io.h"
@@ -90,7 +91,9 @@ End-copyright-notice-for-Libtiff
  * @param dark          Image to subtract, or NULL.
  * @param xmax_address  Receives the width.
  * @param ymax_address  Receives the height.
- * @return The image, x varying fastest; NULL if the file cannot be read.
+ * @return The image, x varying fastest; NULL if the file cannot be read, if
+ *         it is not supported (more than one sample per pixel, tiles, more
+ *         pixels than an int counts: B35 to B37) or if memory runs out.
  *
  * @ingroup io
  */
@@ -104,7 +107,7 @@ float *get_data_from_tif_file(char *file,
 
   tdata_t buf;
   uint32_t image_width,image_length,row,rowsperstrip;
-  uint16_t planarconfig,bitspersample;
+  uint16_t planarconfig,bitspersample,samplesperpixel;
   uint16_t photometric; //whether black or white is high
 
   int scanline_size;
@@ -158,6 +161,29 @@ float *get_data_from_tif_file(char *file,
     //printf("Image Width and length in pixels = %i, %i\n",
     //     image_width,image_length);
 
+    //Only grey-level images in strips (not tiles), with a number of pixels
+    //an int can count (B35, B36, B37): checked before any size is computed
+    //or memory reserved.
+    if(TIFFIsTiled(tif)){
+      printf("Cell-ID reads images in strips only: %s is tiled.\n",file);
+      TIFFClose(tif);
+      return NULL;
+    }
+    TIFFGetFieldDefaulted(tif,TIFFTAG_SAMPLESPERPIXEL, &samplesperpixel);
+    if(samplesperpixel!=1){
+      printf("Cell-ID reads grey-level images only: %s has %i samples per pixel.\n",
+             file,samplesperpixel);
+      TIFFClose(tif);
+      return NULL;
+    }
+    if((image_width==0)||(image_length==0)||
+       ((uint64_t)image_width*image_length>INT_MAX)){
+      printf("Image size %ux%u of %s is not supported.\n",
+             image_width,image_length,file);
+      TIFFClose(tif);
+      return NULL;
+    }
+
     xmax=image_width;
     ymax=image_length;
     *xmax_address=xmax;
@@ -166,6 +192,11 @@ float *get_data_from_tif_file(char *file,
     xmax_ymax=xmax*ymax;
     //Will put data in *image_data
     image_data=(float *)malloc(xmax_ymax*sizeof(float));
+    if(image_data==NULL){
+      printf("Not enough memory to read %s.\n",file);
+      TIFFClose(tif);
+      return NULL;
+    }
 
     TIFFGetField(tif,TIFFTAG_PLANARCONFIG, &planarconfig);
     //Don't really know what this is, but need it for writing TIFF below
@@ -175,6 +206,8 @@ float *get_data_from_tif_file(char *file,
     //printf("Bits per pixel = %i\n",bitspersample);
     if((bitspersample!=8)&&(bitspersample!=16)){
       printf("Unknown bits per pixel size: %i.\n",bitspersample);
+      free(image_data);
+      TIFFClose(tif);
       return NULL;
     }
 
@@ -188,20 +221,50 @@ float *get_data_from_tif_file(char *file,
     //Allocate space for reading 16-bit data or 8-bit data
     if(bitspersample==16){
       data_16=(unsigned short *)malloc(xmax_ymax*sizeof(unsigned short));
+      if((buf==NULL)||(data_16==NULL)){
+        printf("Not enough memory to read %s.\n",file);
+        free(data_16);
+        _TIFFfree(buf);
+        free(image_data);
+        TIFFClose(tif);
+        return NULL;
+      }
       tmp_p=data_16;
 
       for(row=0;row<image_length;row++){
-  TIFFReadScanline(tif,buf,row,1);
+  if(TIFFReadScanline(tif,buf,row,1)<0){
+    printf("Can't read row %u of %s.\n",row,file);
+    free(data_16);
+    _TIFFfree(buf);
+    free(image_data);
+    TIFFClose(tif);
+    return NULL;
+  }
   memcpy(tmp_p,buf,scanline_size);
   tmp_p+=xmax;
       }
 
     }else{
       data_8=(unsigned char *)malloc(xmax_ymax*sizeof(unsigned short));
+      if((buf==NULL)||(data_8==NULL)){
+        printf("Not enough memory to read %s.\n",file);
+        free(data_8);
+        _TIFFfree(buf);
+        free(image_data);
+        TIFFClose(tif);
+        return NULL;
+      }
       tmp_p8=data_8;
 
       for(row=0;row<image_length;row++){
-  TIFFReadScanline(tif,buf,row,1);
+  if(TIFFReadScanline(tif,buf,row,1)<0){
+    printf("Can't read row %u of %s.\n",row,file);
+    free(data_8);
+    _TIFFfree(buf);
+    free(image_data);
+    TIFFClose(tif);
+    return NULL;
+  }
   memcpy(tmp_p8,buf,scanline_size);
   tmp_p8+=xmax;
       }
