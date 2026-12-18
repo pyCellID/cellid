@@ -101,6 +101,10 @@ stopped at the second time point and now give results (B31).
   compared the cells with their copies in the other half (numbered from 1000). The copies
   are skipped again, as in the original code; the cells keep their numbers over time
   (B31).
+- Images Cell-ID cannot read are refused with exit code 4 instead of being read wrongly:
+  more than one sample per pixel (a 16-bit RGB image wrote outside memory, an 8-bit one
+  gave mixed rows, B35), more pixels than an `int` counts (B36) and tiled images (read as
+  uninitialized memory, B37). The TIFF reader checks its memory reservations.
 
 ### Added
 

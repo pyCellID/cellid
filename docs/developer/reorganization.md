@@ -353,6 +353,19 @@ change, not two as first thought:
 | What is left in `core/state.c`, the cuts of each image: `max_d_over_s_cut` and `max_split_d_over_minor` become local variables of `main()`, next to their `_t0` and `_save` copies, and arguments of `find_cells()` by value. `main()` reads them only while configuring (to print and save them), before any call to `find_cells()`; afterwards it only sets them, for each new bright field, right before calling `find_cells()`. So the 6e30 that `find_cells()` sets for `hexagonal_grid` never reaches `main()`: the line stays as it was and now changes only the function's own copy. No global variable is left that changes during a run | 1.6.0 | the build, with the globals removed; `make check-moved`: 106 functions the same; in the source of `find_cells` only the signature changed; its GIMPLE differs because a global is first copied into a temporary and a parameter is not (`tmp > cut` is then written `cut < tmp`, the same test); `main` changed in its declarations and the call; the same compiler warnings as before |
 | What is left in `core/state.c`, work array and size: `work_array` was one scratch array shared by segmentation (to mark the pixels visited while tracing a contour; cleared before use) and by `calculate_volume()` (each pixel's distance to the boundary, written before read). They shared the memory, never the contents, so each module now has its own, `static` and reserved on first use: about one more int per pixel. The size: the map knows its own (`map->xmax`, `map->ymax`, `map->over_array_max`, set by `load_global_arrays()`; the global `over_array_max` of geometry is removed), and `find_interior_points()`, `calculate_volume()` and `calculate_global_stats_from_interior_and_boundary()` receive `const struct images *`. Only `legacy` reads the global size now (2.0.0); `legacy_map` has size 0, harmless as nothing calls `legacy` | 1.6.0 | the build, with `work_array` and `over_array_max` removed; `make check-moved`: 97 functions the same; the 11 changed are the 8 of geometry and segmentation that use the size or the scratch array, `combine_cells_in_cs_array` (calls `find_interior_points()`), `load_global_arrays` and `main` (the map is now set to zero as a whole: `map = {}`); each changed body line only adds `images->` or `map->`, the rest are the two `static` arrays, their reservation, signatures and calls; the same compiler warnings as before |
 
+**Security review of `io`.** Found and fixed in `get_data_from_tif_file()`, with tests in
+`tests/c/test_io.c`: B35 (more than one sample per pixel), B36 (more pixels than an `int`
+counts), B37 (tiled images); its reservations are now checked, and it frees what it
+reserved and closes the file on every error. What remains, reviewed:
+
+- `gcc -fanalyzer` reports 6 uses of uninitialized `data_16` and `data_8`: a false alarm.
+  The analyzer assumes the block `if(tif)` may be skipped, but `tif` was already checked
+  (the function returns when `TIFFOpen()` fails).
+- A strip shorter than its header says: libtiff warns (*"Bogus StripByteCounts"*) and reads
+  the bytes that follow in the file, so the image is garbage; Cell-ID silences libtiff's
+  warnings while opening the file, so the user does not see it. Left as it is, noted.
+- `date_and_time.c` (B33, and its own TIFF parser, `read_tags()`) is the next PR.
+
 **Work arrays.** Arrays as large as an image, used as scratch or as a shared map, each
 with its owner:
 

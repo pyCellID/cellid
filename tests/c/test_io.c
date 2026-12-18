@@ -232,6 +232,81 @@ static void test_unreadable_and_unwritable(void)
           "unreadable_and_unwritable", "writing to a folder: 0 (B29)");
 }
 
+/* A TIFF of 4x3 pixels with three samples per pixel (RGB), 8 or 16 bits. */
+static void write_rgb_tif(const char *file, int bits)
+{
+    unsigned char row[4 * 3 * 2];
+    memset(row, 7, sizeof(row));
+    TIFF *tif = TIFFOpen(file, "w");
+    TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, 4);
+    TIFFSetField(tif, TIFFTAG_IMAGELENGTH, 3);
+    TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, bits);
+    TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, 3);
+    TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
+    TIFFSetField(tif, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
+    for (int r = 0; r < 3; r++) {
+        TIFFWriteScanline(tif, row, r, 0);
+    }
+    TIFFClose(tif);
+}
+
+/* A TIFF whose header declares width x height pixels; only the first row
+ * is written. */
+static void write_header_tif(const char *file, unsigned int width, unsigned int height)
+{
+    unsigned char *row = calloc(width, 1);
+    TIFF *tif = TIFFOpen(file, "w");
+    TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, width);
+    TIFFSetField(tif, TIFFTAG_IMAGELENGTH, height);
+    TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
+    TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+    TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, height);
+    TIFFWriteScanline(tif, row, 0, 0);
+    TIFFClose(tif);
+    free(row);
+}
+
+/* A tiled TIFF of 32x32 pixels, all 9. */
+static void write_tiled_tif(const char *file)
+{
+    unsigned char tile[16 * 16];
+    memset(tile, 9, sizeof(tile));
+    TIFF *tif = TIFFOpen(file, "w");
+    TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, 32);
+    TIFFSetField(tif, TIFFTAG_IMAGELENGTH, 32);
+    TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE, 8);
+    TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+    TIFFSetField(tif, TIFFTAG_TILEWIDTH, 16);
+    TIFFSetField(tif, TIFFTAG_TILELENGTH, 16);
+    for (int y = 0; y < 32; y += 16) {
+        for (int x = 0; x < 32; x += 16) {
+            TIFFWriteTile(tif, tile, x, y, 0, 0);
+        }
+    }
+    TIFFClose(tif);
+}
+
+/* Images Cell-ID cannot read are refused, not read past their memory or
+ * read as garbage: more than one sample per pixel (B35: a 16-bit RGB image
+ * wrote outside the array), more pixels than an int counts (B36: 70000 x
+ * 70000 overflowed xmax*ymax) and tiles (B37: the pixels were never read). */
+static void test_unsupported_images(void)
+{
+    int xmax, ymax;
+    write_rgb_tif("rgb16.tif", 16);
+    check(get_data_from_tif_file("rgb16.tif", 0, NULL, &xmax, &ymax) == NULL, "unsupported_images",
+          "16-bit RGB: NULL (B35)");
+    write_rgb_tif("rgb8.tif", 8);
+    check(get_data_from_tif_file("rgb8.tif", 0, NULL, &xmax, &ymax) == NULL, "unsupported_images",
+          "8-bit RGB: NULL (B35)");
+    write_header_tif("huge.tif", 70000, 70000);
+    check(get_data_from_tif_file("huge.tif", 0, NULL, &xmax, &ymax) == NULL, "unsupported_images",
+          "70000 x 70000 pixels: NULL (B36)");
+    write_tiled_tif("tiled.tif");
+    check(get_data_from_tif_file("tiled.tif", 0, NULL, &xmax, &ymax) == NULL, "unsupported_images",
+          "tiled: NULL (B37)");
+}
+
 /* get_exposure() looks for the text "Exposure: " anywhere in the file and
  * reads the number after it; without it, -999 (C04). */
 static void test_exposure(void)
@@ -254,6 +329,7 @@ int main(void)
     test_dark_and_invert();
     test_labels_with_masks();
     test_unreadable_and_unwritable();
+    test_unsupported_images();
     test_exposure();
     printf("%s: %d failed\n", failures ? "FAIL" : "OK", failures);
     return failures ? 1 : 0;
