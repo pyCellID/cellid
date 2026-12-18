@@ -99,6 +99,7 @@ struct point *p_nuclear_center[max_cells];
  * repeat the third disc (P05, C56). The vacuole comes from find_vacuole().
  *
  * @param parameters The parameters (read only, core/parameters.h).
+ * @param recalculate_internal 1 to search again (main() sets it); set to 0 here.
  * @param flag  Which image to search (fluorescence, or part of a FRET image).
  * @param flag2 0 to use the cell's geometric centre
  *              (`force_nucleus_in_center`, P06), 1 to search the image. With a
@@ -111,7 +112,7 @@ struct point *p_nuclear_center[max_cells];
  *
  * @ingroup measurements
  */
-void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,int flag,int flag2){
+void internal_structure(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,int *recalculate_internal,int flag,int flag2){
   //Search through the found cells and within
   //each cell, make some statistics related to the internal structure
   //of the fluorescence in that cell.
@@ -214,7 +215,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
       p_nuclear_center[i]->j=(int)(tmpy+0.5);
     }
   }else{ // (flag2==1) use image acording to flag
-    if (recalculate_internal==1){ //We haven't searched these
+    if (*recalculate_internal==1){ //We haven't searched these
       //cells yet. Set centers to be NULL so they get set below
       for (i=nloop_low;i<nloop_high;i++){
 				free(p_nuclear_center[i]);
@@ -222,7 +223,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
       }
     }
   }
-  recalculate_internal=0; //Don't do again unless reset in cell.c
+  *recalculate_internal=0; //Don't do again unless reset in cell.c
 
   //If there is a nuclear_labelled image use that, otherwise
   //use the FL[] image itself.

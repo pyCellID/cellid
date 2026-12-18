@@ -93,4 +93,4 @@ struct found_cells;  // segmentation/segmentation.h
 int calculate_fluorescence_with_r_info(const struct images *,struct cell_fluorescence *,struct overlap_map *,const struct found_cells *);
 void background_level(const struct images *,struct overlap_map *,const struct found_cells *,struct time_background *,int);
 struct cell_shape;  // geometry/geometry.h
-void internal_structure(const struct parameters *,const struct images *,struct cell_fluorescence *,const struct cell_shape *,const struct found_cells *,int,int);
+void internal_structure(const struct parameters *,const struct images *,struct cell_fluorescence *,const struct cell_shape *,const struct found_cells *,int *,int,int);
