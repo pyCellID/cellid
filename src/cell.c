@@ -734,18 +734,6 @@ int main(int argc, char *argv[]){
     return 8;  // Exit code for a list or name beyond Cell-ID's limits (B15).
   }
 
-  n_third=0;
-  if (cl.third_list_file!=NULL){//if there is a third image
-    list_status=read_image_list(cl.third_list_file,"-g",third_files,&n_third);
-    if(list_status==7){
-      printf("Couldnt open file %s.\n",cl.third_list_file);
-      return 7;  // Exit code for problems opening a file.
-    }
-    if(list_status==8){
-      return 8;  // Exit code for a list that is not valid (B06, B07, B15).
-    }
-  }
-
   if ((options.n_recomb_cuts>0)&&(options.do_recombination==0)){
     printf("***** Recombination cuts were set but NOT doing the");
     printf("***** recombination check.");
@@ -791,6 +779,18 @@ int main(int argc, char *argv[]){
   }
   if(list_status==8){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+  }
+
+  n_third=0;
+  if (cl.third_list_file!=NULL){//if there is a third image
+    list_status=read_image_list(cl.third_list_file,"-g",third_files,&n_third);
+    if(list_status==7){
+      printf("Couldnt open file %s.\n",cl.third_list_file);
+      return 7;  // Exit code for problems opening a file.
+    }
+    if(list_status==8){
+      return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+    }
   }
 
   if (options.treat_brightfield_as_fluorescence==1){
