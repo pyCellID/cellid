@@ -375,16 +375,10 @@ int main(int argc, char *argv[]){
   char *third_list_file = NULL;
   char *output_basename = NULL;
 
-  char *fret_bf = NULL;
-  char *fret_nuclear = NULL;
-  char *str_align_fl = NULL;
-
   //V1.4a
   char *file_basename = NULL; // rcell2: used to be gchar, unsure if this is ok
                                                             // for getting correct channel identification from filenames with paths
 
-  char *pnt_third_img_label = NULL;
-  char *pnt_image_type = NULL;
 
   // rcell2 chunk: getopts option parser
   opterr = 0;  // https://stackoverflow.com/a/24331449/11524079
@@ -527,8 +521,6 @@ int main(int argc, char *argv[]){
   max_d_over_s_cut=options.max_d_over_s_cut;
   max_split_d_over_minor=options.max_split_d_over_minor;
 
-  if(pnt_third_img_label==NULL) pnt_third_img_label=&options.str_third_img_label[0];
-  if(pnt_image_type==NULL) pnt_image_type=&options.str_image_type[0];
 
   // Cell-ID help message
   // Params: p:b:f:o:D:F:limtwzh
@@ -567,31 +559,6 @@ int main(int argc, char *argv[]){
   printf("Using nucleus radii %i %i %i %i %i %i px.\n",parameters.nucleus_radii[0],parameters.nucleus_radii[1]
               ,parameters.nucleus_radii[2],parameters.nucleus_radii[3],parameters.nucleus_radii[4],parameters.nucleus_radii[5]);
 
-  //Reading fret parameters form command line and steping on parameters.txt
-  //if required.
-  if(fret_bf != NULL){
-    options.fret_image=1;
-    if (strstr(fret_bf,"top")!=NULL){
-        //Now check if the split-brightfield has an image on top only or
-        //bottom only, or bottom and top
-      parameters.image_type=fret_bf_top_only;
-      //printf("Cells on top part of BF image only.\n");
-    }else if((strstr(fret_bf,"bottom"))!=NULL){
-        parameters.image_type=fret_bf_bottom_only;
-        //printf("Cells on bottom part of BF image only.\n");
-      }else if((strstr(fret_bf,"both"))!=NULL){
-        parameters.image_type=fret_bf_bottom_and_top;
-        //printf("Cells on bottom and top part of BF image.\n");
-      }
-  }
-    if(fret_nuclear!=NULL){
-      options.fret_image=1;
-      if(strstr(fret_nuclear,"top")!=NULL){
-        options.nuclear_fret_lower=1;
-      }else if(strstr(fret_nuclear,"bottom")!=NULL){
-        options.nuclear_fret_lower=0;
-      }
-  }
 
   //Printing the final fret and image type parameters
   if (options.fret_image==1){
@@ -619,35 +586,24 @@ int main(int argc, char *argv[]){
 
   } else {
     //image_type is either a fret type, or one of the following
-    if (strstr(pnt_image_type,"bright")!=NULL){
+    if (strstr(options.str_image_type,"bright")!=NULL){
         parameters.image_type=bright_field;                                         // "#define bright_field 0" at core/parameters.h
         printf("Searching brightfield image for cells.\n");
-      }else if(strstr(pnt_image_type,"decon")!=NULL){
+      }else if(strstr(options.str_image_type,"decon")!=NULL){
         parameters.image_type=metamorph_deconvolution;
         printf("Searching metamorph_deconvolution image for cells.\n");
-      }else if(strstr(pnt_image_type,"hex")!=NULL){
+      }else if(strstr(options.str_image_type,"hex")!=NULL){
         parameters.image_type=hexagonal_grid;
         printf("Searching hexagonal_grid image type for cells.\n");
       //}else if(strstr(str_image_type,"membrane_tagged_fl")!=NULL){
       //  image_type=membrane_tagged_fl;
       //  printf("Searching a membrane tagged fluor image for cells.\n");
-      }else if(strstr(pnt_image_type,"confocal")!=NULL){
+      }else if(strstr(options.str_image_type,"confocal")!=NULL){
         parameters.image_type=confocal_transmission;
         printf("Searching a confocal transmission image for cells.\n");
       }
   }
 
-  //Stepping parameters.txt values
-  if(str_align_fl!=NULL){
-    if(strstr(str_align_fl,"first")!=NULL){
-      options.align_fl=1;
-    }else if(strstr(str_align_fl,"bf")!=NULL){
-      options.align_fl=2;
-    }else{
-      printf("'%s' is a invalid value for --align-fl, no aligment will be done.\n"
-        ,str_align_fl);
-    }
-  }
 
   //Printing final values
   printf("\nConfiguration for this run:\n");
@@ -665,11 +621,11 @@ int main(int argc, char *argv[]){
   }
 
   //Cheking for third image type, note that the same string has been read in
-  //parametes.txt and steped on with GOptions
-  if((strstr(pnt_third_img_label,"nuclear")!=NULL)){
+  //parametes.txt
+  if((strstr(options.str_third_img_label,"nuclear")!=NULL)){
       parameters.third_image_type=nuclear_label;
       printf("    Third image will be used to label nucleus.\n");
-    }else if(strstr(pnt_third_img_label,"vacuole")!=NULL){
+    }else if(strstr(options.str_third_img_label,"vacuole")!=NULL){
       parameters.third_image_type=vacuole_label;
       printf("    Third image will be used to correct for vacuole.\n");
     }else{
