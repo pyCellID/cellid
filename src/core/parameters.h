@@ -42,4 +42,34 @@ struct parameters {
   double I_over_U_for_match;
 };
 
+#define n_recomb_cuts_max 100
+
+/**
+ * @brief The settings that main() reads from parameters.txt and that only
+ *        main() uses; the modules get what they need as arguments.
+ *
+ * Until 1.6.0 these were local variables of main() (bf_fl_mapping, a global).
+ */
+struct run_options {
+  int align_fl;
+  int align_individual_cells;
+  int align_individual_cells_boundary;
+  int force_nucleus_in_center;
+  int output_individual_cells;
+  int fret_image;               /**< 1: the images are FRET split images */
+  int nuclear_fret_lower;
+  double max_d_over_s_cut_t0;   /**< max_dist_over_waist_t0 */
+  double max_split_d_over_minor_t0; /**< max_split_over_minor_t0 */
+  float recombination_cuts[n_recomb_cuts_max];
+  int recombination_cuts_type[n_recomb_cuts_max];
+  int recombination_cuts_flag[n_recomb_cuts_max];
+  int do_recombination;
+  int n_recomb_cuts;
+  int treat_brightfield_as_fluorescence;
+  int bf_fl_mapping;            /**< bf_fl_mapping_time or bf_fl_mapping_list */
+  int paw_output;               /**< V1.3a */
+  char str_image_type[500];
+  char str_third_img_label[500];
+};
+
 #endif

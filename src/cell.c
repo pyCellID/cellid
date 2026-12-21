@@ -393,16 +393,6 @@ int main(int argc, char *argv[]){
 
   int *fret_label_array=NULL;
 
-  int align_fl=0;
-
-  int align_individual_cells=0;
-  int align_individual_cells_boundary=0;
-  int force_nucleus_in_center=0;
-
-  int output_individual_cells=0;
-
-  int fret_image;
-
   float xstage,ystage;
   float tmp,tmp1,tmp2;
   int itmp;
@@ -411,29 +401,19 @@ int main(int argc, char *argv[]){
   char append[2];
   int do_append;
 
-  int nuclear_fret_lower;
-
   float *dark=NULL;
   float exposure[max_files];
   float t_exposure;
 
-  double max_d_over_s_cut,max_d_over_s_cut_t0,max_d_over_s_cut_save;
-  double max_split_d_over_minor,max_split_d_over_minor_t0,max_split_d_over_minor_save;
+  double max_d_over_s_cut,max_d_over_s_cut_save;
+  double max_split_d_over_minor,max_split_d_over_minor_save;
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
+  struct run_options options={.str_image_type="brightfield"}; //What only main() uses (core/parameters.h)
   struct images images={0};     //Filled by load_global_arrays() (core/images.h)
   struct overlap_map map={NULL,0}; //Marked pixels for overlaps (geometry/geometry.h)
   int recalculate_internal;     //1: internal_structure() must search again; it sets 0
 
-
-  #define n_recomb_cuts_max 100
-  float recombination_cuts[n_recomb_cuts_max];
-  int recombination_cuts_type[n_recomb_cuts_max];
-  int recombination_cuts_flag[n_recomb_cuts_max];
-  int do_recombination=0;
-  int n_recomb_cuts=0;
-
-  int treat_brightfield_as_fluorescence=0;
 
   int i_last_find_cell_call=0;
 
@@ -443,10 +423,10 @@ int main(int argc, char *argv[]){
 
   third_image=NULL;                //Default in case don't have third image type
   parameters.third_image_type=no_third_image; //default type, value defined in core/parameters.h as "#define no_third_image 4"
-  nuclear_fret_lower=-1;
+  options.nuclear_fret_lower=-1;
   recalculate_internal=1;          //First time through always do
   parameters.image_type=bright_field;         //default, core/parameters.h says: "#define bright_field 0"
-  fret_image=0;                    //default to false (image_type for fret images also tells what _kind_ of fret image, so set this fret_image flag also).
+  options.fret_image=0;                    //default to false (image_type for fret images also tells what _kind_ of fret image, so set this fret_image flag also).
 
   n_third=-1;
   parameters.overall_id_offset=-1; //flag value, will be changed to 0 later
@@ -459,8 +439,8 @@ int main(int argc, char *argv[]){
 
   //Check if there is a file with certain parameters to load
   //First set parameters to default values
-  max_d_over_s_cut_t0=-999.0;
-  max_split_d_over_minor_t0=-999.0;
+  options.max_d_over_s_cut_t0=-999.0;
+  options.max_split_d_over_minor_t0=-999.0;
   max_split_d_over_minor=0.5;
   max_d_over_s_cut=6.0;
   parameters.max_pixels_per_cell=1500;
@@ -476,8 +456,8 @@ int main(int argc, char *argv[]){
 
 
   file_type=list_file; //V1.2a
-  bf_fl_mapping=bf_fl_mapping_time;//V1.2a
-  int paw_output=0; //V1.3a
+  options.bf_fl_mapping=bf_fl_mapping_time;//V1.2a
+  options.paw_output=0; //V1.3a
   int n_bf_as_fl=0; //V1.4.2
 
 
@@ -505,9 +485,7 @@ int main(int argc, char *argv[]){
   char *file_basename = NULL; // rcell2: used to be gchar, unsure if this is ok
                                                             // for getting correct channel identification from filenames with paths
 
-  char str_third_img_label[500]="";
   char *pnt_third_img_label = NULL;
-  char str_image_type[500]="brightfield";
   char *pnt_image_type = NULL;
 
   // rcell2 chunk: getopts option parser
@@ -679,33 +657,33 @@ int main(int argc, char *argv[]){
           snprintf(message,sizeof(message),"%s is a switch and takes no value.",name);
           parameter_error(param_file,line_number,message,&parameter_errors);
         }else if(strcmp(name,"paw_output")==0){
-          paw_output=1;
+          options.paw_output=1;
         }else if(strcmp(name,"force_nucleus_in_center")==0){
-          force_nucleus_in_center=1;
+          options.force_nucleus_in_center=1;
         }else if(strcmp(name,"output_individual_cells")==0){
-          output_individual_cells=1;
+          options.output_individual_cells=1;
         }else if(strcmp(name,"align_fl_to_first")==0){
-          align_fl=1;
+          options.align_fl=1;
         }else if(strcmp(name,"align_fl_to_bf")==0){
-          align_fl=2;
+          options.align_fl=2;
         }else if(strcmp(name,"treat_brightfield_as_fluorescence_also")==0){
-          treat_brightfield_as_fluorescence=1;
+          options.treat_brightfield_as_fluorescence=1;
         }else if(strcmp(name,"align_individual_cells")==0){
-          align_individual_cells=1;
+          options.align_individual_cells=1;
         }else if(strcmp(name,"align_individual_cells_boundary")==0){
-          align_individual_cells=1;
-          align_individual_cells_boundary=1;
+          options.align_individual_cells=1;
+          options.align_individual_cells_boundary=1;
         }else if(strcmp(name,"do_recombination")==0){
-          do_recombination=1;
+          options.do_recombination=1;
         }else{ //recombination_all_new_cells
-          recombination_cuts_type[n_recomb_cuts]=2;
-          recombination_cuts[n_recomb_cuts]=0.0;
-          recombination_cuts_flag[n_recomb_cuts]=0;
+          options.recombination_cuts_type[options.n_recomb_cuts]=2;
+          options.recombination_cuts[options.n_recomb_cuts]=0.0;
+          options.recombination_cuts_flag[options.n_recomb_cuts]=0;
           printf("All cells produced after i_t 0 will be recombined.\n");
-          n_recomb_cuts++;
-          if (n_recomb_cuts>=n_recomb_cuts_max){
+          options.n_recomb_cuts++;
+          if (options.n_recomb_cuts>=n_recomb_cuts_max){
             printf("Too many recombination cuts, dropping recombination_all_new_cells.\n");
-            n_recomb_cuts--;
+            options.n_recomb_cuts--;
           }
         }
 
@@ -720,11 +698,11 @@ int main(int argc, char *argv[]){
         }else if(strcmp(name,"max_split_over_minor")==0){
           max_split_d_over_minor=double_tmp;
         }else if(strcmp(name,"max_split_over_minor_t0")==0){
-          max_split_d_over_minor_t0=double_tmp;
+          options.max_split_d_over_minor_t0=double_tmp;
         }else if(strcmp(name,"max_dist_over_waist")==0){
           max_d_over_s_cut=double_tmp;
         }else if(strcmp(name,"max_dist_over_waist_t0")==0){
-          max_d_over_s_cut_t0=double_tmp;
+          options.max_d_over_s_cut_t0=double_tmp;
         }else if(strcmp(name,"background_reject_factor")==0){
           parameters.background_reject_factor=double_tmp;
         }else{ //tracking_comparison
@@ -763,26 +741,26 @@ int main(int argc, char *argv[]){
           parameter_error(param_file,line_number,message,&parameter_errors);
         }else{
           tmp=(float)double_tmp;
-          recombination_cuts_type[n_recomb_cuts]=
+          options.recombination_cuts_type[options.n_recomb_cuts]=
             (strcmp(name,"recombination_fl_per_a_nucleus")==0) ? 0 : 1;
-          recombination_cuts[n_recomb_cuts]=tmp;
-          recombination_cuts_flag[n_recomb_cuts]=itmp;
-          if(recombination_cuts_type[n_recomb_cuts]==0){
+          options.recombination_cuts[options.n_recomb_cuts]=tmp;
+          options.recombination_cuts_flag[options.n_recomb_cuts]=itmp;
+          if(options.recombination_cuts_type[options.n_recomb_cuts]==0){
             printf("Will try to recombine cells with nucleus fluorescence\n");
             printf("intensity below %e for fl images with flag=%i.\n",
-                   recombination_cuts[n_recomb_cuts],
-                   recombination_cuts_flag[n_recomb_cuts]);
+                   options.recombination_cuts[options.n_recomb_cuts],
+                   options.recombination_cuts_flag[options.n_recomb_cuts]);
           }else{
             printf("For recomb only, considering cells with total FL\n");
             printf("intensity above ");
             printf("%e for fluorescence images with flag=%i.\n",
-                   recombination_cuts[n_recomb_cuts],
-                   recombination_cuts_flag[n_recomb_cuts]);
+                   options.recombination_cuts[options.n_recomb_cuts],
+                   options.recombination_cuts_flag[options.n_recomb_cuts]);
           }
-          n_recomb_cuts++;
-          if (n_recomb_cuts>=n_recomb_cuts_max){
+          options.n_recomb_cuts++;
+          if (options.n_recomb_cuts>=n_recomb_cuts_max){
             printf("Too many recombination cuts, dropping %s.\n",name);
-            n_recomb_cuts--;
+            options.n_recomb_cuts--;
           }
         }
 
@@ -793,16 +771,16 @@ int main(int argc, char *argv[]){
                    "confocal_transmission, metamorph_deconvolution or hexagonal_grid.");
           parameter_error(param_file,line_number,message,&parameter_errors);
         }else{
-          strcpy(str_image_type,values[0]);
+          strcpy(options.str_image_type,values[0]);
         }
       }else if(strcmp(name,"bf_fl_mapping")==0){
         if(n_values!=1 || !is_one_of(values[0],mappings)){
           parameter_error(param_file,line_number,"bf_fl_mapping takes list or time.",
                           &parameter_errors);
         }else if(strcmp(values[0],"list")==0){
-          bf_fl_mapping=bf_fl_mapping_list;
+          options.bf_fl_mapping=bf_fl_mapping_list;
         }else{
-          bf_fl_mapping=bf_fl_mapping_time;
+          options.bf_fl_mapping=bf_fl_mapping_time;
         }
       }else if(strcmp(name,"third_image")==0){
         if(n_values!=1 || !is_one_of(values[0],third_images)){
@@ -810,7 +788,7 @@ int main(int argc, char *argv[]){
                           "third_image takes nuclear_label or vacuole_label.",
                           &parameter_errors);
         }else{
-          strcpy(str_third_img_label,values[0]);
+          strcpy(options.str_third_img_label,values[0]);
         }
       }else if(strcmp(name,"fret")==0){
         if(n_values!=1 || !is_one_of(values[0],fret_words)){
@@ -818,7 +796,7 @@ int main(int argc, char *argv[]){
                           "bf_bottom_and_top, nuclear_top or nuclear_bottom.",
                           &parameter_errors);
         }else{
-          fret_image=1; //To indicate that we have a fret split image
+          options.fret_image=1; //To indicate that we have a fret split image
           if(strcmp(values[0],"bf_top_only")==0){
             parameters.image_type=fret_bf_top_only;
           }else if(strcmp(values[0],"bf_bottom_only")==0){
@@ -826,9 +804,9 @@ int main(int argc, char *argv[]){
           }else if(strcmp(values[0],"bf_bottom_and_top")==0){
             parameters.image_type=fret_bf_bottom_and_top;
           }else if(strcmp(values[0],"nuclear_top")==0){
-            nuclear_fret_lower=1;
+            options.nuclear_fret_lower=1;
           }else{ //nuclear_bottom
-            nuclear_fret_lower=0;
+            options.nuclear_fret_lower=0;
           }
         }
       }else{
@@ -844,8 +822,8 @@ int main(int argc, char *argv[]){
     }
   }
 
-  if(pnt_third_img_label==NULL) pnt_third_img_label=&str_third_img_label[0];
-  if(pnt_image_type==NULL) pnt_image_type=&str_image_type[0];
+  if(pnt_third_img_label==NULL) pnt_third_img_label=&options.str_third_img_label[0];
+  if(pnt_image_type==NULL) pnt_image_type=&options.str_image_type[0];
 
   // Cell-ID help message
   // Params: p:b:f:o:D:F:limtwzh
@@ -876,7 +854,7 @@ int main(int argc, char *argv[]){
   //Note (B28, docs/behavior.md): cells/ is created in the current folder and
   //the images are written to "cells/" + the image path, so nothing is
   //written when the lists name images with a folder.
-  if(output_individual_cells==1){
+  if(options.output_individual_cells==1){
       system("mkdir -p cells");
   }
 
@@ -887,7 +865,7 @@ int main(int argc, char *argv[]){
   //Reading fret parameters form command line and steping on parameters.txt
   //if required.
   if(fret_bf != NULL){
-    fret_image=1;
+    options.fret_image=1;
     if (strstr(fret_bf,"top")!=NULL){
         //Now check if the split-brightfield has an image on top only or
         //bottom only, or bottom and top
@@ -902,16 +880,16 @@ int main(int argc, char *argv[]){
       }
   }
     if(fret_nuclear!=NULL){
-      fret_image=1;
+      options.fret_image=1;
       if(strstr(fret_nuclear,"top")!=NULL){
-        nuclear_fret_lower=1;
+        options.nuclear_fret_lower=1;
       }else if(strstr(fret_nuclear,"bottom")!=NULL){
-        nuclear_fret_lower=0;
+        options.nuclear_fret_lower=0;
       }
   }
 
   //Printing the final fret and image type parameters
-  if (fret_image==1){
+  if (options.fret_image==1){
      printf("Searching a split FRET image.\n");
     if(parameters.image_type==fret_bf_top_only){
       printf("Cells on top part of BF image only.\n");
@@ -921,14 +899,14 @@ int main(int argc, char *argv[]){
         printf("Cells on bottom and top part of BF image.\n");
       }
     //If nuclear_fret_lower wasn't set, set to defaults
-    if (nuclear_fret_lower==(-1)){
+    if (options.nuclear_fret_lower==(-1)){
       if (parameters.third_image_type==no_third_image){
-          nuclear_fret_lower=1; //Upper part if third image
+          options.nuclear_fret_lower=1; //Upper part if third image
       }else{
-          nuclear_fret_lower=0; //Lower part if no third image
+          options.nuclear_fret_lower=0; //Lower part if no third image
       }
     }
-    if (nuclear_fret_lower==1){
+    if (options.nuclear_fret_lower==1){
       printf("Using top part of nuclear-image for nucleus.\n");
     }else{
       printf("Using bottom part of nuclear-image for nucleus.\n");
@@ -957,9 +935,9 @@ int main(int argc, char *argv[]){
   //Stepping parameters.txt values
   if(str_align_fl!=NULL){
     if(strstr(str_align_fl,"first")!=NULL){
-      align_fl=1;
+      options.align_fl=1;
     }else if(strstr(str_align_fl,"bf")!=NULL){
-      align_fl=2;
+      options.align_fl=2;
     }else{
       printf("'%s' is a invalid value for --align-fl, no aligment will be done.\n"
         ,str_align_fl);
@@ -968,16 +946,16 @@ int main(int argc, char *argv[]){
 
   //Printing final values
   printf("\nConfiguration for this run:\n");
-  if(align_fl==1){
+  if(options.align_fl==1){
     printf("    Will align all FL files to first FL file.\n");
-  }else if (align_fl==2){
+  }else if (options.align_fl==2){
     //Every FL file is aligned to the bright field of its time point, not
     //only the first one (P15, docs/behavior.md).
     printf("    Will align first FL files to brightfield.\n");
   }
 
 
-  if(treat_brightfield_as_fluorescence==1){
+  if(options.treat_brightfield_as_fluorescence==1){
       printf("    Adding BF image as additional fluorescence image.\n");
   }
 
@@ -997,10 +975,10 @@ int main(int argc, char *argv[]){
     }
 
   //printing values
-  if(align_individual_cells_boundary==1){
-    align_individual_cells=1;
+  if(options.align_individual_cells_boundary==1){
+    options.align_individual_cells=1;
       printf("    Will wiggle each cell around to re-align with BF using boundary.\n");
-    }else if(align_individual_cells==1){
+    }else if(options.align_individual_cells==1){
     printf("    Will wiggle each cell around to re-align with BF.\n");
   }
 
@@ -1046,7 +1024,7 @@ int main(int argc, char *argv[]){
     }
   }
 
-  if ((n_recomb_cuts>0)&&(do_recombination==0)){
+  if ((options.n_recomb_cuts>0)&&(options.do_recombination==0)){
     printf("***** Recombination cuts were set but NOT doing the");
     printf("***** recombination check.");
   }
@@ -1060,13 +1038,13 @@ int main(int argc, char *argv[]){
   printf("    I_over_U_for_match (tracking_comparison parameter)=%le\n",parameters.I_over_U_for_match);
   max_d_over_s_cut_save=max_d_over_s_cut;
   max_split_d_over_minor_save=max_split_d_over_minor;
-  if (max_d_over_s_cut_t0>-10.0){
+  if (options.max_d_over_s_cut_t0>-10.0){
     printf("   For first image: max_dist_over_waist=%e\n",
-       max_d_over_s_cut_t0);
+       options.max_d_over_s_cut_t0);
   }
-  if (max_split_d_over_minor_t0>-10.0){
+  if (options.max_split_d_over_minor_t0>-10.0){
     printf("   For first image: max_dist_over_minor_axis=%e\n",
-       max_split_d_over_minor_t0);
+       options.max_split_d_over_minor_t0);
   }
 
   printf("\nEnd checking of arguments.\n");
@@ -1095,11 +1073,11 @@ int main(int argc, char *argv[]){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }
 
-  if (treat_brightfield_as_fluorescence==1){
+  if (options.treat_brightfield_as_fluorescence==1){
     int phase_exists; //mask_mod
 
     //if mapping list we have to duplicate the phase file list
-    if(bf_fl_mapping==bf_fl_mapping_list){
+    if(options.bf_fl_mapping==bf_fl_mapping_list){
       /*
       mask_mod: commented this section, as it incorrectly copied phase files.
       See comment below
@@ -1229,7 +1207,7 @@ int main(int argc, char *argv[]){
     printf("The number of elements in %s (%i) and %s (%i) must be equal:\n",
            third_list_file,n_third,fluor_list_file,n_fluor);
     printf("one third image per fluorescence image");
-    if (treat_brightfield_as_fluorescence==1){
+    if (options.treat_brightfield_as_fluorescence==1){
       printf(", counting the bright fields measured as fluorescence");
     }
     printf(".\n");
@@ -1272,7 +1250,7 @@ int main(int argc, char *argv[]){
   }
 
   //V1.2b I
-  if (bf_fl_mapping==bf_fl_mapping_time){ //Mapping by time
+  if (options.bf_fl_mapping==bf_fl_mapping_time){ //Mapping by time
     //Loop over all the files and calculate dates and times of each
     //(have to pull this out of metamorph's special tag in the tiff file)
     //V1.2a TODO modify, beware of ph_t, ph_dmin, ph_d arrays for future use
@@ -1394,7 +1372,7 @@ int main(int argc, char *argv[]){
         }//end equal time if
       }//end j for
     }//end i for
-  }else if (bf_fl_mapping==bf_fl_mapping_list){ //V1.2a Mapping by list order
+  }else if (options.bf_fl_mapping==bf_fl_mapping_list){ //V1.2a Mapping by list order
 
     if (n_phase!=n_fluor){
       printf("The number of elements in %s (%i) and %s (%i) \n",bright_list_file,n_phase,fluor_list_file,n_fluor);
@@ -1543,7 +1521,7 @@ int main(int argc, char *argv[]){
     xmax=xmax_new; //xmax<0 means haven't done yet, so just redefine
     ymax=ymax_new;//here even though usually the same
 
-    if (bf_fl_mapping==bf_fl_mapping_time){
+    if (options.bf_fl_mapping==bf_fl_mapping_time){
       JulianToYMD(fl_d[i],&year,&month,&day);
       Int_To_Hours_Minutes_Seconds(fl_t[i],&hours,&minutes,&seconds);
       printf("The time stamp of this file is: ");
@@ -1772,7 +1750,7 @@ int main(int argc, char *argv[]){
       }
     }
 
-    if(bf_fl_mapping==bf_fl_mapping_time){
+    if(options.bf_fl_mapping==bf_fl_mapping_time){
       //Find brightfield file which is closest in time to the current
       //fluorescence image.
       j_min=-1;
@@ -1805,11 +1783,11 @@ int main(int argc, char *argv[]){
       //Set the split-cell cuts differently for first image if so
       //requested
       if (first==0){
-        if (max_d_over_s_cut_t0>-10.0){
-          max_d_over_s_cut=max_d_over_s_cut_t0;
+        if (options.max_d_over_s_cut_t0>-10.0){
+          max_d_over_s_cut=options.max_d_over_s_cut_t0;
         }
-        if (max_split_d_over_minor_t0>-10.0){
-          max_split_d_over_minor=max_split_d_over_minor_t0;
+        if (options.max_split_d_over_minor_t0>-10.0){
+          max_split_d_over_minor=options.max_split_d_over_minor_t0;
         }
       }else{
         max_d_over_s_cut=max_d_over_s_cut_save;
@@ -1821,13 +1799,13 @@ int main(int argc, char *argv[]){
       //based on the fluorescence images that we read in since the last
       //call to find_cells(). (If this is the first call it won't do
       //anything since it loops over n_known, which starts at 0).
-      if (do_recombination==1){
+      if (options.do_recombination==1){
         printf("Doing recombination check.\n");
         recombination_check(&images,&map,&cells,&background,&tracked,i_last_find_cell_call,
-                            n_recomb_cuts,
-                            recombination_cuts_type,
-                            recombination_cuts_flag,
-                            recombination_cuts);
+                            options.n_recomb_cuts,
+                            options.recombination_cuts_type,
+                            options.recombination_cuts_flag,
+                            options.recombination_cuts);
         if (first!=0){
           //Make output with re-combined data
           load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  // "just in case"
@@ -1875,7 +1853,7 @@ int main(int argc, char *argv[]){
       printf("----------------------------------------------------\n");
       fflush(stdout);
       
-      if(bf_fl_mapping==bf_fl_mapping_time){
+      if(options.bf_fl_mapping==bf_fl_mapping_time){
         JulianToYMD(ph_d[j_cur],&year,&month,&day);
         Int_To_Hours_Minutes_Seconds(ph_t[j_cur],&hours,&minutes,&seconds);
         printf("The time stamp of this file is: ");fflush(stdout);
@@ -1905,7 +1883,7 @@ int main(int argc, char *argv[]){
       load_global_arrays(&images,&map,0,bf,NULL,xmax,ymax);
 
       //In case of aligning to bf, load the current bf image
-      if (align_fl==2){
+      if (options.align_fl==2){
         align_image(bf,xmax,ymax,0); //Load bf to compare fl to
       }
 
@@ -1922,7 +1900,7 @@ int main(int argc, char *argv[]){
 
       //Now if we have a fret image, find the split between the
       //upper and lower using the current fluorescence image.
-      if (fret_image==1){
+      if (options.fret_image==1){
          free(fret_label_array);
          cellid_status status=find_split_regions(fl,xmax,ymax,&fret_label_array); //using FL[] array
          if (status!=CELLID_OK) return status;  // exit code 9 (M18)
@@ -1950,10 +1928,10 @@ int main(int argc, char *argv[]){
 
     //Check if we want to align to BF image (or also to previous
     //fl image) to correct for bad repositioning.
-    if ((align_fl==1)||(align_fl==2)){ //Re-align fl to first fl image
+    if ((options.align_fl==1)||(options.align_fl==2)){ //Re-align fl to first fl image
       align_image(fl,xmax,ymax,1); //First call will automatically
       //save fl for later alignments if hasn't been called yet
-      if ((i==0)&&(align_fl==2)){ //Only compare first image to BF
+      if ((i==0)&&(options.align_fl==2)){ //Only compare first image to BF
           //align_image(fl,xmax,ymax,0);
           //printf("Only comparing first FL image to BF.\n");
       }
@@ -1966,8 +1944,8 @@ int main(int argc, char *argv[]){
     //passed in parameters.txt then re-align individual cells with
     //the current fluorescence image.
     // mask_mod: This bit aligns/offsets points in many arrays such as boundary[i], for each "n_found"
-    if (align_individual_cells==1){
-      if (align_individual_cells_boundary==1){
+    if (options.align_individual_cells==1){
+      if (options.align_individual_cells_boundary==1){
         align_found_cells_to_fl(&images,&map,&cells,2); //2 to use boundary
       }else{
         align_found_cells_to_fl(&images,&map,&cells,0);
@@ -1979,7 +1957,7 @@ int main(int argc, char *argv[]){
     add_boundary_points_to_data(&images,&cells,NULL); // mask_mod: this is the key call to add boundaries to FL.out images
 
     //Check for nucleus or vacuole, etc, using third image.
-    if ((parameters.third_image_type!=no_third_image)||(fret_image==1)){
+    if ((parameters.third_image_type!=no_third_image)||(options.fret_image==1)){
 
       //Conditions to find internal structure, etc
       if (third_labels==NULL){
@@ -2000,7 +1978,7 @@ int main(int argc, char *argv[]){
       if (parameters.third_image_type==no_third_image){
           recalculate_internal=1; //Always re-do if not using a third image
       }
-      if(nuclear_fret_lower==0){
+      if(options.nuclear_fret_lower==0){
           internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,1); //Use lower part for fret image
       }else{
           internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,1,1); //Use upper part for fret image
@@ -2009,7 +1987,7 @@ int main(int argc, char *argv[]){
       //do internal_structure() always using FL image
 
       recalculate_internal=1; //Re-do search for centers
-      if (force_nucleus_in_center==1){
+      if (options.force_nucleus_in_center==1){
           internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,0);
       }else{
           internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,1);
@@ -2049,10 +2027,10 @@ int main(int argc, char *argv[]){
     time_flag[flag[i]]++;
 
     //Only output fluor_files[] if it isn't actually the brightfield image.
-    if ((treat_brightfield_as_fluorescence==0)||(flag_bf[i]==0)){
+    if ((options.treat_brightfield_as_fluorescence==0)||(flag_bf[i]==0)){
       //Write out the files
 
-      if (output_individual_cells==1){
+      if (options.output_individual_cells==1){
           strcpy(line,"cells/");
           strcat(line,fluor_files[i]);
           if(output_individual_cells_to_file(&tracked,i,line,fl,xmax,ymax,0,8,0,mask_output)==0){
@@ -2078,7 +2056,7 @@ int main(int argc, char *argv[]){
   }
 
   if (output_third_image==1){
-    if (output_individual_cells==1){
+    if (options.output_individual_cells==1){
         strcpy(line,"cells/");
         strcat(line,third_files[third_cur]);
         if(output_individual_cells_to_file(&tracked,i,
@@ -2111,7 +2089,7 @@ int main(int argc, char *argv[]){
     }
   }
 
-  if (align_individual_cells==1){
+  if (options.align_individual_cells==1){
     align_found_cells_to_fl(&images,&map,&cells,1); //Re-set the BF boundaries, etc
   }
 
@@ -2137,7 +2115,7 @@ int main(int argc, char *argv[]){
       add_boundary_points_to_data(&images,&cells,NULL);
     }
 
-    if (output_individual_cells==1){
+    if (options.output_individual_cells==1){
       //Write out the files
       strcpy(line,"cells/");
       strcat(line,phase_files[j_cur]);
@@ -2172,13 +2150,13 @@ int main(int argc, char *argv[]){
   //the recombinatino_check_cuts() before each find_cell() call to account
   //for the previous call+fluorescence images. So we have to do it one
   //more time for these last images.
-  if (do_recombination==1){
+  if (options.do_recombination==1){
 
     recombination_check(&images,&map,&cells,&background,&tracked,i_last_find_cell_call,
-                        n_recomb_cuts,
-                        recombination_cuts_type,
-                        recombination_cuts_flag,
-                        recombination_cuts);
+                        options.n_recomb_cuts,
+                        options.recombination_cuts_type,
+                        options.recombination_cuts_flag,
+                        options.recombination_cuts);
 
     //Make output with re-combined data
     load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
@@ -2226,7 +2204,7 @@ int main(int argc, char *argv[]){
 
   printf("Writing output to files to directory %s.\n",output_basename);
 
-  if(paw_output==1){
+  if(options.paw_output==1){
     printf("Output file in PAW format.\n");
     if(output_cells(&cells,&background,&tracked,output_basename,append,time_index)==0){
       printf("Couldn't open the output files %s_*.\n",output_basename);

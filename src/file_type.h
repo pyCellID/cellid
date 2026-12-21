@@ -15,9 +15,3 @@ int file_type;
 #define bf_fl_mapping_time 0
 #define bf_fl_mapping_list 1
 
-extern int bf_fl_mapping;
-#ifndef _bf_fl_mapping_
-#define _bf_fl_mapping_
-int bf_fl_mapping;
-#endif
-
