@@ -94,7 +94,6 @@ End-copyright-notice-for-Libtiff
 
 int seconds_per_day=86400;
 #define max_files 1000  //Images per list (B07, checked since 1.5.1)
-#define max_strlen 500
 //Longest name in a list or in -o: what fits in max_strlen with its final '\0'
 //(B15, checked since 1.5.1). The names Cell-ID builds from them add at most
 //17 characters ("_all_masks.tsv.gz"), so those buffers have max_strlen+20.
@@ -123,83 +122,6 @@ static struct found_cells cells;
 static struct time_background background;
 //The cells followed over time (tracking/tracking.h).
 static struct cell_history tracked;
-
-/**
- * @brief Reads a whole decimal number, with nothing after it.
- *
- * Unlike `%i`, a leading 0 is not octal and `0x` is not hexadecimal: `075`
- * is 75, and `8e3` or `2000.7` are not whole numbers (B21).
- *
- * @param text  the text of the value.
- * @param value where the number is stored.
- * @return 1 if the text is a whole decimal number that fits in an int, 0
- *         otherwise.
- * @ingroup core
- */
-static int read_whole_number(const char *text, int *value){
-  char *end;
-  long number;
-  errno=0;
-  number=strtol(text,&end,10);
-  if (end==text || *end!='\0' || errno!=0 || number<INT_MIN || number>INT_MAX){
-    return 0;
-  }
-  *value=(int)number;
-  return 1;
-}
-
-/**
- * @brief Reads a finite number, with nothing after it.
- *
- * @param text  the text of the value.
- * @param value where the number is stored.
- * @return 1 if the text is a finite number, 0 otherwise.
- * @ingroup core
- */
-static int read_real_number(const char *text, double *value){
-  char *end;
-  double number;
-  errno=0;
-  number=strtod(text,&end);
-  if (end==text || *end!='\0' || errno!=0 || !isfinite(number)){
-    return 0;
-  }
-  *value=number;
-  return 1;
-}
-
-/**
- * @brief Whether a word is one of a list, compared whole.
- *
- * @param word  the word.
- * @param words the accepted words, ending with NULL.
- * @return 1 if it is one of them, 0 otherwise.
- * @ingroup core
- */
-static int is_one_of(const char *word, const char *const *words){
-  int i;
-  for(i=0;words[i]!=NULL;i++){
-    if (strcmp(word,words[i])==0){
-      return 1;
-    }
-  }
-  return 0;
-}
-
-/**
- * @brief Prints an error about a line of the parameters file and counts it.
- *
- * @param file   the name of the parameters file.
- * @param number the number of the line, from 1.
- * @param text   the message, already formatted.
- * @param errors the count of errors, incremented.
- * @ingroup core
- */
-static void parameter_error(const char *file, int number, const char *text,
-                            int *errors){
-  printf("Error in %s, line %i: %s\n",file,number,text);
-  (*errors)++;
-}
 
 /**
  * @brief Reads a list of images: names separated by spaces or new lines.
@@ -405,11 +327,10 @@ int main(int argc, char *argv[]){
   float exposure[max_files];
   float t_exposure;
 
-  double max_d_over_s_cut,max_d_over_s_cut_save;
-  double max_split_d_over_minor,max_split_d_over_minor_save;
+  double max_d_over_s_cut,max_split_d_over_minor; //Start as read, change during the run
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
-  struct run_options options={.str_image_type="brightfield"}; //What only main() uses (core/parameters.h)
+  struct run_options options;   //Set from parameters.txt; only main() uses it (core/parameters.h)
   struct images images={0};     //Filled by load_global_arrays() (core/images.h)
   struct overlap_map map={NULL,0}; //Marked pixels for overlaps (geometry/geometry.h)
   int recalculate_internal;     //1: internal_structure() must search again; it sets 0
@@ -422,14 +343,9 @@ int main(int argc, char *argv[]){
   struct point **found_interior_points=NULL;
 
   third_image=NULL;                //Default in case don't have third image type
-  parameters.third_image_type=no_third_image; //default type, value defined in core/parameters.h as "#define no_third_image 4"
-  options.nuclear_fret_lower=-1;
   recalculate_internal=1;          //First time through always do
-  parameters.image_type=bright_field;         //default, core/parameters.h says: "#define bright_field 0"
-  options.fret_image=0;                    //default to false (image_type for fret images also tells what _kind_ of fret image, so set this fret_image flag also).
 
   n_third=-1;
-  parameters.overall_id_offset=-1; //flag value, will be changed to 0 later
   strcpy(append,"w");
   do_append=0;
   for(i=0;i<max_files;i++){
@@ -437,27 +353,9 @@ int main(int argc, char *argv[]){
                   //this will mark which files were the brighr field files
   }
 
-  //Check if there is a file with certain parameters to load
-  //First set parameters to default values
-  options.max_d_over_s_cut_t0=-999.0;
-  options.max_split_d_over_minor_t0=-999.0;
-  max_split_d_over_minor=0.5;
-  max_d_over_s_cut=6.0;
-  parameters.max_pixels_per_cell=1500;
-  parameters.min_pixels_per_cell=75;
-  parameters.background_reject_factor=3.0;
-  parameters.I_over_U_for_match=0.2;
-  parameters.nucleus_radii[0]=2; //V1.4.5 radii size initialization
-  parameters.nucleus_radii[1]=3;
-  parameters.nucleus_radii[2]=4;
-  parameters.nucleus_radii[3]=5;
-  parameters.nucleus_radii[4]=6;
-  parameters.nucleus_radii[5]=7;
 
 
   file_type=list_file; //V1.2a
-  options.bf_fl_mapping=bf_fl_mapping_time;//V1.2a
-  options.paw_output=0; //V1.3a
   int n_bf_as_fl=0; //V1.4.2
 
 
@@ -618,209 +516,16 @@ int main(int argc, char *argv[]){
     }
   }
 
-  //Read parameters.txt strictly (P11, M27): one parameter per line, its
-  //name and the values it takes, an optional "# note" after them; blank
-  //lines and lines starting with "#" are skipped. Every error is listed
-  //with its line number, and then Cell-ID stops with exit code 2.
+  //Check if there is a file with certain parameters to load: its defaults,
+  //then parameters.txt (core/parameters.c)
   if(help_flag==0){
-    static const char *const image_types[]={"brightfield",
-      "confocal_transmission","metamorph_deconvolution","hexagonal_grid",NULL};
-    static const char *const mappings[]={"list","time",NULL};
-    static const char *const third_images[]={"nuclear_label","vacuole_label",NULL};
-    static const char *const fret_words[]={"bf_top_only","bf_bottom_only",
-      "bf_bottom_and_top","nuclear_top","nuclear_bottom",NULL};
-    char *name,*values[3],*hash,message[2*max_strlen];
-    int n_values,line_number=0,parameter_errors=0;
-
-    if((fp=fopen(param_file,"r"))==NULL){
-      printf("\nCannot open the parameters file %s.\n",param_file);
-      return 7;  // Exit code for a file that cannot be opened (C06).
-    }
-    printf("Reading %s\n",param_file);
-    while((fgets(line,450,fp))!=NULL){ //next line (while not EOF)
-      line_number++;
-      if((hash=strchr(line,'#'))!=NULL) *hash='\0'; //the note is not read
-      name=strtok(line," \t\r\n");
-      if(name==NULL) continue; //blank line or comment
-      n_values=0;
-      while(n_values<3 && (values[n_values]=strtok(NULL," \t\r\n"))!=NULL) n_values++;
-
-      //Switches: the name alone.
-      if(strcmp(name,"paw_output")==0 || strcmp(name,"force_nucleus_in_center")==0 ||
-         strcmp(name,"output_individual_cells")==0 || strcmp(name,"align_fl_to_first")==0 ||
-         strcmp(name,"align_fl_to_bf")==0 ||
-         strcmp(name,"treat_brightfield_as_fluorescence_also")==0 ||
-         strcmp(name,"align_individual_cells")==0 ||
-         strcmp(name,"align_individual_cells_boundary")==0 ||
-         strcmp(name,"do_recombination")==0 || strcmp(name,"recombination_all_new_cells")==0){
-        if(n_values!=0){
-          snprintf(message,sizeof(message),"%s is a switch and takes no value.",name);
-          parameter_error(param_file,line_number,message,&parameter_errors);
-        }else if(strcmp(name,"paw_output")==0){
-          options.paw_output=1;
-        }else if(strcmp(name,"force_nucleus_in_center")==0){
-          options.force_nucleus_in_center=1;
-        }else if(strcmp(name,"output_individual_cells")==0){
-          options.output_individual_cells=1;
-        }else if(strcmp(name,"align_fl_to_first")==0){
-          options.align_fl=1;
-        }else if(strcmp(name,"align_fl_to_bf")==0){
-          options.align_fl=2;
-        }else if(strcmp(name,"treat_brightfield_as_fluorescence_also")==0){
-          options.treat_brightfield_as_fluorescence=1;
-        }else if(strcmp(name,"align_individual_cells")==0){
-          options.align_individual_cells=1;
-        }else if(strcmp(name,"align_individual_cells_boundary")==0){
-          options.align_individual_cells=1;
-          options.align_individual_cells_boundary=1;
-        }else if(strcmp(name,"do_recombination")==0){
-          options.do_recombination=1;
-        }else{ //recombination_all_new_cells
-          options.recombination_cuts_type[options.n_recomb_cuts]=2;
-          options.recombination_cuts[options.n_recomb_cuts]=0.0;
-          options.recombination_cuts_flag[options.n_recomb_cuts]=0;
-          printf("All cells produced after i_t 0 will be recombined.\n");
-          options.n_recomb_cuts++;
-          if (options.n_recomb_cuts>=n_recomb_cuts_max){
-            printf("Too many recombination cuts, dropping recombination_all_new_cells.\n");
-            options.n_recomb_cuts--;
-          }
-        }
-
-      //One number, not necessarily whole.
-      }else if(strcmp(name,"max_split_over_minor")==0 || strcmp(name,"max_split_over_minor_t0")==0 ||
-               strcmp(name,"max_dist_over_waist")==0 || strcmp(name,"max_dist_over_waist_t0")==0 ||
-               strcmp(name,"background_reject_factor")==0 ||
-               strcmp(name,"tracking_comparison")==0){
-        if(n_values!=1 || !read_real_number(values[0],&double_tmp)){
-          snprintf(message,sizeof(message),"%s takes one number.",name);
-          parameter_error(param_file,line_number,message,&parameter_errors);
-        }else if(strcmp(name,"max_split_over_minor")==0){
-          max_split_d_over_minor=double_tmp;
-        }else if(strcmp(name,"max_split_over_minor_t0")==0){
-          options.max_split_d_over_minor_t0=double_tmp;
-        }else if(strcmp(name,"max_dist_over_waist")==0){
-          max_d_over_s_cut=double_tmp;
-        }else if(strcmp(name,"max_dist_over_waist_t0")==0){
-          options.max_d_over_s_cut_t0=double_tmp;
-        }else if(strcmp(name,"background_reject_factor")==0){
-          parameters.background_reject_factor=double_tmp;
-        }else{ //tracking_comparison
-          parameters.I_over_U_for_match=double_tmp;
-        }
-
-      //One whole decimal number.
-      }else if(strcmp(name,"max_pixels_per_cell")==0 || strcmp(name,"min_pixels_per_cell")==0 ||
-               strcmp(name,"append_output")==0 ||
-               (strncmp(name,"nucleus_radius_",15)==0 && name[15]>='1' && name[15]<='6' &&
-                name[16]=='\0')){
-        if(n_values!=1 || !read_whole_number(values[0],&itmp)){
-          snprintf(message,sizeof(message),"%s takes one whole number.",name);
-          parameter_error(param_file,line_number,message,&parameter_errors);
-        }else if(strcmp(name,"max_pixels_per_cell")==0){
-          parameters.max_pixels_per_cell=itmp;
-        }else if(strcmp(name,"min_pixels_per_cell")==0){
-          parameters.min_pixels_per_cell=itmp;
-        }else if(strcmp(name,"append_output")==0){
-          if(itmp<0){ //Until 1.5.0, stopped later with exit code 0 (B27)
-            parameter_error(param_file,line_number,"append_output must be 0 or more.",
-                            &parameter_errors);
-          }
-          parameters.overall_id_offset=itmp;
-        }else{ //nucleus_radius_1 to nucleus_radius_6
-          parameters.nucleus_radii[name[15]-'1']=itmp;
-        }
-
-      //A flag and a cut.
-      }else if(strcmp(name,"recombination_fl_per_a_nucleus")==0 ||
-               strcmp(name,"recombination_is_a_cell_fl_per_a")==0){
-        if(n_values!=2 || !read_whole_number(values[0],&itmp) ||
-           !read_real_number(values[1],&double_tmp)){
-          snprintf(message,sizeof(message),
-                   "%s takes the flag of a channel and a cut.",name);
-          parameter_error(param_file,line_number,message,&parameter_errors);
-        }else{
-          tmp=(float)double_tmp;
-          options.recombination_cuts_type[options.n_recomb_cuts]=
-            (strcmp(name,"recombination_fl_per_a_nucleus")==0) ? 0 : 1;
-          options.recombination_cuts[options.n_recomb_cuts]=tmp;
-          options.recombination_cuts_flag[options.n_recomb_cuts]=itmp;
-          if(options.recombination_cuts_type[options.n_recomb_cuts]==0){
-            printf("Will try to recombine cells with nucleus fluorescence\n");
-            printf("intensity below %e for fl images with flag=%i.\n",
-                   options.recombination_cuts[options.n_recomb_cuts],
-                   options.recombination_cuts_flag[options.n_recomb_cuts]);
-          }else{
-            printf("For recomb only, considering cells with total FL\n");
-            printf("intensity above ");
-            printf("%e for fluorescence images with flag=%i.\n",
-                   options.recombination_cuts[options.n_recomb_cuts],
-                   options.recombination_cuts_flag[options.n_recomb_cuts]);
-          }
-          options.n_recomb_cuts++;
-          if (options.n_recomb_cuts>=n_recomb_cuts_max){
-            printf("Too many recombination cuts, dropping %s.\n",name);
-            options.n_recomb_cuts--;
-          }
-        }
-
-      //One word from a list.
-      }else if(strcmp(name,"image_type")==0){
-        if(n_values!=1 || !is_one_of(values[0],image_types)){
-          snprintf(message,sizeof(message),"image_type takes brightfield, "
-                   "confocal_transmission, metamorph_deconvolution or hexagonal_grid.");
-          parameter_error(param_file,line_number,message,&parameter_errors);
-        }else{
-          strcpy(options.str_image_type,values[0]);
-        }
-      }else if(strcmp(name,"bf_fl_mapping")==0){
-        if(n_values!=1 || !is_one_of(values[0],mappings)){
-          parameter_error(param_file,line_number,"bf_fl_mapping takes list or time.",
-                          &parameter_errors);
-        }else if(strcmp(values[0],"list")==0){
-          options.bf_fl_mapping=bf_fl_mapping_list;
-        }else{
-          options.bf_fl_mapping=bf_fl_mapping_time;
-        }
-      }else if(strcmp(name,"third_image")==0){
-        if(n_values!=1 || !is_one_of(values[0],third_images)){
-          parameter_error(param_file,line_number,
-                          "third_image takes nuclear_label or vacuole_label.",
-                          &parameter_errors);
-        }else{
-          strcpy(options.str_third_img_label,values[0]);
-        }
-      }else if(strcmp(name,"fret")==0){
-        if(n_values!=1 || !is_one_of(values[0],fret_words)){
-          parameter_error(param_file,line_number,"fret takes bf_top_only, bf_bottom_only, "
-                          "bf_bottom_and_top, nuclear_top or nuclear_bottom.",
-                          &parameter_errors);
-        }else{
-          options.fret_image=1; //To indicate that we have a fret split image
-          if(strcmp(values[0],"bf_top_only")==0){
-            parameters.image_type=fret_bf_top_only;
-          }else if(strcmp(values[0],"bf_bottom_only")==0){
-            parameters.image_type=fret_bf_bottom_only;
-          }else if(strcmp(values[0],"bf_bottom_and_top")==0){
-            parameters.image_type=fret_bf_bottom_and_top;
-          }else if(strcmp(values[0],"nuclear_top")==0){
-            options.nuclear_fret_lower=1;
-          }else{ //nuclear_bottom
-            options.nuclear_fret_lower=0;
-          }
-        }
-      }else{
-        snprintf(message,sizeof(message),"unknown parameter %s.",name);
-        parameter_error(param_file,line_number,message,&parameter_errors);
-      }
-    } //End of while loop over parameters.txt
-    fclose(fp);
-    if(parameter_errors>0){
-      printf("%i error(s) in %s: Cell-ID stops. The parameters are described in "
-             "docs/user/parameters.md.\n",parameter_errors,param_file);
-      return 2;  // Exit code for an invalid parameters file.
+    cellid_status status=read_parameters_file(param_file,&parameters,&options);
+    if(status!=CELLID_OK){
+      return status;  // Exit code 7 (no file) or 2 (an invalid file), as before.
     }
   }
+  max_d_over_s_cut=options.max_d_over_s_cut;
+  max_split_d_over_minor=options.max_split_d_over_minor;
 
   if(pnt_third_img_label==NULL) pnt_third_img_label=&options.str_third_img_label[0];
   if(pnt_image_type==NULL) pnt_image_type=&options.str_image_type[0];
@@ -1036,8 +741,6 @@ int main(int argc, char *argv[]){
   printf("    max_pixels_per_cell=%i\n",parameters.max_pixels_per_cell);
   printf("    min_pixels_per_cell=%i\n",parameters.min_pixels_per_cell);
   printf("    I_over_U_for_match (tracking_comparison parameter)=%le\n",parameters.I_over_U_for_match);
-  max_d_over_s_cut_save=max_d_over_s_cut;
-  max_split_d_over_minor_save=max_split_d_over_minor;
   if (options.max_d_over_s_cut_t0>-10.0){
     printf("   For first image: max_dist_over_waist=%e\n",
        options.max_d_over_s_cut_t0);
@@ -1790,8 +1493,8 @@ int main(int argc, char *argv[]){
           max_split_d_over_minor=options.max_split_d_over_minor_t0;
         }
       }else{
-        max_d_over_s_cut=max_d_over_s_cut_save;
-        max_split_d_over_minor=max_split_d_over_minor_save;
+        max_d_over_s_cut=options.max_d_over_s_cut;
+        max_split_d_over_minor=options.max_split_d_over_minor;
       }
 
       //If "do_recombination" is enabled (default 0, disabled)

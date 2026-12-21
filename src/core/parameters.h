@@ -2,11 +2,13 @@
  * and the modules only read, as a structure passed to the functions that need
  * it (const struct parameters *). Formerly image_type.h (the constants below)
  * and parameters.h (global variables, now in the structure). Stage 2 of
- * docs/developer/reorganization.md; the parameters that change during a run
- * are still global variables, in core/state.h. */
+ * docs/developer/reorganization.md. read_parameters_file() (core/parameters.c)
+ * sets their defaults and reads the file. */
 
 #ifndef CELLID_CORE_PARAMETERS_H
 #define CELLID_CORE_PARAMETERS_H
+
+#include "cellid.h"  // cellid_status
 
 #define bright_field 0
 #define metamorph_deconvolution 1
@@ -24,8 +26,8 @@
 /**
  * @brief The parameters that do not change during a run.
  *
- * main() sets their defaults, reads parameters.txt into them and then passes
- * a pointer to const: the compiler refuses any function that writes them.
+ * read_parameters_file() sets their defaults and reads parameters.txt into
+ * them; main() then passes a pointer to const: the compiler refuses any function that writes them.
  *
  * @ingroup core
  */
@@ -42,6 +44,10 @@ struct parameters {
   double I_over_U_for_match;
 };
 
+//V1.2a Mapping bright field an fluorescence images (formerly in file_type.h)
+#define bf_fl_mapping_time 0
+#define bf_fl_mapping_list 1
+
 #define n_recomb_cuts_max 100
 
 /**
@@ -57,6 +63,8 @@ struct run_options {
   int force_nucleus_in_center;
   int output_individual_cells;
   int fret_image;               /**< 1: the images are FRET split images */
+  double max_d_over_s_cut;      /**< max_dist_over_waist, as read: main() works on a copy */
+  double max_split_d_over_minor; /**< max_split_over_minor, as read: main() works on a copy */
   int nuclear_fret_lower;
   double max_d_over_s_cut_t0;   /**< max_dist_over_waist_t0 */
   double max_split_d_over_minor_t0; /**< max_split_over_minor_t0 */
@@ -71,5 +79,7 @@ struct run_options {
   char str_image_type[500];
   char str_third_img_label[500];
 };
+
+cellid_status read_parameters_file(const char *param_file,struct parameters *parameters,struct run_options *options);
 
 #endif
