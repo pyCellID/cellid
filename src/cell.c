@@ -191,7 +191,181 @@ static int read_image_list(const char *list_name, const char *option,
 // rcell2 getopt declarations
 extern char *optarg;
 extern int optind, opterr, optopt;
-int opt;
+
+/**
+ * @brief What the command line says: the files and the switches of a run.
+ *
+ * Filled by parse_command_line(); the parameters file is read after it,
+ * because -p names it. Until 1.6.0 these were local variables of main().
+ */
+struct command_line {
+  char *param_file;      /**< -p (default parameters.txt) */
+  char *bright_list_file; /**< -b */
+  char *fluor_list_file; /**< -f */
+  char *third_list_file; /**< -g */
+  char *output_basename; /**< -o */
+  char *dark_list_file;  /**< -D (default dark.txt) */
+  char *flat_list_file;  /**< -F (default flat.txt) */
+  int label_cells;     // mask_mod: label cells in BF.out optionally, default disabled (-l)
+  int fill_interior;   // mask_mod: fill cells in BF.out. overrides label_cells. default disabled (-i)
+  int mask_output;     // mask_mod: cellID-adjusted mask output option in BF.out TIFF, default disabled (-m)
+  int out_mask;        // mask_mod: optionally output interior/boundary coords to TSV, default disabled (-t)
+  int interior_offset; // mask_mod: offset interior and boundary pixel intensities (-w)
+  int time_of_t0_flag; /**< -z (default disabled) */
+  int help_flag;       /**< -h, -?, --help or no arguments */
+};
+
+/**
+ * @brief Reads the command line: getopt() first, then -p, --param and the
+ *        help options once more by hand, as before 1.6.0.
+ *
+ * An unknown option or one without its value is printed and skipped. Until
+ * 1.6.0 this was part of main().
+ *
+ * @param argc The number of words.
+ * @param argv The words; argv[0] is the program.
+ * @param cl   Where the files and switches are stored.
+ * @return 0; 3 if -p or --param has no file name after it.
+ * @ingroup core
+ */
+static int parse_command_line(int argc, char *argv[], struct command_line *cl){
+  int i;
+  int opt;
+  char *equal_sign = NULL;
+  *cl=(struct command_line){.param_file="parameters.txt",.dark_list_file="dark.txt",
+                            .flat_list_file="flat.txt"}; //The rest: NULL or 0
+
+  // rcell2 chunk: getopts option parser
+  opterr = 0;  // https://stackoverflow.com/a/24331449/11524079
+  optind = 1;  // https://stackoverflow.com/a/25937743/11524079
+
+  while((opt = getopt(argc, argv, "p:b:f:g:o:D:F:limtwzh")) != -1) {
+    printf("Parsing getopt options\n");
+    switch(opt) {
+    case 'p':
+       printf(" -p parameters: ");
+       printf("%s\n", optarg);
+      cl->param_file=optarg;
+      break;
+
+    case 'b':
+       printf(" -b brightfield: ");
+       printf("%s\n", optarg);
+      cl->bright_list_file=optarg;
+      break;
+
+    case 'f':
+       printf(" -f fluorescence: ");
+       printf("%s\n", optarg);
+      cl->fluor_list_file=optarg;
+      break;
+      
+    case 'g':
+      printf(" -g third image (nucleus or vacuole): ");
+      printf("%s\n", optarg);
+      cl->third_list_file=optarg;
+      break;
+      
+    case 'o':
+       printf(" -o output_prefix: ");
+       printf("%s\n", optarg);
+      cl->output_basename=optarg;
+      break;
+
+    case 'D':
+      printf(" -D dark file list: ");
+      printf("%s\n", optarg);
+      cl->dark_list_file=optarg;
+      break;
+      
+    case 'F':
+      printf(" -F flat file list: ");
+      printf("%s\n", optarg);
+      cl->flat_list_file=optarg;
+      break;
+      
+    case 'l':
+       printf(" -l Label cells in BF.\n");
+       if(cl->fill_interior==0) cl->label_cells=1;
+      break;
+
+    case 'i':
+       printf(" -i Fill interior pixels in BF.out\n");
+       cl->fill_interior=1;
+       cl->label_cells=0;
+      break;
+
+    case 'm':
+       printf(" -m Replace BF.out with segmentation masks only, removing image data.\n");
+       cl->mask_output=1;
+      break;
+
+    case 't':
+       printf(" -t Output cell boundary and interior coords to TSV file.\n");
+       cl->out_mask=1; // enable
+      break;
+
+    case 'w':
+       printf(" -w Offset boundary and interior mask intensities.\n");
+       cl->interior_offset = 1; // enable
+      break;
+
+    case 'z':
+      printf(" -z Time of t0 flag enabled.\n");
+      cl->time_of_t0_flag = 1;
+      break;
+
+    case 'h':
+        printf(" -h Help flag enabled.\n");
+        cl->help_flag = 1;
+      break;
+
+    case ':':
+       printf(" - option needs a value\n");
+      break;
+
+    case '?':
+       printf(" - unknown option: ");
+       printf("%c\n", optopt);
+      break;
+    }
+  }
+
+  // mask_mod: Check and set mask_output type
+  if((cl->fill_interior==1||cl->label_cells==1)&&cl->mask_output==0) cl->mask_output=2;
+
+  // Get all of the non-option arguments and print them
+  //https://azrael.digipen.edu/~mmead/www/Courses/CS180/getopt.html
+  if (optind < argc) {
+    printf(" - Non-option args: ");
+    while (optind < argc){
+      printf("%s ", argv[optind++]);
+    }
+    printf("\n");
+  }
+
+  //Checking for parameters file option in command line manually
+  for(i=1;i<argc;i++){
+    if(strstr(argv[i],"-?")!=NULL||strstr(argv[i],"--help")!=NULL||argc==1){
+      cl->help_flag = 1;
+      break;
+    }
+    if(strcmp(argv[i],"-p")==0 || strcmp(argv[i],"--param")==0){
+      equal_sign=strstr(argv[i],"=");
+      if(equal_sign==NULL){
+        if(i+1<argc && argv[i+1][0]!='-'){
+          cl->param_file=argv[i+1];
+        }else{
+          printf("Filename required after -p or --param option");
+          return 3;  // Exit code for bad parameters argument.
+        }
+      } else {
+        cl->param_file=++equal_sign;
+      }
+    }
+  }
+  return 0;
+}
 
 /**
  * @brief Cell-ID's main program: reads the options, the parameters and the
@@ -249,12 +423,6 @@ int main(int argc, char *argv[]){
   // Welcome message
   printf("\n\n*** Cell_ID Version 1.5.1 ***");
   printf("** 2022 redistribution. Now with awesome identified masks, and tailored to rcell2's workflow. **\n\n");
-
-  int out_mask=0;        // mask_mod: optionally output interior/boundary coords to TSV, default disabled
-  int label_cells=0;     // mask_mod: label cells in BF.out optionally, default disabled
-  int mask_output=0;     // mask_mod: cellID-adjusted mask output option in BF.out TIFF, default disabled
-  int fill_interior=0;   // mask_mod: fill cells in BF.out. overrides label_cells. default disabled
-  int interior_offset=0; // mask_mod: offset interior and boundary pixel intensities
 
   FILE *fp_in;
   FILE *fp;
@@ -361,159 +529,21 @@ int main(int argc, char *argv[]){
 
 
   //Command line parsing variables
-
-  char *equal_sign = NULL;
-  int help_flag = 0;
-  int time_of_t0_flag = 0;  // Default disabled
-
-  char *param_file = "parameters.txt";
-  char *dark_list_file = "dark.txt";
-  char *flat_list_file = "flat.txt";
-
-  char *bright_list_file = NULL;
-  char *fluor_list_file = NULL;
-  char *third_list_file = NULL;
-  char *output_basename = NULL;
+  struct command_line cl; //What the command line says (parse_command_line())
 
   //V1.4a
   char *file_basename = NULL; // rcell2: used to be gchar, unsure if this is ok
                                                             // for getting correct channel identification from filenames with paths
 
 
-  // rcell2 chunk: getopts option parser
-  opterr = 0;  // https://stackoverflow.com/a/24331449/11524079
-  optind = 1;  // https://stackoverflow.com/a/25937743/11524079
-
-  while((opt = getopt(argc, argv, "p:b:f:g:o:D:F:limtwzh")) != -1) {
-    printf("Parsing getopt options\n");
-    switch(opt) {
-    case 'p':
-       printf(" -p parameters: ");
-       printf("%s\n", optarg);
-      param_file=optarg;
-      break;
-
-    case 'b':
-       printf(" -b brightfield: ");
-       printf("%s\n", optarg);
-      bright_list_file=optarg;
-      break;
-
-    case 'f':
-       printf(" -f fluorescence: ");
-       printf("%s\n", optarg);
-      fluor_list_file=optarg;
-      break;
-      
-    case 'g':
-      printf(" -g third image (nucleus or vacuole): ");
-      printf("%s\n", optarg);
-      third_list_file=optarg;
-      break;
-      
-    case 'o':
-       printf(" -o output_prefix: ");
-       printf("%s\n", optarg);
-      output_basename=optarg;
-      break;
-
-    case 'D':
-      printf(" -D dark file list: ");
-      printf("%s\n", optarg);
-      dark_list_file=optarg;
-      break;
-      
-    case 'F':
-      printf(" -F flat file list: ");
-      printf("%s\n", optarg);
-      flat_list_file=optarg;
-      break;
-      
-    case 'l':
-       printf(" -l Label cells in BF.\n");
-       if(fill_interior==0) label_cells=1;
-      break;
-
-    case 'i':
-       printf(" -i Fill interior pixels in BF.out\n");
-       fill_interior=1;
-       label_cells=0;
-      break;
-
-    case 'm':
-       printf(" -m Replace BF.out with segmentation masks only, removing image data.\n");
-       mask_output=1;
-      break;
-
-    case 't':
-       printf(" -t Output cell boundary and interior coords to TSV file.\n");
-       out_mask=1; // enable
-      break;
-
-    case 'w':
-       printf(" -w Offset boundary and interior mask intensities.\n");
-       interior_offset = 1; // enable
-      break;
-
-    case 'z':
-      printf(" -z Time of t0 flag enabled.\n");
-      time_of_t0_flag = 1;
-      break;
-
-    case 'h':
-        printf(" -h Help flag enabled.\n");
-        help_flag = 1;
-      break;
-
-    case ':':
-       printf(" - option needs a value\n");
-      break;
-
-    case '?':
-       printf(" - unknown option: ");
-       printf("%c\n", optopt);
-      break;
-    }
-  }
-
-  // mask_mod: Check and set mask_output type
-  if((fill_interior==1||label_cells==1)&&mask_output==0) mask_output=2;
-
-  // Get all of the non-option arguments and print them
-  //https://azrael.digipen.edu/~mmead/www/Courses/CS180/getopt.html
-  if (optind < argc) {
-    printf(" - Non-option args: ");
-    while (optind < argc){
-      printf("%s ", argv[optind++]);
-    }
-    printf("\n");
-  }
-
-  //Checking for parameters file option in command line manually
-  for(i=1;i<argc;i++){
-    if(strstr(argv[i],"-?")!=NULL||strstr(argv[i],"--help")!=NULL||argc==1){
-      help_flag = 1;
-      break;
-    }
-    if(strcmp(argv[i],"-p")==0 || strcmp(argv[i],"--param")==0){
-      equal_sign=strstr(argv[i],"=");
-      if(equal_sign==NULL){
-        if(i+1<argc && argv[i+1][0]!='-'){
-          param_file=argv[i+1];
-        }else{
-          printf("Filename required after -p or --param option");
-          return 3;  // Exit code for bad parameters argument.
-        }
-      } else {
-        param_file=++equal_sign;
-      }
-    }
+  if(parse_command_line(argc,argv,&cl)!=0){
+    return 3;  // Exit code for bad parameters argument.
   }
 
   //Check if there is a file with certain parameters to load: its defaults,
   //then parameters.txt (core/parameters.c)
-  if(help_flag==0){
-    cellid_status status=read_parameters_file(param_file,&parameters,&options);
+  if(cl.help_flag==0){
+    cellid_status status=read_parameters_file(cl.param_file,&parameters,&options);
     if(status!=CELLID_OK){
       return status;  // Exit code 7 (no file) or 2 (an invalid file), as before.
     }
@@ -524,7 +554,7 @@ int main(int argc, char *argv[]){
 
   // Cell-ID help message
   // Params: p:b:f:o:D:F:limtwzh
-  if(help_flag==1){
+  if(cl.help_flag==1){
     printf("\n\n");
     printf("CellID help:\n");
     printf("  -- Usage: cell -b BF/list/file.txt -f FL/list/file.txt -p parameters/list/file.txt -o output/path/prefix/Position4/out [-D dark/list/file.txt] [-F flat/list/file.txt] [-l] [-i] [-m] [-t] [-w] [-h] \n");
@@ -629,7 +659,7 @@ int main(int argc, char *argv[]){
       parameters.third_image_type=vacuole_label;
       printf("    Third image will be used to correct for vacuole.\n");
     }else{
-      if(third_list_file!=NULL){
+      if(cl.third_list_file!=NULL){
       printf("    Unknown third image type, ignoring third images.");
     }
       parameters.third_image_type=no_third_image;
@@ -667,17 +697,17 @@ int main(int argc, char *argv[]){
 
 
   //Read in the files
-  if ((output_basename!=NULL)&&(strlen(output_basename)>max_name_length)){
+  if ((cl.output_basename!=NULL)&&(strlen(cl.output_basename)>max_name_length)){
     printf("Error: the output name given with -o is longer than %i characters.\n",
            max_name_length);
     return 8;  // Exit code for a list or name beyond Cell-ID's limits (B15).
   }
 
   n_third=0;
-  if (third_list_file!=NULL){//if there is a third image
-    list_status=read_image_list(third_list_file,"-g",third_files,&n_third);
+  if (cl.third_list_file!=NULL){//if there is a third image
+    list_status=read_image_list(cl.third_list_file,"-g",third_files,&n_third);
     if(list_status==7){
-      printf("Couldnt open file %s.\n",third_list_file);
+      printf("Couldnt open file %s.\n",cl.third_list_file);
       return 7;  // Exit code for problems opening a file.
     }
     if(list_status==8){
@@ -713,9 +743,9 @@ int main(int argc, char *argv[]){
   printf("\nRead in the names of the phase and fluorescence files.\n");
 
   //loading brightfield file names into array phase_files
-  list_status=read_image_list(bright_list_file,"-b",phase_files,&n_phase);
+  list_status=read_image_list(cl.bright_list_file,"-b",phase_files,&n_phase);
   if(list_status==7){
-    printf("Couldnt open file %s.\n",bright_list_file);
+    printf("Couldnt open file %s.\n",cl.bright_list_file);
     return 7;  // Exit code for problems opening a file.
   }
   if(list_status==8){
@@ -723,9 +753,9 @@ int main(int argc, char *argv[]){
   }
 
   //loading fluorescence file names into array fluor_files
-  list_status=read_image_list(fluor_list_file,"-f",fluor_files,&n_fluor);
+  list_status=read_image_list(cl.fluor_list_file,"-f",fluor_files,&n_fluor);
   if(list_status==7){
-    printf("Couldnt open file %s.\n",fluor_list_file);
+    printf("Couldnt open file %s.\n",cl.fluor_list_file);
     return 7;  // Exit code for problems opening a file.
   }
   if(list_status==8){
@@ -862,9 +892,9 @@ int main(int argc, char *argv[]){
 
   //One third image per fluorescence image, counting the bright fields
   //measured as fluorescence (B19, checked since 1.5.1).
-  if ((third_list_file!=NULL)&&(n_third!=n_fluor)){
+  if ((cl.third_list_file!=NULL)&&(n_third!=n_fluor)){
     printf("The number of elements in %s (%i) and %s (%i) must be equal:\n",
-           third_list_file,n_third,fluor_list_file,n_fluor);
+           cl.third_list_file,n_third,cl.fluor_list_file,n_fluor);
     printf("one third image per fluorescence image");
     if (options.treat_brightfield_as_fluorescence==1){
       printf(", counting the bright fields measured as fluorescence");
@@ -874,9 +904,9 @@ int main(int argc, char *argv[]){
   }
 
   //dark files
-  list_status=read_image_list(dark_list_file,"-D",dark_files,&n_dark);
+  list_status=read_image_list(cl.dark_list_file,"-D",dark_files,&n_dark);
   if(list_status==7){
-    printf("%s not found. No dark-field corrections.\n", dark_list_file);
+    printf("%s not found. No dark-field corrections.\n", cl.dark_list_file);
     n_dark=0;
   }else if(list_status==8){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
@@ -892,9 +922,9 @@ int main(int argc, char *argv[]){
   }
 
   //Files to flatten image
-  list_status=read_image_list(flat_list_file,"-F",flat_files,&n_flat);
+  list_status=read_image_list(cl.flat_list_file,"-F",flat_files,&n_flat);
   if(list_status==7){
-    printf("%s not found. No flattening-image corrections.\n",flat_list_file);
+    printf("%s not found. No flattening-image corrections.\n",cl.flat_list_file);
     n_flat=0;
   }else if(list_status==8){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
@@ -1034,7 +1064,7 @@ int main(int argc, char *argv[]){
   }else if (options.bf_fl_mapping==bf_fl_mapping_list){ //V1.2a Mapping by list order
 
     if (n_phase!=n_fluor){
-      printf("The number of elements in %s (%i) and %s (%i) \n",bright_list_file,n_phase,fluor_list_file,n_fluor);
+      printf("The number of elements in %s (%i) and %s (%i) \n",cl.bright_list_file,n_phase,cl.fluor_list_file,n_fluor);
       printf("must be equal. Make sure not lo leave any blank spaces at the end of the files");
       return 3;  // Exit code for bad parameters.
     }
@@ -1118,7 +1148,7 @@ int main(int argc, char *argv[]){
   //Write out the absolute time of the first file.  This is so later
   //we can correct for the differences in t0 from position to position.
   //To enable this function, pass "-z" flag argument to the CellID command-line call.
-  if(time_of_t0_flag == 1){
+  if(cl.time_of_t0_flag == 1){
     if( (fp=fopen("time_of_t0.txt","a")) == NULL ){
       printf("Couldnt open file time_of_t0.txt.\n");
     }else{
@@ -1304,7 +1334,7 @@ int main(int argc, char *argv[]){
                                        0,
                                        16,
                                        0,
-                                       mask_output)==0){
+                                       cl.mask_output)==0){
               printf("Couldn't output data to tif file %s.\n",line);
             }
           }
@@ -1473,7 +1503,7 @@ int main(int argc, char *argv[]){
 
           memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
 
-          if(label_cells==1){                  // mask_mod
+          if(cl.label_cells==1){                  // mask_mod
             add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // its argument is "int i_t", maybe its the "time"
           }
           add_boundary_points_to_data(&images,&cells,NULL);   // only executed for enabled do_recombination (default disabled)
@@ -1491,7 +1521,7 @@ int main(int argc, char *argv[]){
                                      0,
                                      8,
                                      0,
-                                     mask_output)==0){
+                                     cl.mask_output)==0){
             printf("Couldn't output data to tif file %s.\n",line);
           }
         }
@@ -1580,7 +1610,7 @@ int main(int argc, char *argv[]){
       //in the cell lists (the cells just found in find_cells() haven't
       //been added to the list yet).
 
-      if(out_mask!=1){                           // mask_mod: this must be messing up the TSV output
+      if(cl.out_mask!=1){                           // mask_mod: this must be messing up the TSV output
       	free_pixels_from_earlier_time_points(&tracked);  // mask_mod: disabled on mask output option
       }
     }
@@ -1692,7 +1722,7 @@ int main(int argc, char *argv[]){
       if (options.output_individual_cells==1){
           strcpy(line,"cells/");
           strcat(line,fluor_files[i]);
-          if(output_individual_cells_to_file(&tracked,i,line,fl,xmax,ymax,0,8,0,mask_output)==0){
+          if(output_individual_cells_to_file(&tracked,i,line,fl,xmax,ymax,0,8,0,cl.mask_output)==0){
             printf("Couldn't output individual to tif file %s.\n",line);
           }
       }
@@ -1709,7 +1739,7 @@ int main(int argc, char *argv[]){
                                  1,
                                  8,
                                  0,
-                                 mask_output)==0){
+                                 cl.mask_output)==0){
           printf("Couldn't output data to tif file %s.\n",line);
         }
   }
@@ -1726,7 +1756,7 @@ int main(int argc, char *argv[]){
                                            0,
                                            8,
                                            0,
-                                           mask_output)==0){
+                                           cl.mask_output)==0){
 
         printf("Couldn't output individual to tif file %s.\n",line);
         }
@@ -1742,7 +1772,7 @@ int main(int argc, char *argv[]){
                                2,
                                8,
                                0,
-                               mask_output)==0){
+                               cl.mask_output)==0){
 
       printf("Couldn't output data to tif file %s.\n",line);
     }
@@ -1766,8 +1796,8 @@ int main(int argc, char *argv[]){
 
 
     // mask_mod:
-    if(mask_output>0){
-      add_cell_mask_data(&parameters, &images, &tracked, NULL, i, fill_interior, label_cells, interior_offset);
+    if(cl.mask_output>0){
+      add_cell_mask_data(&parameters, &images, &tracked, NULL, i, cl.fill_interior, cl.label_cells, cl.interior_offset);
     }
     else{
       add_cell_number_to_the_data(&parameters,&images,&tracked,i);  // its argument is "int i_t"
@@ -1778,7 +1808,7 @@ int main(int argc, char *argv[]){
       //Write out the files
       strcpy(line,"cells/");
       strcat(line,phase_files[j_cur]);
-      if(output_individual_cells_to_file(&tracked,i,line,bf,xmax,ymax,0,8,0,mask_output)==0){
+      if(output_individual_cells_to_file(&tracked,i,line,bf,xmax,ymax,0,8,0,cl.mask_output)==0){
         printf("Couldn't output individual to tif file %s.\n",line);
       }
     }
@@ -1796,7 +1826,7 @@ int main(int argc, char *argv[]){
                                0,
                                8,
                                0,
-                               mask_output)==0){
+                               cl.mask_output)==0){
 
       printf("Couldn't output data to tif file %s.\n",line);
     }
@@ -1822,7 +1852,7 @@ int main(int argc, char *argv[]){
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 
-    if(label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
+    if(cl.label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
       add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // mask_mod: its argument is "int i_t"
     }
     add_boundary_points_to_data(&images,&cells,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
@@ -1848,39 +1878,39 @@ int main(int argc, char *argv[]){
                                0,
                                8,
                                0,
-                               mask_output)==0){
+                               cl.mask_output)==0){
       printf("Couldn't output data to tif file %s.\n",line);
     }
   }
 
   //Now write out the list of cells
-  if(output_basename==NULL){
+  if(cl.output_basename==NULL){
     //The basename of the output file was passed in as an
     //argument.  It should contain the directory path of where to put
     //the output files.
-    output_basename="Output";
+    cl.output_basename="Output";
   }
 
-  printf("Writing output to files to directory %s.\n",output_basename);
+  printf("Writing output to files to directory %s.\n",cl.output_basename);
 
   if(options.paw_output==1){
     printf("Output file in PAW format.\n");
-    if(output_cells(&cells,&background,&tracked,output_basename,append,time_index)==0){
-      printf("Couldn't open the output files %s_*.\n",output_basename);
+    if(output_cells(&cells,&background,&tracked,cl.output_basename,append,time_index)==0){
+      printf("Couldn't open the output files %s_*.\n",cl.output_basename);
       fflush(stdout);
       return 7;  // Exit code for problems opening a file (B40).
     }
   } else {
     printf("Output file in R format.\n");
-    if(output_cells_single_file(&images,&cells,&background,&tracked,output_basename,append,time_index, out_mask)==0){
-      printf("Couldn't open the output files %s_*.\n",output_basename);
+    if(output_cells_single_file(&images,&cells,&background,&tracked,cl.output_basename,append,time_index, cl.out_mask)==0){
+      printf("Couldn't open the output files %s_*.\n",cl.output_basename);
       fflush(stdout);
       return 7;  // Exit code for problems opening a file (B40).
     }
   }
 
   //V1.2a Creating brightfield - fluorescent mapping file
-  strcpy(bf_fl_file_name, output_basename);
+  strcpy(bf_fl_file_name, cl.output_basename);
   strcat(bf_fl_file_name, "_bf_fl_mapping");
 
   if((bf_fl_file=fopen(bf_fl_file_name,"w"))==NULL){
