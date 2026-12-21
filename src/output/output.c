@@ -739,6 +739,143 @@ int output_cells_single_file(const struct images *images,const struct found_cell
 
 /**********************************************************/
 /**
+ * @brief Writes the six lines of one cell at one time point, one in each file
+ * of the PAW format (`_all`, `_all_part2` to `_all_part6`).
+ *
+ * @param files The six files, in the order of their names.
+ * @param cells Found cells (whether there is a FRET image).
+ * @param background Backgrounds of each time point.
+ * @param b The cell at one time point.
+ * @param time_index Time index of each fluorescence image.
+ *
+ * @ingroup output
+ */
+static void write_paw_rows(FILE *files[6],const struct found_cells *cells,const struct time_background *background,const struct blob *b,const int *time_index){
+  FILE *fp=files[0];
+  FILE *fp2=files[1];
+  FILE *fp3=files[2];
+  FILE *fp4=files[3];
+  FILE *fp5=files[4];
+  FILE *fp6=files[5];
+  float back;
+
+  fprintf(fp,"% 4i % 4i % 4i % 4i  % 4i  % 10.6e  % 10.6e  % 4i ",
+	      b->index,
+	      time_index[b->i_time],
+	      b->secs,
+	      ((int)((b->x)+0.5)),
+	      ((int)((b->y)+0.5)),
+	      b->fluor,
+	      b->a,
+	      b->n);
+  fprintf(fp,"% 10.6e ",
+	      b->fft_stat);
+  //asg--7/31/03--Don't really use these statistics any more.
+  //Start replacing them with circumference, etc.
+  //fprintf(fp,"% 10.6e ",b->pos_sig_mean_x);
+  //fprintf(fp,"% 10.6e ",b->pos_sig_mean_y);
+  //fprintf(fp,"% 10.6e ",b->pos_sig_mean_r);
+  //fprintf(fp,"% 10.6e ",b->pos_sig_rms_r);
+  //fprintf(fp,"% 10.6e ",b->neg_sig_mean_x);
+  fprintf(fp,"% 10.6e ",b->circumference);
+  fprintf(fp,"% 10.6e ",b->major_axis_length1);
+  fprintf(fp,"% 10.6e ",b->minor_axis_length1);
+
+  //fprintf(fp,"% 10.6e ",b->major_axis_length2);
+  //fprintf(fp,"% 10.6e ",b->minor_axis_length2);
+  //asg--9/14/04-->Fill this position with the nuclear stuff.
+  //Changed in output_...9.kumac's also.
+  fprintf(fp,"% 10.6e ",b->fl_nucleus3);
+  fprintf(fp,"% 10.6e ",b->area_nucleus3);
+
+  //      fprintf(fp,"% 10.6e ",b->neg_sig_mean_y);
+  fprintf(fp,"% 4i ",b->flag);
+  fprintf(fp,"% 10.6e ",b->vol_rotation);
+  //fprintf(fp,"% 10.6e ",b->neg_sig_mean_r);
+  //fprintf(fp,"% 10.6e ",b->neg_sig_rms_r);
+  fprintf(fp,"% 10.6e ",b->vol_cone);
+
+  //fprintf(fp,"% 10.6e ",total_area[b->i_time]);
+  //fprintf(fp,"% 10.6e ",total_fluorescence[b->i_time]);
+  fprintf(fp,"% 10.6e ",b->vacuole_area);
+  fprintf(fp,"% 10.6e ",b->vacuole_fl);
+  back=background_of_cell(cells,background,b);
+  fprintf(fp,"% 10.6e ",back);
+  fprintf(fp,"\n");
+  //And stuff related to changing the radius of the cells
+  //(Put in new file so paw can read it all in)
+  fprintf(fp2,"% 10.6e ",b->fluor_p1);
+  fprintf(fp2,"% 10.6e ",b->area_p1);
+  fprintf(fp2,"% 10.6e ",b->fluor_m1);
+  fprintf(fp2,"% 10.6e ",b->area_m1);
+  fprintf(fp2,"% 10.6e ",b->fluor_m2);
+  fprintf(fp2,"% 10.6e ",b->area_m2);
+  fprintf(fp2,"% 10.6e ",b->fluor_m3);
+  fprintf(fp2,"% 10.6e ",b->area_m3);
+  fprintf(fp2,"\n");
+
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      b->fl_nucleus1,b->fl_nucleus_from_search1,b->area_nucleus1);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      b->fl_nucleus2,b->fl_nucleus_from_search2,b->area_nucleus2);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      b->fl_nucleus3,b->fl_nucleus_from_search3,b->area_nucleus3);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      b->fl_nucleus4,b->fl_nucleus_from_search4,b->area_nucleus4);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      b->fl_nucleus5,b->fl_nucleus_from_search5,b->area_nucleus5);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      b->fl_nucleus6,b->fl_nucleus_from_search6,b->area_nucleus6);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      0.0,0.0,0.0);
+  fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
+	      0.0,0.0,0.0);
+  fprintf(fp3,"\n");
+
+			//V1.4.5
+  fprintf(fp4,"% 4i % 4i ",
+	      b->x_nucleus,b->y_nucleus);
+  fprintf(fp4,"\n");
+
+
+  //Local background stuff
+  //Repeat id, time, and flag in file
+  fprintf(fp5,"% 4i % 4i % 4i",
+	      b->index,
+	      time_index[b->i_time],
+	      b->flag);
+  fprintf(fp5,"% 10.6e % 10.6e % 10.6e ",
+	      b->back_p5,
+	      b->pixels_back_p5,
+	      b->pixels_total_p5);
+  fprintf(fp5,"% 10.6e % 10.6e % 10.6e ",
+	      b->back_phalfminor,
+	      b->pixels_back_phalfminor,
+	      b->pixels_total_phalfminor);
+  fprintf(fp5,"\n");
+
+  //Volume calculations and v_effective calculations
+  //Repeat id, time, and flag in file
+  fprintf(fp6,"% 4i % 4i % 4i ",
+	      b->index,
+	      time_index[b->i_time],
+	      b->flag);
+  fprintf(fp6,"% 10.6e % 10.6e % 10.6e ",
+	      b->surface_area,
+	      b->vol_cone,
+	      b->vol_sphere);
+  fprintf(fp6,"% 10.6e % 10.6e % 10.6e % 10.6e % 10.6e % 10.6e ",
+	      b->vol_eff_1,
+	      b->vol_eff_2,
+	      b->vol_eff_3,
+	      b->vol_eff_4,
+	      b->vol_eff_5,
+	      b->vol_eff_6);
+  fprintf(fp6,"\n");
+}
+
+/**********************************************************/
+/**
  * @brief Writes the measurements in the format of PAW (paw_output): the same
  *        numbers as out_all, without header, split into six files (C74).
  *
@@ -754,23 +891,14 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
   //basename is where file goes+beginning of output name
   //append is "" for overwrite or "a" for append
 
-  int i;
+  int i,k;
   struct blob *b;
-  FILE *fp=NULL;
-  FILE *fp2=NULL;
-  FILE *fp3=NULL;
-  FILE *fp4=NULL;
-  FILE *fp5=NULL;
-  FILE *fp6=NULL;
+  //One file for each group of columns, so paw can read them all in
+  const char *suffix[6]={"_all","_all_part2","_all_part3","_all_part4","_all_part5","_all_part6"};
+  FILE *files[6]={NULL,NULL,NULL,NULL,NULL,NULL};
   char file[520]; //The -o name (up to 499 characters) and a suffix
-  char file2[520];
-  char file3[520];
-  char file4[520];
-  char file5[520];
-  char file6[520];
   //char sys_cmd[500];
   int time1;
-  float back;
 
   char wa[3];
   int status=1; //1 if every file was written, 0 if one could not be opened
@@ -786,59 +914,15 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
 
   //Put all cells into one file --4/24/03, so no more writing out a
   //separate file for each and every cell.
-  strcpy(file,basename);
-  strcat(file,"_all");
-
-  strcpy(file2,file);
-  strcat(file2,"_part2");
-
-  strcpy(file3,file);
-  strcat(file3,"_part3");
-
-  strcpy(file4,file);
-  strcat(file4,"_part4");
-
-  strcpy(file5,file);
-  strcat(file5,"_part5");
-
-  strcpy(file6,file);
-  strcat(file6,"_part6");
-
-  if((fp=fopen(file,wa))==NULL){
-    printf("Couldn't open file %s\n",file);
-    fflush(stdout);
-    status=0;
-    goto close_files;  //Close the files already open (B40)
-  }
-  if((fp2=fopen(file2,wa))==NULL){
-    printf("Couldn't open file %s\n",file2);
-    fflush(stdout);
-    status=0;
-    goto close_files;  //Close the files already open (B40)
-  }
-  if((fp3=fopen(file3,wa))==NULL){
-    printf("Couldn't open file %s\n",file3);
-    fflush(stdout);
-    status=0;
-    goto close_files;  //Close the files already open (B40)
-  }
-  if((fp4=fopen(file4,wa))==NULL){
-    printf("Couldn't open file %s\n",file4);
-    fflush(stdout);
-    status=0;
-    goto close_files;  //Close the files already open (B40)
-  }
-  if((fp5=fopen(file5,wa))==NULL){
-    printf("Couldn't open file %s\n",file5);
-    fflush(stdout);
-    status=0;
-    goto close_files;  //Close the files already open (B40)
-  }
-  if((fp6=fopen(file6,wa))==NULL){
-    printf("Couldn't open file %s\n",file6);
-    fflush(stdout);
-    status=0;
-    goto close_files;  //Close the files already open (B40)
+  for(k=0;k<6;k++){
+    strcpy(file,basename);
+    strcat(file,suffix[k]);
+    if((files[k]=fopen(file,wa))==NULL){
+      printf("Couldn't open file %s\n",file);
+      fflush(stdout);
+      status=0;
+      goto close_files;  //Close the files already open (B40)
+    }
   }
 
   for(i=0;i<tracked->n_known;i++){
@@ -875,131 +959,14 @@ int output_cells(const struct found_cells *cells,const struct time_background *b
     */
 
     while(b!=NULL){
-      fprintf(fp,"% 4i % 4i % 4i % 4i  % 4i  % 10.6e  % 10.6e  % 4i ",
-	      b->index,
-	      time_index[b->i_time],
-	      b->secs,
-	      ((int)((b->x)+0.5)),
-	      ((int)((b->y)+0.5)),
-	      b->fluor,
-	      b->a,
-	      b->n);
-      fprintf(fp,"% 10.6e ",
-	      b->fft_stat);
-      //asg--7/31/03--Don't really use these statistics any more.
-      //Start replacing them with circumference, etc.
-      //fprintf(fp,"% 10.6e ",b->pos_sig_mean_x);
-      //fprintf(fp,"% 10.6e ",b->pos_sig_mean_y);
-      //fprintf(fp,"% 10.6e ",b->pos_sig_mean_r);
-      //fprintf(fp,"% 10.6e ",b->pos_sig_rms_r);
-      //fprintf(fp,"% 10.6e ",b->neg_sig_mean_x);
-      fprintf(fp,"% 10.6e ",b->circumference);
-      fprintf(fp,"% 10.6e ",b->major_axis_length1);
-      fprintf(fp,"% 10.6e ",b->minor_axis_length1);
-
-      //fprintf(fp,"% 10.6e ",b->major_axis_length2);
-      //fprintf(fp,"% 10.6e ",b->minor_axis_length2);
-      //asg--9/14/04-->Fill this position with the nuclear stuff.
-      //Changed in output_...9.kumac's also.
-      fprintf(fp,"% 10.6e ",b->fl_nucleus3);
-      fprintf(fp,"% 10.6e ",b->area_nucleus3);
-
-      //      fprintf(fp,"% 10.6e ",b->neg_sig_mean_y);
-      fprintf(fp,"% 4i ",b->flag);
-      fprintf(fp,"% 10.6e ",b->vol_rotation);
-      //fprintf(fp,"% 10.6e ",b->neg_sig_mean_r);
-      //fprintf(fp,"% 10.6e ",b->neg_sig_rms_r);
-      fprintf(fp,"% 10.6e ",b->vol_cone);
-
-      //fprintf(fp,"% 10.6e ",total_area[b->i_time]);
-      //fprintf(fp,"% 10.6e ",total_fluorescence[b->i_time]);
-      fprintf(fp,"% 10.6e ",b->vacuole_area);
-      fprintf(fp,"% 10.6e ",b->vacuole_fl);
-      back=background_of_cell(cells,background,b);
-      fprintf(fp,"% 10.6e ",back);
-      fprintf(fp,"\n");
-      //And stuff related to changing the radius of the cells
-      //(Put in new file so paw can read it all in)
-      fprintf(fp2,"% 10.6e ",b->fluor_p1);
-      fprintf(fp2,"% 10.6e ",b->area_p1);
-      fprintf(fp2,"% 10.6e ",b->fluor_m1);
-      fprintf(fp2,"% 10.6e ",b->area_m1);
-      fprintf(fp2,"% 10.6e ",b->fluor_m2);
-      fprintf(fp2,"% 10.6e ",b->area_m2);
-      fprintf(fp2,"% 10.6e ",b->fluor_m3);
-      fprintf(fp2,"% 10.6e ",b->area_m3);
-      fprintf(fp2,"\n");
-
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      b->fl_nucleus1,b->fl_nucleus_from_search1,b->area_nucleus1);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      b->fl_nucleus2,b->fl_nucleus_from_search2,b->area_nucleus2);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      b->fl_nucleus3,b->fl_nucleus_from_search3,b->area_nucleus3);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      b->fl_nucleus4,b->fl_nucleus_from_search4,b->area_nucleus4);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      b->fl_nucleus5,b->fl_nucleus_from_search5,b->area_nucleus5);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      b->fl_nucleus6,b->fl_nucleus_from_search6,b->area_nucleus6);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      0.0,0.0,0.0);
-      fprintf(fp3,"% 10.6e % 10.6e % 10.6e ",
-	      0.0,0.0,0.0);
-      fprintf(fp3,"\n");
-
-			//V1.4.5
-      fprintf(fp4,"% 4i % 4i ",
-	      b->x_nucleus,b->y_nucleus);
-      fprintf(fp4,"\n");
-
-
-      //Local background stuff
-      //Repeat id, time, and flag in file
-      fprintf(fp5,"% 4i % 4i % 4i",
-	      b->index,
-	      time_index[b->i_time],
-	      b->flag);
-      fprintf(fp5,"% 10.6e % 10.6e % 10.6e ",
-	      b->back_p5,
-	      b->pixels_back_p5,
-	      b->pixels_total_p5);
-      fprintf(fp5,"% 10.6e % 10.6e % 10.6e ",
-	      b->back_phalfminor,
-	      b->pixels_back_phalfminor,
-	      b->pixels_total_phalfminor);
-      fprintf(fp5,"\n");
-
-      //Volume calculations and v_effective calculations
-      //Repeat id, time, and flag in file
-      fprintf(fp6,"% 4i % 4i % 4i ",
-	      b->index,
-	      time_index[b->i_time],
-	      b->flag);
-      fprintf(fp6,"% 10.6e % 10.6e % 10.6e ",
-	      b->surface_area,
-	      b->vol_cone,
-	      b->vol_sphere);
-      fprintf(fp6,"% 10.6e % 10.6e % 10.6e % 10.6e % 10.6e % 10.6e ",
-	      b->vol_eff_1,
-	      b->vol_eff_2,
-	      b->vol_eff_3,
-	      b->vol_eff_4,
-	      b->vol_eff_5,
-	      b->vol_eff_6);
-      fprintf(fp6,"\n");
-
-
+      write_paw_rows(files,cells,background,b,time_index);
       b=b->next;
     }
   }
  close_files:
-  if (fp!=NULL)fclose(fp);
-  if (fp2!=NULL)fclose(fp2);
-  if (fp3!=NULL)fclose(fp3);
-  if (fp4!=NULL)fclose(fp4);
-  if (fp5!=NULL)fclose(fp5);
-  if (fp6!=NULL)fclose(fp6);
+  for(k=0;k<6;k++){
+    if (files[k]!=NULL)fclose(files[k]);
+  }
 
   return status;
 }
