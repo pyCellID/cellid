@@ -368,6 +368,164 @@ static int parse_command_line(int argc, char *argv[], struct command_line *cl){
 }
 
 /**
+ * @brief Prints the help of the command line (-h, -?, --help).
+ *
+ * Until 1.6.0 this was part of main().
+ *
+ * @ingroup core
+ */
+static void print_help(void){
+  printf("\n\n");
+  printf("CellID help:\n");
+  printf("  -- Usage: cell -b BF/list/file.txt -f FL/list/file.txt -p parameters/list/file.txt -o output/path/prefix/Position4/out [-D dark/list/file.txt] [-F flat/list/file.txt] [-l] [-i] [-m] [-t] [-w] [-h] \n");
+  printf("  -- For detailed usage, visit: https://github.com/darksideoftheshmoo/cellid-linux/tree/mask_mod\n");
+  printf("  -- Parameters: \n");
+  printf("     -p <path> Path to a text file containing a list of segmentation parameters.\n");
+  printf("     -b <path> Path to a text file containing a list of paths to 'BF' images used for segmentation.\n");
+  printf("     -f <path> Path to a text file containing a list of paths to 'FL' images used for quantification.\n");
+  printf("     -o <path> Output path prefix; the relative or absolute path where output files will be saved, including the file prefix (tipically 'out').\n");
+  printf("     -g <path> Path to a text file containing a list of paths to 'third' images used for estimating the position of the nucleus or vacuole.\n");
+  printf("     -D <path> Path to a list of 'dark' images used for background correction, one name per line (optional, correction skipped by default).\n");
+  printf("     -F <path> Path to a list of 'flat' images used for flattening correction, one name per line (optional, correction skipped by default).\n");
+  printf("     -l        Set cell boundary pixel intensities proportional to each cellID, following the relationship 'cellID = 65535 - boundary_intensity - 1'. Also adds cellID numbers to the cells, with maximum pixel intensity (65535). (optional, off by default).\n");
+  printf("     -i        Set cell boundary and interior pixel intensities proportional to each cellID (optional, disabled by default). This overrides cell labeling with '-l'.\n");
+  printf("     -m        Replace contents of the BF.out TIFF files with segmentation masks only, removing image data (optional, disabled by default).\n");
+  printf("     -t        Output cell boundary and interior coords to a compressed TSV file (optional, disabled by default).\n");
+  printf("     -w        Offset boundary and interior pixel intensities by a calculated 'interior_offset' threshold. cellID will relate to interior pixel intensities with the relationship 'cellID = 65535 - boundary_intensity - interior_offset - 1'. The offset defaults to 5000, but may have a larger value for images or time series with more than 2500 cells.\n");
+  printf("     -z        Write the absolute time of the first image to a text file (optional, disabled by default).\n");
+  printf("     -h        Show the help message.\n");
+  printf("\n\n");
+}
+
+/**
+ * @brief Settles the configuration of the run from what parameters.txt and
+ *        the command line said, and prints it: the image type, the side of a
+ *        FRET image, the third image, the alignment and the id offset.
+ *
+ * Until 1.6.0 this was part of main().
+ *
+ * @param parameters The parameters: image_type, third_image_type and
+ *                   overall_id_offset are settled here.
+ * @param options    The run options: nuclear_fret_lower and
+ *                   align_individual_cells are settled here.
+ * @param cl         The command line (whether there is a -g list).
+ * @param append     "a" when the output is appended (append_output).
+ * @param do_append  1 when the output is appended.
+ * @ingroup core
+ */
+static void settle_configuration(struct parameters *parameters,struct run_options *options,const struct command_line *cl,char *append,int *do_append){
+  //V1.4.5
+  printf("Using nucleus radii %i %i %i %i %i %i px.\n",parameters->nucleus_radii[0],parameters->nucleus_radii[1]
+              ,parameters->nucleus_radii[2],parameters->nucleus_radii[3],parameters->nucleus_radii[4],parameters->nucleus_radii[5]);
+
+
+  //Printing the final fret and image type parameters
+  if (options->fret_image==1){
+     printf("Searching a split FRET image.\n");
+    if(parameters->image_type==fret_bf_top_only){
+      printf("Cells on top part of BF image only.\n");
+    }else if(parameters->image_type==fret_bf_bottom_only){
+        printf("Cells on bottom part of BF image only.\n");
+      }else if(parameters->image_type==fret_bf_bottom_and_top){
+        printf("Cells on bottom and top part of BF image.\n");
+      }
+    //If nuclear_fret_lower wasn't set, set to defaults
+    if (options->nuclear_fret_lower==(-1)){
+      if (parameters->third_image_type==no_third_image){
+          options->nuclear_fret_lower=1; //Upper part if third image
+      }else{
+          options->nuclear_fret_lower=0; //Lower part if no third image
+      }
+    }
+    if (options->nuclear_fret_lower==1){
+      printf("Using top part of nuclear-image for nucleus.\n");
+    }else{
+      printf("Using bottom part of nuclear-image for nucleus.\n");
+    }
+
+  } else {
+    //image_type is either a fret type, or one of the following
+    if (strstr(options->str_image_type,"bright")!=NULL){
+        parameters->image_type=bright_field;                                         // "#define bright_field 0" at core/parameters.h
+        printf("Searching brightfield image for cells.\n");
+      }else if(strstr(options->str_image_type,"decon")!=NULL){
+        parameters->image_type=metamorph_deconvolution;
+        printf("Searching metamorph_deconvolution image for cells.\n");
+      }else if(strstr(options->str_image_type,"hex")!=NULL){
+        parameters->image_type=hexagonal_grid;
+        printf("Searching hexagonal_grid image type for cells.\n");
+      //}else if(strstr(str_image_type,"membrane_tagged_fl")!=NULL){
+      //  image_type=membrane_tagged_fl;
+      //  printf("Searching a membrane tagged fluor image for cells.\n");
+      }else if(strstr(options->str_image_type,"confocal")!=NULL){
+        parameters->image_type=confocal_transmission;
+        printf("Searching a confocal transmission image for cells.\n");
+      }
+  }
+
+
+  //Printing final values
+  printf("\nConfiguration for this run:\n");
+  if(options->align_fl==1){
+    printf("    Will align all FL files to first FL file.\n");
+  }else if (options->align_fl==2){
+    //Every FL file is aligned to the bright field of its time point, not
+    //only the first one (P15, docs/behavior.md).
+    printf("    Will align first FL files to brightfield.\n");
+  }
+
+
+  if(options->treat_brightfield_as_fluorescence==1){
+      printf("    Adding BF image as additional fluorescence image.\n");
+  }
+
+  //Cheking for third image type, note that the same string has been read in
+  //parametes.txt
+  if((strstr(options->str_third_img_label,"nuclear")!=NULL)){
+      parameters->third_image_type=nuclear_label;
+      printf("    Third image will be used to label nucleus.\n");
+    }else if(strstr(options->str_third_img_label,"vacuole")!=NULL){
+      parameters->third_image_type=vacuole_label;
+      printf("    Third image will be used to correct for vacuole.\n");
+    }else{
+      if(cl->third_list_file!=NULL){
+      printf("    Unknown third image type, ignoring third images.");
+    }
+      parameters->third_image_type=no_third_image;
+    }
+
+  //printing values
+  if(options->align_individual_cells_boundary==1){
+    options->align_individual_cells=1;
+      printf("    Will wiggle each cell around to re-align with BF using boundary.\n");
+    }else if(options->align_individual_cells==1){
+    printf("    Will wiggle each cell around to re-align with BF.\n");
+  }
+
+
+  if (parameters->overall_id_offset>=0){
+
+      strcpy(append,"a");
+      *do_append=1;
+      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("!!!!              !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("!!!!    WARNING   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("!!!!              !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("!!!!                                       !!!!!!\n");
+      printf("!!!! We're going to OVERWRITE output data. !!!!!!\n");
+      printf("!!!!                                       !!!!!!\n");
+      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+      printf("All cells will be given ID offset %i.\n",
+        parameters->overall_id_offset);
+
+  }else{ //-1: no append_output line (a negative offset is an error, B27)
+    parameters->overall_id_offset=0;
+  }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -555,26 +713,7 @@ int main(int argc, char *argv[]){
   // Cell-ID help message
   // Params: p:b:f:o:D:F:limtwzh
   if(cl.help_flag==1){
-    printf("\n\n");
-    printf("CellID help:\n");
-    printf("  -- Usage: cell -b BF/list/file.txt -f FL/list/file.txt -p parameters/list/file.txt -o output/path/prefix/Position4/out [-D dark/list/file.txt] [-F flat/list/file.txt] [-l] [-i] [-m] [-t] [-w] [-h] \n");
-    printf("  -- For detailed usage, visit: https://github.com/darksideoftheshmoo/cellid-linux/tree/mask_mod\n");
-    printf("  -- Parameters: \n");
-    printf("     -p <path> Path to a text file containing a list of segmentation parameters.\n");
-    printf("     -b <path> Path to a text file containing a list of paths to 'BF' images used for segmentation.\n");
-    printf("     -f <path> Path to a text file containing a list of paths to 'FL' images used for quantification.\n");
-    printf("     -o <path> Output path prefix; the relative or absolute path where output files will be saved, including the file prefix (tipically 'out').\n");
-    printf("     -g <path> Path to a text file containing a list of paths to 'third' images used for estimating the position of the nucleus or vacuole.\n");
-    printf("     -D <path> Path to a list of 'dark' images used for background correction, one name per line (optional, correction skipped by default).\n");
-    printf("     -F <path> Path to a list of 'flat' images used for flattening correction, one name per line (optional, correction skipped by default).\n");
-    printf("     -l        Set cell boundary pixel intensities proportional to each cellID, following the relationship 'cellID = 65535 - boundary_intensity - 1'. Also adds cellID numbers to the cells, with maximum pixel intensity (65535). (optional, off by default).\n");
-    printf("     -i        Set cell boundary and interior pixel intensities proportional to each cellID (optional, disabled by default). This overrides cell labeling with '-l'.\n");
-    printf("     -m        Replace contents of the BF.out TIFF files with segmentation masks only, removing image data (optional, disabled by default).\n");
-    printf("     -t        Output cell boundary and interior coords to a compressed TSV file (optional, disabled by default).\n");
-    printf("     -w        Offset boundary and interior pixel intensities by a calculated 'interior_offset' threshold. cellID will relate to interior pixel intensities with the relationship 'cellID = 65535 - boundary_intensity - interior_offset - 1'. The offset defaults to 5000, but may have a larger value for images or time series with more than 2500 cells.\n");
-    printf("     -z        Write the absolute time of the first image to a text file (optional, disabled by default).\n");
-    printf("     -h        Show the help message.\n");
-    printf("\n\n");
+    print_help();
     return 0;
   }
 
@@ -585,115 +724,7 @@ int main(int argc, char *argv[]){
       system("mkdir -p cells");
   }
 
-  //V1.4.5
-  printf("Using nucleus radii %i %i %i %i %i %i px.\n",parameters.nucleus_radii[0],parameters.nucleus_radii[1]
-              ,parameters.nucleus_radii[2],parameters.nucleus_radii[3],parameters.nucleus_radii[4],parameters.nucleus_radii[5]);
-
-
-  //Printing the final fret and image type parameters
-  if (options.fret_image==1){
-     printf("Searching a split FRET image.\n");
-    if(parameters.image_type==fret_bf_top_only){
-      printf("Cells on top part of BF image only.\n");
-    }else if(parameters.image_type==fret_bf_bottom_only){
-        printf("Cells on bottom part of BF image only.\n");
-      }else if(parameters.image_type==fret_bf_bottom_and_top){
-        printf("Cells on bottom and top part of BF image.\n");
-      }
-    //If nuclear_fret_lower wasn't set, set to defaults
-    if (options.nuclear_fret_lower==(-1)){
-      if (parameters.third_image_type==no_third_image){
-          options.nuclear_fret_lower=1; //Upper part if third image
-      }else{
-          options.nuclear_fret_lower=0; //Lower part if no third image
-      }
-    }
-    if (options.nuclear_fret_lower==1){
-      printf("Using top part of nuclear-image for nucleus.\n");
-    }else{
-      printf("Using bottom part of nuclear-image for nucleus.\n");
-    }
-
-  } else {
-    //image_type is either a fret type, or one of the following
-    if (strstr(options.str_image_type,"bright")!=NULL){
-        parameters.image_type=bright_field;                                         // "#define bright_field 0" at core/parameters.h
-        printf("Searching brightfield image for cells.\n");
-      }else if(strstr(options.str_image_type,"decon")!=NULL){
-        parameters.image_type=metamorph_deconvolution;
-        printf("Searching metamorph_deconvolution image for cells.\n");
-      }else if(strstr(options.str_image_type,"hex")!=NULL){
-        parameters.image_type=hexagonal_grid;
-        printf("Searching hexagonal_grid image type for cells.\n");
-      //}else if(strstr(str_image_type,"membrane_tagged_fl")!=NULL){
-      //  image_type=membrane_tagged_fl;
-      //  printf("Searching a membrane tagged fluor image for cells.\n");
-      }else if(strstr(options.str_image_type,"confocal")!=NULL){
-        parameters.image_type=confocal_transmission;
-        printf("Searching a confocal transmission image for cells.\n");
-      }
-  }
-
-
-  //Printing final values
-  printf("\nConfiguration for this run:\n");
-  if(options.align_fl==1){
-    printf("    Will align all FL files to first FL file.\n");
-  }else if (options.align_fl==2){
-    //Every FL file is aligned to the bright field of its time point, not
-    //only the first one (P15, docs/behavior.md).
-    printf("    Will align first FL files to brightfield.\n");
-  }
-
-
-  if(options.treat_brightfield_as_fluorescence==1){
-      printf("    Adding BF image as additional fluorescence image.\n");
-  }
-
-  //Cheking for third image type, note that the same string has been read in
-  //parametes.txt
-  if((strstr(options.str_third_img_label,"nuclear")!=NULL)){
-      parameters.third_image_type=nuclear_label;
-      printf("    Third image will be used to label nucleus.\n");
-    }else if(strstr(options.str_third_img_label,"vacuole")!=NULL){
-      parameters.third_image_type=vacuole_label;
-      printf("    Third image will be used to correct for vacuole.\n");
-    }else{
-      if(cl.third_list_file!=NULL){
-      printf("    Unknown third image type, ignoring third images.");
-    }
-      parameters.third_image_type=no_third_image;
-    }
-
-  //printing values
-  if(options.align_individual_cells_boundary==1){
-    options.align_individual_cells=1;
-      printf("    Will wiggle each cell around to re-align with BF using boundary.\n");
-    }else if(options.align_individual_cells==1){
-    printf("    Will wiggle each cell around to re-align with BF.\n");
-  }
-
-
-  if (parameters.overall_id_offset>=0){
-
-      strcpy(append,"a");
-      do_append=1;
-      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("!!!!              !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("!!!!    WARNING   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("!!!!              !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("!!!!                                       !!!!!!\n");
-      printf("!!!! We're going to OVERWRITE output data. !!!!!!\n");
-      printf("!!!!                                       !!!!!!\n");
-      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
-      printf("All cells will be given ID offset %i.\n",
-        parameters.overall_id_offset);
-
-  }else{ //-1: no append_output line (a negative offset is an error, B27)
-    parameters.overall_id_offset=0;
-  }
+  settle_configuration(&parameters,&options,&cl,append,&do_append);
 
 
   //Read in the files
