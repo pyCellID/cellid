@@ -11,7 +11,3 @@ int file_type;
 #endif
 
 
-//V1.2a Mapping bright field an fluorescence images
-#define bf_fl_mapping_time 0
-#define bf_fl_mapping_list 1
-

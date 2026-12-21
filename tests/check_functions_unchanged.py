@@ -81,7 +81,9 @@ def compile_tree(src, workdir):
         out = Path(workdir) / str(rel).replace("/", "_")
         out.mkdir()
         subprocess.run(["gcc", *FLAGS, "-I", str(src.parent / "include"), "-I", str(src),
-                        "-I", str(c_file.parent),
+                        # Only for #include "..." : with -I, src/core/limits.h
+                        # would hide the system's <limits.h>.
+                        "-iquote", str(c_file.parent),
                         str(c_file), "-o", "object.o"], cwd=out, check=True)
         dump = next(out.glob("*.gimple"))
         for name, body in functions(dump).items():

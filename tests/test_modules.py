@@ -28,7 +28,7 @@ PROGRAMS = sorted((ROOT / "tests" / "c").glob("test_*.c"))
 FP_FLAGS = ["-ffp-contract=off"]
 LIBS = ["-ltiff", "-lz", "-lm"]
 # Modules that a module uses, compiled with its test program.
-DEPENDENCIES = {"fret": ["regions"]}
+DEPENDENCIES = {"fret": ["regions"], "core": ["geometry"]}
 
 
 def module_of(program):
