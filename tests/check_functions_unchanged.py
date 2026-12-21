@@ -65,6 +65,10 @@ def functions(dump):
             return names[word]
 
         body = [line for line in text[head.end():end].split("\n") if line.strip()]
+        # gcc prints the attributes of the next function (such as access, for
+        # an array parameter) before its signature, so they end up here.
+        while body and body[-1].startswith("__attribute__"):
+            body.pop()
         result[head.group(1)] = [NUMBERED.sub(rename, line) for line in body]
     return result
 
