@@ -548,6 +548,259 @@ static void settle_configuration(struct parameters *parameters,struct run_option
 }
 
 /**
+ * @brief Adds the bright-field images to the fluorescence list, to measure
+ *        them as one more channel (treat_brightfield_as_fluorescence_also).
+ *
+ * Pairing by list, each bright field is inserted after its last use; pairing
+ * by time, it is added once at the end and sorted by time later. Until 1.6.0
+ * this was part of main().
+ *
+ * @param options The run options (how images are paired).
+ * @param lists   The image lists, changed here.
+ * @return 0; 8 if the lists would have more than max_files images (B07).
+ * @ingroup core
+ */
+static int add_bright_fields_as_fluorescence(const struct run_options *options,struct image_lists *lists){
+  int i,j;
+  int phase_exists; //mask_mod
+
+  //if mapping list we have to duplicate the phase file list
+  if(options->bf_fl_mapping==bf_fl_mapping_list){
+    /*
+    mask_mod: commented this section, as it incorrectly copied phase files.
+    See comment below
+
+    //adding first bf as fl
+    phase_files[n_phase]=(char *)malloc(max_strlen*sizeof(char));
+    strcpy(phase_files[n_phase],phase_files[0]);
+    fluor_files[n_fluor]=(char *)malloc(max_strlen*sizeof(char));
+    strcpy(fluor_files[n_fluor],phase_files[0]);
+
+    n_bf_as_fl=1;
+
+    //adding new bf as fl
+    for(i=1;i<n_phase;i++){
+        for(j=0;j<i;j++){
+            if(strstr(phase_files[i],phase_files[j])==NULL){//new bf
+              phase_files[n_phase+n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
+              strcpy(phase_files[n_phase+n_bf_as_fl],phase_files[i]);
+              fluor_files[n_fluor+n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
+              strcpy(fluor_files[n_fluor+n_bf_as_fl],phase_files[i]);
+              n_bf_as_fl++;
+            }
+        }
+    }
+    n_phase+=n_bf_as_fl;
+    n_fluor+=n_bf_as_fl;
+    */
+
+    // mask_mod: this corrects the addition of 'phase' images to the 'fluor'
+    // list. It first gets a list of unique phase (BF) images, and then
+    // inserts them as the last FL channel in fluor_files, and at the
+    // corresponding position in phase_files.
+
+    // Get unique phase image names from phase_files
+    char *phase_unique[lists->n_phase];
+    lists->n_bf_as_fl=0;
+    // Loop over all phase images in phase_files
+    for(i=0;i<lists->n_phase;i++){
+      phase_exists=0;
+      for(j=0;j<lists->n_bf_as_fl;j++){
+        // Check if phase image already exists in phase_unique
+        if(strstr(lists->phase_files[i],phase_unique[j])!=NULL) phase_exists=1;
+      }
+      // If it does not, add it to phase_unique
+      if(phase_exists==0){
+        phase_unique[lists->n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
+        strcpy(phase_unique[lists->n_bf_as_fl],lists->phase_files[i]);
+        lists->n_bf_as_fl++;
+      }
+    }
+
+    // Add unique phase images into phase_files and fluor_files as last fluor
+    // channel
+    int insert_pos;
+    // Loop over unique phase images in phase_unique
+    for(i=0;i<lists->n_bf_as_fl;i++){
+      // Find last occurence of phase image in phase_files
+      insert_pos=-1;
+      for(j=0;j<lists->n_phase;j++) if(strstr(phase_unique[i],lists->phase_files[j])!=NULL) insert_pos=j+1;
+
+      // This should always be true, but just in case...
+      if((insert_pos>-1)&&(lists->n_phase>=max_files)){
+        printf("Error: with treat_brightfield_as_fluorescence_also the lists "
+               "have more than %i images; Cell-ID accepts at most %i.\n",
+               max_files,max_files);
+        return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
+      }
+      if(insert_pos>-1){
+        // Allocate space at end of phase_files and fluor_files
+        lists->phase_files[lists->n_phase]=(char *)malloc(max_strlen*sizeof(char));
+        lists->fluor_files[lists->n_phase]=(char *)malloc(max_strlen*sizeof(char));
+        // Move all files behind insert_pos one index forward
+        for(j=lists->n_phase;j>insert_pos;j--){
+          lists->phase_files[j]=lists->phase_files[j-1];
+          lists->fluor_files[j]=lists->fluor_files[j-1];
+        }
+        // Insert phase image at insert_pos in phase_files and fluor_files
+        lists->phase_files[insert_pos]=phase_unique[i];
+        lists->fluor_files[insert_pos]=phase_unique[i];
+        lists->flag_bf[insert_pos]=1; //mark that is a brightfield
+        lists->n_phase++;
+        lists->n_fluor++;
+      }
+    }
+
+  }else{
+    /*
+    mask_mod: replaced by next for loop. See comment below.
+    //Copy brightfield image names into fluor list
+    for(i=0;i<n_phase;i++){
+      fluor_files[n_fluor]=(char *)malloc(max_strlen*sizeof(char));
+      strcpy(fluor_files[n_fluor],phase_files[i]);
+      flag_bf[n_fluor]=1; //mark that is a brightfield
+      n_fluor++;
+    }
+    */
+
+    //mask_mod: this is an attempt to fix BF_as_FL when bf_fl_mapping==bf_fl_mapping_time.
+    // However, the image sorting by acquisition time doesn't seem to work
+    // correctly, so although this fixes the addition of 'phase' images
+    // to the 'fluor' list, there are more errors downstream.
+    //Copy brightfield image names into fluor list
+    for(i=0;i<lists->n_phase;i++){
+      phase_exists=0;
+      for(j=0;j<lists->n_fluor;j++){
+        if(strstr(lists->phase_files[i],lists->fluor_files[j])!=NULL) phase_exists=1;
+      }
+      if((phase_exists==0)&&(lists->n_fluor>=max_files)){
+        printf("Error: with treat_brightfield_as_fluorescence_also the "
+               "fluorescence list has more than %i images; Cell-ID accepts "
+               "at most %i.\n",max_files,max_files);
+        return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
+      }
+      if(phase_exists==0){
+        lists->fluor_files[lists->n_fluor]=(char *)malloc(max_strlen*sizeof(char));
+        strcpy(lists->fluor_files[lists->n_fluor],lists->phase_files[i]);
+        lists->flag_bf[lists->n_fluor]=1; //mark that is a brightfield
+        lists->n_fluor++;
+      }
+    }
+  }
+  return 0;
+}
+
+/**
+ * @brief Reads the image lists of the command line (-b, -f, -g, -D, -F),
+ *        adds the bright fields as fluorescence images if asked, and checks
+ *        that there is one third image per fluorescence image.
+ *
+ * The lists -D and -F are optional: if missing, there are no corrections.
+ * The exposure time of each dark image is read here. Until 1.6.0 this was
+ * part of main().
+ *
+ * @param cl      The command line (the names of the lists).
+ * @param options The run options.
+ * @param lists   Where the lists are stored.
+ * @return 0; 3 if -g and -f differ in length; 7 if -b, -f or -g cannot be
+ *         opened; 8 if a list is not valid (B06, B07, B15).
+ * @ingroup core
+ */
+static int read_image_lists(const struct command_line *cl,const struct run_options *options,struct image_lists *lists){
+  int i;
+  int list_status; //What read_image_list() returned
+
+  for(i=0;i<max_files;i++){
+    lists->flag_bf[i]=0; //for case of treat_bright_field_as_fluorescnece,
+                  //this will mark which files were the brighr field files
+  }
+  lists->n_bf_as_fl=0; //V1.4.2
+
+  //Read in the names of the phase and fluorescence files.
+  printf("\nRead in the names of the phase and fluorescence files.\n");
+
+  //loading brightfield file names into array phase_files
+  list_status=read_image_list(cl->bright_list_file,"-b",lists->phase_files,&lists->n_phase);
+  if(list_status==7){
+    printf("Couldnt open file %s.\n",cl->bright_list_file);
+    return 7;  // Exit code for problems opening a file.
+  }
+  if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+  }
+
+  //loading fluorescence file names into array fluor_files
+  list_status=read_image_list(cl->fluor_list_file,"-f",lists->fluor_files,&lists->n_fluor);
+  if(list_status==7){
+    printf("Couldnt open file %s.\n",cl->fluor_list_file);
+    return 7;  // Exit code for problems opening a file.
+  }
+  if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+  }
+
+  lists->n_third=0;
+  if (cl->third_list_file!=NULL){//if there is a third image
+    list_status=read_image_list(cl->third_list_file,"-g",lists->third_files,&lists->n_third);
+    if(list_status==7){
+      printf("Couldnt open file %s.\n",cl->third_list_file);
+      return 7;  // Exit code for problems opening a file.
+    }
+    if(list_status==8){
+      return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+    }
+  }
+
+  if (options->treat_brightfield_as_fluorescence==1){
+    list_status=add_bright_fields_as_fluorescence(options,lists);
+    if(list_status!=0){
+      return list_status;
+    }
+  }
+
+  //One third image per fluorescence image, counting the bright fields
+  //measured as fluorescence (B19, checked since 1.5.1).
+  if ((cl->third_list_file!=NULL)&&(lists->n_third!=lists->n_fluor)){
+    printf("The number of elements in %s (%i) and %s (%i) must be equal:\n",
+           cl->third_list_file,lists->n_third,cl->fluor_list_file,lists->n_fluor);
+    printf("one third image per fluorescence image");
+    if (options->treat_brightfield_as_fluorescence==1){
+      printf(", counting the bright fields measured as fluorescence");
+    }
+    printf(".\n");
+    return 3;  // Exit code for lists of different lengths.
+  }
+
+  //dark files
+  list_status=read_image_list(cl->dark_list_file,"-D",lists->dark_files,&lists->n_dark);
+  if(list_status==7){
+    printf("%s not found. No dark-field corrections.\n", cl->dark_list_file);
+    lists->n_dark=0;
+  }else if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+  }else{
+    for(i=0;i<lists->n_dark;i++){
+      //Get exposure time of each. (Note that we're going to end up
+      //reading these in every time, instead of saving them in memory. We
+      //only do the correction once and we don't want to have them sitting
+      //around in memory probably.)
+      lists->exposure[i]=get_exposure(lists->dark_files[i]);
+      printf("Found %s with exposure time: %f\n", lists->dark_files[i], lists->exposure[i]);
+    }
+  }
+
+  //Files to flatten image
+  list_status=read_image_list(cl->flat_list_file,"-F",lists->flat_files,&lists->n_flat);
+  if(list_status==7){
+    printf("%s not found. No flattening-image corrections.\n",cl->flat_list_file);
+    lists->n_flat=0;
+  }else if(list_status==8){
+    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+  }
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -689,15 +942,10 @@ int main(int argc, char *argv[]){
   lists.n_third=-1;
   strcpy(append,"w");
   do_append=0;
-  for(i=0;i<max_files;i++){
-    lists.flag_bf[i]=0; //for case of treat_bright_field_as_fluorescnece,
-                  //this will mark which files were the brighr field files
-  }
 
 
 
   file_type=list_file; //V1.2a
-  lists.n_bf_as_fl=0; //V1.4.2
 
 
 
@@ -773,207 +1021,9 @@ int main(int argc, char *argv[]){
   printf("\nEnd checking of arguments.\n");
   //End checking of arguments
 
-  //Read in the names of the phase and fluorescence files.
-  printf("\nRead in the names of the phase and fluorescence files.\n");
-
-  //loading brightfield file names into array phase_files
-  list_status=read_image_list(cl.bright_list_file,"-b",lists.phase_files,&lists.n_phase);
-  if(list_status==7){
-    printf("Couldnt open file %s.\n",cl.bright_list_file);
-    return 7;  // Exit code for problems opening a file.
-  }
-  if(list_status==8){
-    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
-  }
-
-  //loading fluorescence file names into array fluor_files
-  list_status=read_image_list(cl.fluor_list_file,"-f",lists.fluor_files,&lists.n_fluor);
-  if(list_status==7){
-    printf("Couldnt open file %s.\n",cl.fluor_list_file);
-    return 7;  // Exit code for problems opening a file.
-  }
-  if(list_status==8){
-    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
-  }
-
-  lists.n_third=0;
-  if (cl.third_list_file!=NULL){//if there is a third image
-    list_status=read_image_list(cl.third_list_file,"-g",lists.third_files,&lists.n_third);
-    if(list_status==7){
-      printf("Couldnt open file %s.\n",cl.third_list_file);
-      return 7;  // Exit code for problems opening a file.
-    }
-    if(list_status==8){
-      return 8;  // Exit code for a list that is not valid (B06, B07, B15).
-    }
-  }
-
-  if (options.treat_brightfield_as_fluorescence==1){
-    int phase_exists; //mask_mod
-
-    //if mapping list we have to duplicate the phase file list
-    if(options.bf_fl_mapping==bf_fl_mapping_list){
-      /*
-      mask_mod: commented this section, as it incorrectly copied phase files.
-      See comment below
-
-      //adding first bf as fl
-      phase_files[n_phase]=(char *)malloc(max_strlen*sizeof(char));
-      strcpy(phase_files[n_phase],phase_files[0]);
-      fluor_files[n_fluor]=(char *)malloc(max_strlen*sizeof(char));
-      strcpy(fluor_files[n_fluor],phase_files[0]);
-
-      n_bf_as_fl=1;
-
-      //adding new bf as fl
-      for(i=1;i<n_phase;i++){
-          for(j=0;j<i;j++){
-              if(strstr(phase_files[i],phase_files[j])==NULL){//new bf
-                phase_files[n_phase+n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
-                strcpy(phase_files[n_phase+n_bf_as_fl],phase_files[i]);
-                fluor_files[n_fluor+n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
-                strcpy(fluor_files[n_fluor+n_bf_as_fl],phase_files[i]);
-                n_bf_as_fl++;
-              }
-          }
-      }
-      n_phase+=n_bf_as_fl;
-      n_fluor+=n_bf_as_fl;
-      */
-
-      // mask_mod: this corrects the addition of 'phase' images to the 'fluor'
-      // list. It first gets a list of unique phase (BF) images, and then
-      // inserts them as the last FL channel in fluor_files, and at the
-      // corresponding position in phase_files.
-
-      // Get unique phase image names from phase_files
-      char *phase_unique[lists.n_phase];
-      lists.n_bf_as_fl=0;
-      // Loop over all phase images in phase_files
-      for(i=0;i<lists.n_phase;i++){
-        phase_exists=0;
-        for(j=0;j<lists.n_bf_as_fl;j++){
-          // Check if phase image already exists in phase_unique
-          if(strstr(lists.phase_files[i],phase_unique[j])!=NULL) phase_exists=1;
-        }
-        // If it does not, add it to phase_unique
-        if(phase_exists==0){
-          phase_unique[lists.n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
-          strcpy(phase_unique[lists.n_bf_as_fl],lists.phase_files[i]);
-          lists.n_bf_as_fl++;
-        }
-      }
-
-      // Add unique phase images into phase_files and fluor_files as last fluor
-      // channel
-      int insert_pos;
-      // Loop over unique phase images in phase_unique
-      for(i=0;i<lists.n_bf_as_fl;i++){
-        // Find last occurence of phase image in phase_files
-        insert_pos=-1;
-        for(j=0;j<lists.n_phase;j++) if(strstr(phase_unique[i],lists.phase_files[j])!=NULL) insert_pos=j+1;
-
-        // This should always be true, but just in case...
-        if((insert_pos>-1)&&(lists.n_phase>=max_files)){
-          printf("Error: with treat_brightfield_as_fluorescence_also the lists "
-                 "have more than %i images; Cell-ID accepts at most %i.\n",
-                 max_files,max_files);
-          return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
-        }
-        if(insert_pos>-1){
-          // Allocate space at end of phase_files and fluor_files
-          lists.phase_files[lists.n_phase]=(char *)malloc(max_strlen*sizeof(char));
-          lists.fluor_files[lists.n_phase]=(char *)malloc(max_strlen*sizeof(char));
-          // Move all files behind insert_pos one index forward
-          for(j=lists.n_phase;j>insert_pos;j--){
-            lists.phase_files[j]=lists.phase_files[j-1];
-            lists.fluor_files[j]=lists.fluor_files[j-1];
-          }
-          // Insert phase image at insert_pos in phase_files and fluor_files
-          lists.phase_files[insert_pos]=phase_unique[i];
-          lists.fluor_files[insert_pos]=phase_unique[i];
-          lists.flag_bf[insert_pos]=1; //mark that is a brightfield
-          lists.n_phase++;
-          lists.n_fluor++;
-        }
-      }
-
-    }else{
-      /*
-      mask_mod: replaced by next for loop. See comment below.
-      //Copy brightfield image names into fluor list
-      for(i=0;i<n_phase;i++){
-        fluor_files[n_fluor]=(char *)malloc(max_strlen*sizeof(char));
-        strcpy(fluor_files[n_fluor],phase_files[i]);
-        flag_bf[n_fluor]=1; //mark that is a brightfield
-        n_fluor++;
-      }
-      */
-
-      //mask_mod: this is an attempt to fix BF_as_FL when bf_fl_mapping==bf_fl_mapping_time.
-      // However, the image sorting by acquisition time doesn't seem to work
-      // correctly, so although this fixes the addition of 'phase' images
-      // to the 'fluor' list, there are more errors downstream.
-      //Copy brightfield image names into fluor list
-      for(i=0;i<lists.n_phase;i++){
-        phase_exists=0;
-        for(j=0;j<lists.n_fluor;j++){
-          if(strstr(lists.phase_files[i],lists.fluor_files[j])!=NULL) phase_exists=1;
-        }
-        if((phase_exists==0)&&(lists.n_fluor>=max_files)){
-          printf("Error: with treat_brightfield_as_fluorescence_also the "
-                 "fluorescence list has more than %i images; Cell-ID accepts "
-                 "at most %i.\n",max_files,max_files);
-          return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
-        }
-        if(phase_exists==0){
-          lists.fluor_files[lists.n_fluor]=(char *)malloc(max_strlen*sizeof(char));
-          strcpy(lists.fluor_files[lists.n_fluor],lists.phase_files[i]);
-          lists.flag_bf[lists.n_fluor]=1; //mark that is a brightfield
-          lists.n_fluor++;
-        }
-      }
-    }
-  }
-
-  //One third image per fluorescence image, counting the bright fields
-  //measured as fluorescence (B19, checked since 1.5.1).
-  if ((cl.third_list_file!=NULL)&&(lists.n_third!=lists.n_fluor)){
-    printf("The number of elements in %s (%i) and %s (%i) must be equal:\n",
-           cl.third_list_file,lists.n_third,cl.fluor_list_file,lists.n_fluor);
-    printf("one third image per fluorescence image");
-    if (options.treat_brightfield_as_fluorescence==1){
-      printf(", counting the bright fields measured as fluorescence");
-    }
-    printf(".\n");
-    return 3;  // Exit code for lists of different lengths.
-  }
-
-  //dark files
-  list_status=read_image_list(cl.dark_list_file,"-D",lists.dark_files,&lists.n_dark);
-  if(list_status==7){
-    printf("%s not found. No dark-field corrections.\n", cl.dark_list_file);
-    lists.n_dark=0;
-  }else if(list_status==8){
-    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
-  }else{
-    for(i=0;i<lists.n_dark;i++){
-      //Get exposure time of each. (Note that we're going to end up
-      //reading these in every time, instead of saving them in memory. We
-      //only do the correction once and we don't want to have them sitting
-      //around in memory probably.)
-      lists.exposure[i]=get_exposure(lists.dark_files[i]);
-      printf("Found %s with exposure time: %f\n", lists.dark_files[i], lists.exposure[i]);
-    }
-  }
-
-  //Files to flatten image
-  list_status=read_image_list(cl.flat_list_file,"-F",lists.flat_files,&lists.n_flat);
-  if(list_status==7){
-    printf("%s not found. No flattening-image corrections.\n",cl.flat_list_file);
-    lists.n_flat=0;
-  }else if(list_status==8){
-    return 8;  // Exit code for a list that is not valid (B06, B07, B15).
+  list_status=read_image_lists(&cl,&options,&lists);
+  if(list_status!=0){
+    return list_status;  // Exit code 3, 7 or 8, as before.
   }
 
   //We're going to keep track of the ordinal number of
