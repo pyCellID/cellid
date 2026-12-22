@@ -149,3 +149,64 @@ def test_flat_without_time_stops_when_pairing_by_time(run, scene):
     assert "Couldn't get date and time for YFP_flat.tif." in by_time.log
     assert by_list.returncode == 0, by_list.log
     assert "Correcting with should-be-flat image YFP_flat.tif" in by_list.log
+
+
+def test_third_and_flat_images_get_their_times(run, scene):
+    """Characterization: when pairing by time, the third images (-g) and the
+    flats (-F) get their acquisition times too; the time of each third image is
+    printed (in seconds since midnight, and the day)."""
+    shape, bf = scene
+    fl = synth.flat(shape, 1000)
+    t1 = D(2026, 11, 27, 10, 0)
+    images = {
+        "BF_t1.tif": stamped(bf, t1),
+        "YFP_t1.tif": stamped(fl, t1 + dt.timedelta(seconds=5)),
+        "TH_t1.tif": stamped(fl, t1 + dt.timedelta(seconds=10)),
+        "YFP_flat.tif": stamped(synth.flat(shape, 10000), t1),
+    }
+    result = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], parameters=TIME_PARAMETERS,
+                 text_files={"third.txt": "TH_t1.tif\n", "flat.txt": "YFP_flat.tif\n"},
+                 extra_args=("-g", "third.txt", "-F", "flat.txt"))
+    assert result.returncode == 0, result.log
+    assert f"Thirdtime 0: {10 * 3600 + 10}" in result.log
+
+
+def test_images_taken_at_the_same_time_are_sorted_by_name(run, scene):
+    """Characterization: fluorescence images with the same acquisition time are
+    sorted by the first letter of their names (CFP before YFP)."""
+    shape, bf = scene
+    fl = synth.flat(shape, 1000)
+    t1 = D(2026, 11, 27, 10, 0)
+    same = t1 + dt.timedelta(seconds=5)
+    images = {"BF_t1.tif": stamped(bf, t1), "YFP_t1.tif": stamped(fl, same),
+              "CFP_t1.tif": stamped(fl, same)}
+    result = run(images, ["BF_t1.tif", "BF_t1.tif"], ["YFP_t1.tif", "CFP_t1.tif"],
+                 parameters=TIME_PARAMETERS)
+    assert result.returncode == 0, result.log
+    mapping = outputs.read_mapping(result.mapping)
+    assert list(mapping["fluor"].str.strip()) == ["CFP_t1.tif", "YFP_t1.tif"]
+
+
+def test_z_option_when_time_of_t0_cannot_be_written(run, scene):
+    """Characterization: if time_of_t0.txt cannot be opened, -z prints a line and
+    the run goes on."""
+    shape, bf = scene
+    fl = synth.flat(shape, 1000)
+    result = run({"BF.tif": bf, "FL.tif": fl, "time_of_t0.txt/keep": b""}, ["BF.tif"],
+                 ["FL.tif"], extra_args=("-z",))
+    assert result.returncode == 0, result.log
+    assert "Couldnt open file time_of_t0.txt." in result.log
+
+
+def test_third_image_without_time(run, scene):
+    """Characterization: a third image without acquisition time gets a line in
+    the log and the time 0, and the run goes on (unlike a flat, C06)."""
+    shape, bf = scene
+    fl = synth.flat(shape, 1000)
+    t1 = D(2026, 11, 27, 10, 0)
+    images = {"BF_t1.tif": stamped(bf, t1), "YFP_t1.tif": stamped(fl, t1), "TH_t1.tif": fl}
+    result = run(images, ["BF_t1.tif"], ["YFP_t1.tif"], parameters=TIME_PARAMETERS,
+                 text_files={"third.txt": "TH_t1.tif\n"}, extra_args=("-g", "third.txt"))
+    assert "Couldn't get date and time for TH_t1.tif." in result.log
+    assert "Thirdtime 0: 0  0" in result.log
+    assert result.returncode == 0, result.log
