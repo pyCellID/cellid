@@ -215,6 +215,22 @@ struct image_lists {
 };
 
 /**
+ * @brief When each image of the lists was taken: its day and its time of day,
+ *        and the earliest day of each list, to count seconds from it. Pairing
+ *        by list, all of them are 0.
+ *
+ * The bright fields (ph_), the fluorescence images (fl_), the third images
+ * (third_) and the flats (flat_). Until 1.6.0 these were local variables of
+ * main().
+ */
+struct acquisition_times {
+  int ph_d[max_files],ph_t[max_files],ph_dmin;
+  int fl_d[max_files],fl_t[max_files],fl_dmin;
+  int third_d[max_files],third_t[max_files],third_dmin;
+  int flat_d[max_files],flat_t[max_files],flat_dmin;
+};
+
+/**
  * @brief What the command line says: the files and the switches of a run.
  *
  * Filled by parse_command_line(); the parameters file is read after it,
@@ -883,10 +899,8 @@ int main(int argc, char *argv[]){
 
   float *ftmp;
 
-  int flat_d[max_files],flat_t[max_files],flat_dmin,flat_cur=-1;
-  int fl_d[max_files],fl_t[max_files],fl_dmin;
-  int ph_d[max_files],ph_t[max_files],ph_dmin;
-  int third_d[max_files],third_t[max_files],third_dmin;
+  struct acquisition_times times; //When each image was taken
+  int flat_cur=-1;
   int dtmp,t,d_cur,t_cur;
   unsigned short year;
   unsigned char month,day;
@@ -1039,7 +1053,7 @@ int main(int argc, char *argv[]){
     //Loop over all the files and calculate dates and times of each
     //(have to pull this out of metamorph's special tag in the tiff file)
     //V1.2a TODO modify, beware of ph_t, ph_dmin, ph_d arrays for future use
-    ph_dmin=(int)(0x1ffffff);
+    times.ph_dmin=(int)(0x1ffffff);
     for(i=0;i<lists.n_phase;i++){
       if(get_date_and_time(lists.phase_files[i],&dtmp,&t,&xstage,&ystage)==0){
         printf("Couldn't get date and time for %s.\n",lists.phase_files[i]);
@@ -1049,16 +1063,16 @@ int main(int argc, char *argv[]){
         ystage=-99999.0;
       }
       t=t/1000; //Convert to seconds
-      ph_t[i]=t;
-      if (dtmp<ph_dmin){
-        ph_dmin=dtmp;
+      times.ph_t[i]=t;
+      if (dtmp<times.ph_dmin){
+        times.ph_dmin=dtmp;
       }
-      ph_d[i]=dtmp;
+      times.ph_d[i]=dtmp;
       printf("Stage position: %e  %e\n",xstage,ystage);fflush(stdout);
     }
 
    //V1.2a TODO modify, beware of the fl_d, fl_dmin, fl_t arrays
-    fl_dmin=(int)(0x1ffffff);
+    times.fl_dmin=(int)(0x1ffffff);
     for(i=0;i<lists.n_fluor;i++){
       if(get_date_and_time(lists.fluor_files[i],&dtmp,&t,&xstage,&ystage)==0){
         printf("Couldn't get date and time for %s.\n",lists.fluor_files[i]);
@@ -1068,15 +1082,15 @@ int main(int argc, char *argv[]){
         ystage=-99999.0;
       }
       t=t/1000; //Convert to seconds
-      if (dtmp<fl_dmin){
-        fl_dmin=dtmp;
+      if (dtmp<times.fl_dmin){
+        times.fl_dmin=dtmp;
       }
-      fl_d[i]=dtmp;
-      fl_t[i]=t;
+      times.fl_d[i]=dtmp;
+      times.fl_t[i]=t;
     }
 
     //V1.2a TODO modify, beware of the third_t, dmin, d arrays
-    third_dmin=(int)(0x1ffffff);
+    times.third_dmin=(int)(0x1ffffff);
     for(i=0;i<lists.n_third;i++){
       if(get_date_and_time(lists.third_files[i],&dtmp,&t,&xstage,&ystage)==0){
         printf("Couldn't get date and time for %s.\n",lists.third_files[i]);
@@ -1086,26 +1100,26 @@ int main(int argc, char *argv[]){
         ystage=-99999.0;
       }
       t=t/1000;//Convert to seconds
-      third_t[i]=t;
-      if (dtmp<third_dmin){
-        third_dmin=dtmp;
+      times.third_t[i]=t;
+      if (dtmp<times.third_dmin){
+        times.third_dmin=dtmp;
       }
-      third_d[i]=dtmp;
-      printf("Thirdtime %i: %i  %i\n",i,third_t[i],third_d[i]);
+      times.third_d[i]=dtmp;
+      printf("Thirdtime %i: %i  %i\n",i,times.third_t[i],times.third_d[i]);
     }
 
-    flat_dmin=(int)(0x1ffffff);
+    times.flat_dmin=(int)(0x1ffffff);
     for(i=0;i<lists.n_flat;i++){
       if(get_date_and_time(lists.flat_files[i],&dtmp,&t,&xstage,&ystage)==0){
         printf("Couldn't get date and time for %s.\n",lists.flat_files[i]);
         return 5;  // Exit code for problems getting time info from image.
       }else{
         t=t/1000; //Convert to seconds
-        flat_t[i]=t;
-        if (dtmp<flat_dmin){
-            flat_dmin=dtmp;
+        times.flat_t[i]=t;
+        if (dtmp<times.flat_dmin){
+            times.flat_dmin=dtmp;
         }
-        flat_d[i]=dtmp;
+        times.flat_d[i]=dtmp;
       }
     }
 
@@ -1117,23 +1131,23 @@ int main(int argc, char *argv[]){
     //this, comment out the sort here).
     for (i=0;i<(lists.n_fluor-1);i++){
       for(j=i;j<lists.n_fluor;j++){
-        if ((((fl_d[i]-fl_dmin)*seconds_per_day)+(fl_t[i]))>
-             (((fl_d[j]-fl_dmin)*seconds_per_day)+(fl_t[j]))){
+        if ((((times.fl_d[i]-times.fl_dmin)*seconds_per_day)+(times.fl_t[i]))>
+             (((times.fl_d[j]-times.fl_dmin)*seconds_per_day)+(times.fl_t[j]))){
           //Swap them
-            d_cur=fl_d[i];
-            t_cur=fl_t[i];
+            d_cur=times.fl_d[i];
+            t_cur=times.fl_t[i];
             strcpy(line,lists.fluor_files[i]);
-            fl_d[i]=fl_d[j];
-            fl_t[i]=fl_t[j];
+            times.fl_d[i]=times.fl_d[j];
+            times.fl_t[i]=times.fl_t[j];
             strcpy(lists.fluor_files[i],lists.fluor_files[j]);
-            fl_d[j]=d_cur;
-            fl_t[j]=t_cur;
+            times.fl_d[j]=d_cur;
+            times.fl_t[j]=t_cur;
             strcpy(lists.fluor_files[j],line);
             k=lists.flag_bf[i];
             lists.flag_bf[i]=lists.flag_bf[j];
             lists.flag_bf[j]=k;
-        }else if ((((fl_d[i]-fl_dmin)*seconds_per_day)+(fl_t[i]))==
-                    (((fl_d[j]-fl_dmin)*seconds_per_day)+(fl_t[j]))){
+        }else if ((((times.fl_d[i]-times.fl_dmin)*seconds_per_day)+(times.fl_t[i]))==
+                    (((times.fl_d[j]-times.fl_dmin)*seconds_per_day)+(times.fl_t[j]))){
             //This is the case that the times are _equal_. This
             //could happen if the user has, say, symbolic links to
             //the same file to create holder-spaces at time points where
@@ -1141,14 +1155,14 @@ int main(int argc, char *argv[]){
             //data structure, etc. For this case, consider the first
             //letter of the name to sort by
             if ((*lists.fluor_files[i])>(*lists.fluor_files[j])){ //swap
-              d_cur=fl_d[i];
-              t_cur=fl_t[i];
+              d_cur=times.fl_d[i];
+              t_cur=times.fl_t[i];
               strcpy(line,lists.fluor_files[i]);
-              fl_d[i]=fl_d[j];
-              fl_t[i]=fl_t[j];
+              times.fl_d[i]=times.fl_d[j];
+              times.fl_t[i]=times.fl_t[j];
               strcpy(lists.fluor_files[i],lists.fluor_files[j]);
-              fl_d[j]=d_cur;
-              fl_t[j]=t_cur;
+              times.fl_d[j]=d_cur;
+              times.fl_t[j]=t_cur;
               strcpy(lists.fluor_files[j],line);
               k=lists.flag_bf[i];
                lists.flag_bf[i]=lists.flag_bf[j];
@@ -1166,25 +1180,25 @@ int main(int argc, char *argv[]){
     }
 
     //Assining null time values
-    ph_dmin=0.0;
-    fl_dmin=0.0;
+    times.ph_dmin=0.0;
+    times.fl_dmin=0.0;
     for(i=0;i<lists.n_phase;i++){
-      ph_d[i]=0.0;
-      ph_t[i]=0.0;
-      fl_d[i]=0.0;
-      fl_t[i]=0.0;
+      times.ph_d[i]=0.0;
+      times.ph_t[i]=0.0;
+      times.fl_d[i]=0.0;
+      times.fl_t[i]=0.0;
     }
 
-    third_dmin=0.0;
+    times.third_dmin=0.0;
     for(i=0;i<lists.n_third;i++){
-      third_t[i]=0.0;
-      third_d[i]=0.0;
+      times.third_t[i]=0.0;
+      times.third_d[i]=0.0;
     }
 
-    flat_dmin=0.0;
+    times.flat_dmin=0.0;
     for(i=0;i<lists.n_flat;i++){
-      flat_t[i]=0.0;
-      flat_d[i]=0.0;
+      times.flat_t[i]=0.0;
+      times.flat_d[i]=0.0;
     }
   }
 
@@ -1248,7 +1262,7 @@ int main(int argc, char *argv[]){
     if( (fp=fopen("time_of_t0.txt","a")) == NULL ){
       printf("Couldnt open file time_of_t0.txt.\n");
     }else{
-      dt=((fl_d[0]-fl_dmin)*seconds_per_day)+(fl_t[0]);
+      dt=((times.fl_d[0]-times.fl_dmin)*seconds_per_day)+(times.fl_t[0]);
       fprintf(fp,"%i\n",dt);
       fclose(fp);
     }
@@ -1307,8 +1321,8 @@ int main(int argc, char *argv[]){
     ymax=ymax_new;//here even though usually the same
 
     if (options.bf_fl_mapping==bf_fl_mapping_time){
-      JulianToYMD(fl_d[i],&year,&month,&day);
-      Int_To_Hours_Minutes_Seconds(fl_t[i],&hours,&minutes,&seconds);
+      JulianToYMD(times.fl_d[i],&year,&month,&day);
+      Int_To_Hours_Minutes_Seconds(times.fl_t[i],&hours,&minutes,&seconds);
       printf("The time stamp of this file is: ");
       date_stamp(year,month,day);
       printf(" at ");
@@ -1316,8 +1330,8 @@ int main(int argc, char *argv[]){
       printf(".\n");
     }
 
-    d_cur=fl_d[i]; //Date and time of the current fluorescence file
-    t_cur=fl_t[i];
+    d_cur=times.fl_d[i]; //Date and time of the current fluorescence file
+    t_cur=times.fl_t[i];
 
     //Load a "should-be-flat" image to use to flatten out this image.
     //Choose the image which has the same three-letter prefix as
@@ -1368,7 +1382,7 @@ int main(int argc, char *argv[]){
       if ((*(s2+2))=='\0') continue;
       if ((c0==s2[0])&&(c1==s2[1])&&(c2==s2[2])){
           // printf("Found a flattening image with matching channel prefix.\n");
-          dt=abs((d_cur-flat_d[j])*seconds_per_day+(t_cur-flat_t[j]));
+          dt=abs((d_cur-times.flat_d[j])*seconds_per_day+(t_cur-times.flat_t[j]));
           //Note we converted time to seconds from milliseconds above
           if ((dt_min<0)||(dt<dt_min)){
             dt_min=dt;
@@ -1462,7 +1476,7 @@ int main(int argc, char *argv[]){
       j_min=-1;
       dt_min=(int)(0x1ffffff);
       for(j=0;j<lists.n_third;j++){
-          dt=abs((d_cur-third_d[j])*seconds_per_day+(t_cur-third_t[j]));
+          dt=abs((d_cur-times.third_d[j])*seconds_per_day+(t_cur-times.third_t[j]));
           //Note we converted time to seconds from milliseconds above
           if(dt<dt_min){
             dt_min=dt;
@@ -1547,7 +1561,7 @@ int main(int argc, char *argv[]){
         j_min=i;
       }else{
         for(j=0;j<lists.n_phase;j++){
-             dt=abs((d_cur-ph_d[j])*seconds_per_day+(t_cur-ph_t[j]));
+             dt=abs((d_cur-times.ph_d[j])*seconds_per_day+(t_cur-times.ph_t[j]));
             //Note we converted time to seconds from milliseconds above
             if(dt<dt_min){
               dt_min=dt;
@@ -1639,8 +1653,8 @@ int main(int argc, char *argv[]){
       fflush(stdout);
       
       if(options.bf_fl_mapping==bf_fl_mapping_time){
-        JulianToYMD(ph_d[j_cur],&year,&month,&day);
-        Int_To_Hours_Minutes_Seconds(ph_t[j_cur],&hours,&minutes,&seconds);
+        JulianToYMD(times.ph_d[j_cur],&year,&month,&day);
+        Int_To_Hours_Minutes_Seconds(times.ph_t[j_cur],&hours,&minutes,&seconds);
         printf("The time stamp of this file is: ");fflush(stdout);
         date_stamp(year,month,day);
         printf(" at ");
@@ -1802,7 +1816,7 @@ int main(int argc, char *argv[]){
     //Note (B25, docs/behavior.md): with align_individual_cells the contours
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
-    dt=(d_cur-fl_d[0])*seconds_per_day+(t_cur-fl_t[0]);
+    dt=(d_cur-times.fl_d[0])*seconds_per_day+(t_cur-times.fl_t[0]);
     update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,&tracked,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
