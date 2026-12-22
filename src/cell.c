@@ -193,6 +193,28 @@ extern char *optarg;
 extern int optind, opterr, optopt;
 
 /**
+ * @brief The images of a run: the names in each list given on the command
+ *        line, how many there are, and what main() learns about them.
+ *
+ * Until 1.6.0 these were local variables of main().
+ */
+struct image_lists {
+  char *phase_files[max_files];  /**< -b: bright-field images */
+  char *fluor_files[max_files];  /**< -f: fluorescence images (and bright fields, with treat_brightfield_as_fluorescence) */
+  char *third_files[max_files];  /**< -g: third images */
+  char *dark_files[max_files];   //For subtracting fixed background (-D)
+  char *flat_files[max_files];   //For flattening image (-F)
+  int n_phase;
+  int n_fluor;
+  int n_third;
+  int n_dark;
+  int n_flat;
+  int flag_bf[max_files];        /**< 1: this fluorescence image is a bright field */
+  int n_bf_as_fl;                //V1.4.2 Bright fields added as fluorescence images
+  float exposure[max_files];     /**< Exposure time of each dark image */
+};
+
+/**
  * @brief What the command line says: the files and the switches of a run.
  *
  * Filled by parse_command_line(); the parameters file is read after it,
@@ -590,13 +612,8 @@ int main(int argc, char *argv[]){
   FILE *bf_fl_file=NULL;
   char bf_fl_file_name[max_strlen+20]; //-o and "_bf_fl_mapping"
 
-  char *flat_files[max_files]; //For flattening image
-  char *dark_files[max_files]; //For subtracting fixed background
-  char *phase_files[max_files];
-  char *fluor_files[max_files];
-  char *third_files[max_files];
+  struct image_lists lists; //The images to read (-b, -f, -g, -D, -F)
   int flag[max_files];
-  int flag_bf[max_files];
   char c0,c1,c2;  // for flag/channel identification from file names
 
   int time_flag[max_files];
@@ -609,7 +626,6 @@ int main(int argc, char *argv[]){
   char line[max_strlen+20]; //Also a name with a prefix or suffix (B15)
   int list_status; //What read_image_list() returned
   int i,j,k;
-  int n_fluor,n_phase,n_third,n_dark,n_flat;
   int iloop,nloop;
 
   float *ftmp;
@@ -650,7 +666,6 @@ int main(int argc, char *argv[]){
   int do_append;
 
   float *dark=NULL;
-  float exposure[max_files];
   float t_exposure;
 
   double max_d_over_s_cut,max_split_d_over_minor; //Start as read, change during the run
@@ -671,18 +686,18 @@ int main(int argc, char *argv[]){
   third_image=NULL;                //Default in case don't have third image type
   recalculate_internal=1;          //First time through always do
 
-  n_third=-1;
+  lists.n_third=-1;
   strcpy(append,"w");
   do_append=0;
   for(i=0;i<max_files;i++){
-    flag_bf[i]=0; //for case of treat_bright_field_as_fluorescnece,
+    lists.flag_bf[i]=0; //for case of treat_bright_field_as_fluorescnece,
                   //this will mark which files were the brighr field files
   }
 
 
 
   file_type=list_file; //V1.2a
-  int n_bf_as_fl=0; //V1.4.2
+  lists.n_bf_as_fl=0; //V1.4.2
 
 
 
@@ -762,7 +777,7 @@ int main(int argc, char *argv[]){
   printf("\nRead in the names of the phase and fluorescence files.\n");
 
   //loading brightfield file names into array phase_files
-  list_status=read_image_list(cl.bright_list_file,"-b",phase_files,&n_phase);
+  list_status=read_image_list(cl.bright_list_file,"-b",lists.phase_files,&lists.n_phase);
   if(list_status==7){
     printf("Couldnt open file %s.\n",cl.bright_list_file);
     return 7;  // Exit code for problems opening a file.
@@ -772,7 +787,7 @@ int main(int argc, char *argv[]){
   }
 
   //loading fluorescence file names into array fluor_files
-  list_status=read_image_list(cl.fluor_list_file,"-f",fluor_files,&n_fluor);
+  list_status=read_image_list(cl.fluor_list_file,"-f",lists.fluor_files,&lists.n_fluor);
   if(list_status==7){
     printf("Couldnt open file %s.\n",cl.fluor_list_file);
     return 7;  // Exit code for problems opening a file.
@@ -781,9 +796,9 @@ int main(int argc, char *argv[]){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }
 
-  n_third=0;
+  lists.n_third=0;
   if (cl.third_list_file!=NULL){//if there is a third image
-    list_status=read_image_list(cl.third_list_file,"-g",third_files,&n_third);
+    list_status=read_image_list(cl.third_list_file,"-g",lists.third_files,&lists.n_third);
     if(list_status==7){
       printf("Couldnt open file %s.\n",cl.third_list_file);
       return 7;  // Exit code for problems opening a file.
@@ -832,20 +847,20 @@ int main(int argc, char *argv[]){
       // corresponding position in phase_files.
 
       // Get unique phase image names from phase_files
-      char *phase_unique[n_phase];
-      n_bf_as_fl=0;
+      char *phase_unique[lists.n_phase];
+      lists.n_bf_as_fl=0;
       // Loop over all phase images in phase_files
-      for(i=0;i<n_phase;i++){
+      for(i=0;i<lists.n_phase;i++){
         phase_exists=0;
-        for(j=0;j<n_bf_as_fl;j++){
+        for(j=0;j<lists.n_bf_as_fl;j++){
           // Check if phase image already exists in phase_unique
-          if(strstr(phase_files[i],phase_unique[j])!=NULL) phase_exists=1;
+          if(strstr(lists.phase_files[i],phase_unique[j])!=NULL) phase_exists=1;
         }
         // If it does not, add it to phase_unique
         if(phase_exists==0){
-          phase_unique[n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
-          strcpy(phase_unique[n_bf_as_fl],phase_files[i]);
-          n_bf_as_fl++;
+          phase_unique[lists.n_bf_as_fl]=(char *)malloc(max_strlen*sizeof(char));
+          strcpy(phase_unique[lists.n_bf_as_fl],lists.phase_files[i]);
+          lists.n_bf_as_fl++;
         }
       }
 
@@ -853,13 +868,13 @@ int main(int argc, char *argv[]){
       // channel
       int insert_pos;
       // Loop over unique phase images in phase_unique
-      for(i=0;i<n_bf_as_fl;i++){
+      for(i=0;i<lists.n_bf_as_fl;i++){
         // Find last occurence of phase image in phase_files
         insert_pos=-1;
-        for(j=0;j<n_phase;j++) if(strstr(phase_unique[i],phase_files[j])!=NULL) insert_pos=j+1;
+        for(j=0;j<lists.n_phase;j++) if(strstr(phase_unique[i],lists.phase_files[j])!=NULL) insert_pos=j+1;
 
         // This should always be true, but just in case...
-        if((insert_pos>-1)&&(n_phase>=max_files)){
+        if((insert_pos>-1)&&(lists.n_phase>=max_files)){
           printf("Error: with treat_brightfield_as_fluorescence_also the lists "
                  "have more than %i images; Cell-ID accepts at most %i.\n",
                  max_files,max_files);
@@ -867,19 +882,19 @@ int main(int argc, char *argv[]){
         }
         if(insert_pos>-1){
           // Allocate space at end of phase_files and fluor_files
-          phase_files[n_phase]=(char *)malloc(max_strlen*sizeof(char));
-          fluor_files[n_phase]=(char *)malloc(max_strlen*sizeof(char));
+          lists.phase_files[lists.n_phase]=(char *)malloc(max_strlen*sizeof(char));
+          lists.fluor_files[lists.n_phase]=(char *)malloc(max_strlen*sizeof(char));
           // Move all files behind insert_pos one index forward
-          for(j=n_phase;j>insert_pos;j--){
-            phase_files[j]=phase_files[j-1];
-            fluor_files[j]=fluor_files[j-1];
+          for(j=lists.n_phase;j>insert_pos;j--){
+            lists.phase_files[j]=lists.phase_files[j-1];
+            lists.fluor_files[j]=lists.fluor_files[j-1];
           }
           // Insert phase image at insert_pos in phase_files and fluor_files
-          phase_files[insert_pos]=phase_unique[i];
-          fluor_files[insert_pos]=phase_unique[i];
-          flag_bf[insert_pos]=1; //mark that is a brightfield
-          n_phase++;
-          n_fluor++;
+          lists.phase_files[insert_pos]=phase_unique[i];
+          lists.fluor_files[insert_pos]=phase_unique[i];
+          lists.flag_bf[insert_pos]=1; //mark that is a brightfield
+          lists.n_phase++;
+          lists.n_fluor++;
         }
       }
 
@@ -900,22 +915,22 @@ int main(int argc, char *argv[]){
       // correctly, so although this fixes the addition of 'phase' images
       // to the 'fluor' list, there are more errors downstream.
       //Copy brightfield image names into fluor list
-      for(i=0;i<n_phase;i++){
+      for(i=0;i<lists.n_phase;i++){
         phase_exists=0;
-        for(j=0;j<n_fluor;j++){
-          if(strstr(phase_files[i],fluor_files[j])!=NULL) phase_exists=1;
+        for(j=0;j<lists.n_fluor;j++){
+          if(strstr(lists.phase_files[i],lists.fluor_files[j])!=NULL) phase_exists=1;
         }
-        if((phase_exists==0)&&(n_fluor>=max_files)){
+        if((phase_exists==0)&&(lists.n_fluor>=max_files)){
           printf("Error: with treat_brightfield_as_fluorescence_also the "
                  "fluorescence list has more than %i images; Cell-ID accepts "
                  "at most %i.\n",max_files,max_files);
           return 8;  // Exit code for a list beyond Cell-ID's limits (B07).
         }
         if(phase_exists==0){
-          fluor_files[n_fluor]=(char *)malloc(max_strlen*sizeof(char));
-          strcpy(fluor_files[n_fluor],phase_files[i]);
-          flag_bf[n_fluor]=1; //mark that is a brightfield
-          n_fluor++;
+          lists.fluor_files[lists.n_fluor]=(char *)malloc(max_strlen*sizeof(char));
+          strcpy(lists.fluor_files[lists.n_fluor],lists.phase_files[i]);
+          lists.flag_bf[lists.n_fluor]=1; //mark that is a brightfield
+          lists.n_fluor++;
         }
       }
     }
@@ -923,9 +938,9 @@ int main(int argc, char *argv[]){
 
   //One third image per fluorescence image, counting the bright fields
   //measured as fluorescence (B19, checked since 1.5.1).
-  if ((cl.third_list_file!=NULL)&&(n_third!=n_fluor)){
+  if ((cl.third_list_file!=NULL)&&(lists.n_third!=lists.n_fluor)){
     printf("The number of elements in %s (%i) and %s (%i) must be equal:\n",
-           cl.third_list_file,n_third,cl.fluor_list_file,n_fluor);
+           cl.third_list_file,lists.n_third,cl.fluor_list_file,lists.n_fluor);
     printf("one third image per fluorescence image");
     if (options.treat_brightfield_as_fluorescence==1){
       printf(", counting the bright fields measured as fluorescence");
@@ -935,28 +950,28 @@ int main(int argc, char *argv[]){
   }
 
   //dark files
-  list_status=read_image_list(cl.dark_list_file,"-D",dark_files,&n_dark);
+  list_status=read_image_list(cl.dark_list_file,"-D",lists.dark_files,&lists.n_dark);
   if(list_status==7){
     printf("%s not found. No dark-field corrections.\n", cl.dark_list_file);
-    n_dark=0;
+    lists.n_dark=0;
   }else if(list_status==8){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }else{
-    for(i=0;i<n_dark;i++){
+    for(i=0;i<lists.n_dark;i++){
       //Get exposure time of each. (Note that we're going to end up
       //reading these in every time, instead of saving them in memory. We
       //only do the correction once and we don't want to have them sitting
       //around in memory probably.)
-      exposure[i]=get_exposure(dark_files[i]);
-      printf("Found %s with exposure time: %f\n", dark_files[i], exposure[i]);
+      lists.exposure[i]=get_exposure(lists.dark_files[i]);
+      printf("Found %s with exposure time: %f\n", lists.dark_files[i], lists.exposure[i]);
     }
   }
 
   //Files to flatten image
-  list_status=read_image_list(cl.flat_list_file,"-F",flat_files,&n_flat);
+  list_status=read_image_list(cl.flat_list_file,"-F",lists.flat_files,&lists.n_flat);
   if(list_status==7){
     printf("%s not found. No flattening-image corrections.\n",cl.flat_list_file);
-    n_flat=0;
+    lists.n_flat=0;
   }else if(list_status==8){
     return 8;  // Exit code for a list that is not valid (B06, B07, B15).
   }
@@ -975,9 +990,9 @@ int main(int argc, char *argv[]){
     //(have to pull this out of metamorph's special tag in the tiff file)
     //V1.2a TODO modify, beware of ph_t, ph_dmin, ph_d arrays for future use
     ph_dmin=(int)(0x1ffffff);
-    for(i=0;i<n_phase;i++){
-      if(get_date_and_time(phase_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",phase_files[i]);
+    for(i=0;i<lists.n_phase;i++){
+      if(get_date_and_time(lists.phase_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists.phase_files[i]);
         dtmp=0.0;
         t=0.0;
         xstage=-99999.0;
@@ -994,9 +1009,9 @@ int main(int argc, char *argv[]){
 
    //V1.2a TODO modify, beware of the fl_d, fl_dmin, fl_t arrays
     fl_dmin=(int)(0x1ffffff);
-    for(i=0;i<n_fluor;i++){
-      if(get_date_and_time(fluor_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",fluor_files[i]);
+    for(i=0;i<lists.n_fluor;i++){
+      if(get_date_and_time(lists.fluor_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists.fluor_files[i]);
         dtmp=0.0;
         t=0.0;
         xstage=-99999.0;
@@ -1012,9 +1027,9 @@ int main(int argc, char *argv[]){
 
     //V1.2a TODO modify, beware of the third_t, dmin, d arrays
     third_dmin=(int)(0x1ffffff);
-    for(i=0;i<n_third;i++){
-      if(get_date_and_time(third_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",third_files[i]);
+    for(i=0;i<lists.n_third;i++){
+      if(get_date_and_time(lists.third_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists.third_files[i]);
         dtmp=0.0;
         t=0.0;
         xstage=-99999.0;
@@ -1030,9 +1045,9 @@ int main(int argc, char *argv[]){
     }
 
     flat_dmin=(int)(0x1ffffff);
-    for(i=0;i<n_flat;i++){
-      if(get_date_and_time(flat_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",flat_files[i]);
+    for(i=0;i<lists.n_flat;i++){
+      if(get_date_and_time(lists.flat_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists.flat_files[i]);
         return 5;  // Exit code for problems getting time info from image.
       }else{
         t=t/1000; //Convert to seconds
@@ -1050,23 +1065,23 @@ int main(int argc, char *argv[]){
     //the FL images by time (so even if the user sends them in a different
     //order, they'll always be run time-sorted)--(ie, if you don't want
     //this, comment out the sort here).
-    for (i=0;i<(n_fluor-1);i++){
-      for(j=i;j<n_fluor;j++){
+    for (i=0;i<(lists.n_fluor-1);i++){
+      for(j=i;j<lists.n_fluor;j++){
         if ((((fl_d[i]-fl_dmin)*seconds_per_day)+(fl_t[i]))>
              (((fl_d[j]-fl_dmin)*seconds_per_day)+(fl_t[j]))){
           //Swap them
             d_cur=fl_d[i];
             t_cur=fl_t[i];
-            strcpy(line,fluor_files[i]);
+            strcpy(line,lists.fluor_files[i]);
             fl_d[i]=fl_d[j];
             fl_t[i]=fl_t[j];
-            strcpy(fluor_files[i],fluor_files[j]);
+            strcpy(lists.fluor_files[i],lists.fluor_files[j]);
             fl_d[j]=d_cur;
             fl_t[j]=t_cur;
-            strcpy(fluor_files[j],line);
-            k=flag_bf[i];
-            flag_bf[i]=flag_bf[j];
-            flag_bf[j]=k;
+            strcpy(lists.fluor_files[j],line);
+            k=lists.flag_bf[i];
+            lists.flag_bf[i]=lists.flag_bf[j];
+            lists.flag_bf[j]=k;
         }else if ((((fl_d[i]-fl_dmin)*seconds_per_day)+(fl_t[i]))==
                     (((fl_d[j]-fl_dmin)*seconds_per_day)+(fl_t[j]))){
             //This is the case that the times are _equal_. This
@@ -1075,27 +1090,27 @@ int main(int argc, char *argv[]){
             //certain colors weren't obtained--to simplify the offline
             //data structure, etc. For this case, consider the first
             //letter of the name to sort by
-            if ((*fluor_files[i])>(*fluor_files[j])){ //swap
+            if ((*lists.fluor_files[i])>(*lists.fluor_files[j])){ //swap
               d_cur=fl_d[i];
               t_cur=fl_t[i];
-              strcpy(line,fluor_files[i]);
+              strcpy(line,lists.fluor_files[i]);
               fl_d[i]=fl_d[j];
               fl_t[i]=fl_t[j];
-              strcpy(fluor_files[i],fluor_files[j]);
+              strcpy(lists.fluor_files[i],lists.fluor_files[j]);
               fl_d[j]=d_cur;
               fl_t[j]=t_cur;
-              strcpy(fluor_files[j],line);
-              k=flag_bf[i];
-               flag_bf[i]=flag_bf[j];
-              flag_bf[j]=k;
+              strcpy(lists.fluor_files[j],line);
+              k=lists.flag_bf[i];
+               lists.flag_bf[i]=lists.flag_bf[j];
+              lists.flag_bf[j]=k;
             }//end swap if
         }//end equal time if
       }//end j for
     }//end i for
   }else if (options.bf_fl_mapping==bf_fl_mapping_list){ //V1.2a Mapping by list order
 
-    if (n_phase!=n_fluor){
-      printf("The number of elements in %s (%i) and %s (%i) \n",cl.bright_list_file,n_phase,cl.fluor_list_file,n_fluor);
+    if (lists.n_phase!=lists.n_fluor){
+      printf("The number of elements in %s (%i) and %s (%i) \n",cl.bright_list_file,lists.n_phase,cl.fluor_list_file,lists.n_fluor);
       printf("must be equal. Make sure not lo leave any blank spaces at the end of the files");
       return 3;  // Exit code for bad parameters.
     }
@@ -1103,7 +1118,7 @@ int main(int argc, char *argv[]){
     //Assining null time values
     ph_dmin=0.0;
     fl_dmin=0.0;
-    for(i=0;i<n_phase;i++){
+    for(i=0;i<lists.n_phase;i++){
       ph_d[i]=0.0;
       ph_t[i]=0.0;
       fl_d[i]=0.0;
@@ -1111,13 +1126,13 @@ int main(int argc, char *argv[]){
     }
 
     third_dmin=0.0;
-    for(i=0;i<n_third;i++){
+    for(i=0;i<lists.n_third;i++){
       third_t[i]=0.0;
       third_d[i]=0.0;
     }
 
     flat_dmin=0.0;
-    for(i=0;i<n_flat;i++){
+    for(i=0;i<lists.n_flat;i++){
       flat_t[i]=0.0;
       flat_d[i]=0.0;
     }
@@ -1134,9 +1149,9 @@ int main(int argc, char *argv[]){
   //Assume a three-letter prefix on the names identifies what the flag
   //value should be.
   flag[0]=0;
-  for(i=1;i<n_fluor;i++){
+  for(i=1;i<lists.n_fluor;i++){
     //V1.4a file names can have paths
-    file_basename= basename(fluor_files[i]);
+    file_basename= basename(lists.fluor_files[i]);
     c0=(file_basename)[0];
     c1=(file_basename)[1];
     c2=(file_basename)[2];
@@ -1148,7 +1163,7 @@ int main(int argc, char *argv[]){
     // rcell2: we cant disable this for multi-z images, since time courses would be affected.
     // rcell2: the only choice is to increase the comparison up to the first N characters.
     for(j=0;j<i;j++){
-            file_basename= basename(fluor_files[j]);
+            file_basename= basename(lists.fluor_files[j]);
         if (
          (((file_basename)[0])==c0)&&
          (((file_basename)[1])==c1)&&
@@ -1163,16 +1178,16 @@ int main(int argc, char *argv[]){
   }
   //Print out message if we have different flags set.
   j=0;
-  for(i=0;i<n_fluor;i++){
+  for(i=0;i<lists.n_fluor;i++){
     if (flag[i]!=0){
       j=1;
       break;
     }
   }
   if (j!=0){
-    for(i=0;i<n_fluor;i++){
+    for(i=0;i<lists.n_fluor;i++){
       printf("File %s is given flag number %i\n",
-         fluor_files[i],flag[i]);
+         lists.fluor_files[i],flag[i]);
     }
   }
 
@@ -1192,10 +1207,10 @@ int main(int argc, char *argv[]){
   //Loop over each of the fluorescence files to calculate the
   //fluorescence.  We'll search for cells using the phase file that
   //is closest in time to the fluorescence file
-  for(i=0;i<n_fluor;i++){
+  for(i=0;i<lists.n_fluor;i++){
 
     printf("----------------------------------------------------\n");
-    printf("New Fluorescence image: %s.\n",fluor_files[i]);
+    printf("New Fluorescence image: %s.\n",lists.fluor_files[i]);
     printf("----------------------------------------------------\n");
     fflush(stdout);  // https://stackoverflow.com/a/9469827
     
@@ -1207,23 +1222,23 @@ int main(int argc, char *argv[]){
     // only if there is a dark image 
     // with the same exposure time
     // rcell2 TO-DO: this should simply obey the dark file list.
-    t_exposure=get_exposure(fluor_files[i]);
+    t_exposure=get_exposure(lists.fluor_files[i]);
     printf("Current fluor file exposure time: %f\n", t_exposure);
-    for(j=0;j<n_dark;j++){
+    for(j=0;j<lists.n_dark;j++){
       //if (fabs(t_exposure-exposure[j])<0.001){
-      printf("Checking dark file %s with exposure time: %f\n", basename(dark_files[j]), exposure[j]);
-      if (t_exposure==exposure[j]){
-        printf("Correcting with dark image %s\n",dark_files[j]); fflush(stdout);
-        dark=get_data_from_tif_file(dark_files[j],0,NULL,&xmax_new,&ymax_new);
+      printf("Checking dark file %s with exposure time: %f\n", basename(lists.dark_files[j]), lists.exposure[j]);
+      if (t_exposure==lists.exposure[j]){
+        printf("Correcting with dark image %s\n",lists.dark_files[j]); fflush(stdout);
+        dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&xmax_new,&ymax_new);
         break;
       } else {
-        printf("Skipping dark correction with file %s. Exposure times were not equal.\n",dark_files[j]);
+        printf("Skipping dark correction with file %s. Exposure times were not equal.\n",lists.dark_files[j]);
       }
     }
 
-    if((fl=get_data_from_tif_file(fluor_files[i],0,dark,
+    if((fl=get_data_from_tif_file(lists.fluor_files[i],0,dark,
                               &xmax_new,&ymax_new))==NULL){
-      printf("Couldn't open tif file %s.\n",fluor_files[i]);
+      printf("Couldn't open tif file %s.\n",lists.fluor_files[i]);
       return 4;  // Exit code for problems opening an image file.
     }
     if (((xmax>0)&&(xmax!=xmax_new))||((ymax>0)&&(ymax!=ymax_new))){
@@ -1234,7 +1249,7 @@ int main(int argc, char *argv[]){
       return 6;  // Exit code for problems with an image's dimensions.
     }
     if ((xmax_new<=0)||(ymax_new<=0)){
-      printf("Couldn't get data from tif file %s\n",fluor_files[i]);
+      printf("Couldn't get data from tif file %s\n",lists.fluor_files[i]);
       free(fl);
       return 4;  // Exit code for problems opening an image file.
     }
@@ -1266,7 +1281,7 @@ int main(int argc, char *argv[]){
     // c2=(fluor_files[i])[2];
     
     //rcell2: replaced the bug by this:
-    s3=fluor_files[i];
+    s3=lists.fluor_files[i];
     s4=s3;
     while ((*s3)!='\0'){
       if((*s3)=='/'){
@@ -1280,14 +1295,14 @@ int main(int argc, char *argv[]){
     c1=s4[1];
     c2=s4[2];
     
-    for(j=0;j<n_flat;j++){
+    for(j=0;j<lists.n_flat;j++){
       //Only consider images with the current three-character prefix.
       //But don't assume that these images are necessarily the same
       //directory, so go to the end of the directory information in the
       //name.
       // printf("Checking if flat file '%s' can be used for the current image\n", flat_files[j]);
       
-      s=flat_files[j];
+      s=lists.flat_files[j];
       s2=s;
       while ((*s)!='\0'){
           if((*s)=='/'){
@@ -1314,13 +1329,13 @@ int main(int argc, char *argv[]){
     if (j_min<0){
       printf("No suitable flattening correction files found, not doing any flattening correction.\n");
     }else{
-      printf("Correcting with should-be-flat image %s\n", flat_files[j_min]);
+      printf("Correcting with should-be-flat image %s\n", lists.flat_files[j_min]);
       //Calculate new corrections
       if (flat_cur!=j_min){ //We haven't done this correction yet (note: flat_cur is initialized as "-1").
           flat_cur=j_min;
           
           //Remove directory information
-          s=flat_files[flat_cur]; 
+          s=lists.flat_files[flat_cur]; 
           s2=s;
           while ((*s)!='\0'){
             if((*s)=='/'){
@@ -1337,10 +1352,10 @@ int main(int argc, char *argv[]){
           if((flat_cors=get_data_from_tif_file(line,0,NULL,
                                     &xmax_new,&ymax_new))==NULL){
             //File isn't there, so calculate correction
-            ftmp=get_data_from_tif_file(flat_files[flat_cur],0,dark,
+            ftmp=get_data_from_tif_file(lists.flat_files[flat_cur],0,dark,
                       &xmax_new,&ymax_new);
             if (ftmp==NULL){
-            printf("Couldnt open corrections file: %s\n",flat_files[flat_cur]);
+            printf("Couldnt open corrections file: %s\n",lists.flat_files[flat_cur]);
               goto skip_flat;
             }
             if ((xmax_new!=xmax)||(ymax_new!=ymax)){
@@ -1393,10 +1408,10 @@ int main(int argc, char *argv[]){
 
     //Find third-image from third-image list which is closest in time to
     //the fluorescence image. (If there's a third image (ie, n_third!=0)
-    if (n_third>0){
+    if (lists.n_third>0){
       j_min=-1;
       dt_min=(int)(0x1ffffff);
-      for(j=0;j<n_third;j++){
+      for(j=0;j<lists.n_third;j++){
           dt=abs((d_cur-third_d[j])*seconds_per_day+(t_cur-third_t[j]));
           //Note we converted time to seconds from milliseconds above
           if(dt<dt_min){
@@ -1420,17 +1435,17 @@ int main(int argc, char *argv[]){
           //Load dark image to subtract for this exposure time
           free(dark);
           dark=NULL;
-          t_exposure=get_exposure(third_files[third_cur]);
-          for(j=0;j<n_dark;j++){
-            if (t_exposure==exposure[j]){
-              dark=get_data_from_tif_file(dark_files[j],0,NULL,&xmax_new,&ymax_new);
-              printf("Correcting third image with dark image %s\n",dark_files[j]);
+          t_exposure=get_exposure(lists.third_files[third_cur]);
+          for(j=0;j<lists.n_dark;j++){
+            if (t_exposure==lists.exposure[j]){
+              dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&xmax_new,&ymax_new);
+              printf("Correcting third image with dark image %s\n",lists.dark_files[j]);
               break;
             }
           }
-          if((third_image=get_data_from_tif_file(third_files[third_cur],0,dark,
+          if((third_image=get_data_from_tif_file(lists.third_files[third_cur],0,dark,
                                                          &xmax_new,&ymax_new))==NULL){
-            printf("Couldn't open tif file %s.\n",third_files[third_cur]);
+            printf("Couldn't open tif file %s.\n",lists.third_files[third_cur]);
             return 4;  // Exit code for problems opening an image file.
           }
           if ((xmax!=xmax_new)||(ymax!=ymax_new)){
@@ -1481,7 +1496,7 @@ int main(int argc, char *argv[]){
         //off line).
         j_min=i;
       }else{
-        for(j=0;j<n_phase;j++){
+        for(j=0;j<lists.n_phase;j++){
              dt=abs((d_cur-ph_d[j])*seconds_per_day+(t_cur-ph_t[j]));
             //Note we converted time to seconds from milliseconds above
             if(dt<dt_min){
@@ -1499,7 +1514,7 @@ int main(int argc, char *argv[]){
                        //the cells of the current fluorescent file.
 
     new_phase=0;//Whether have a new file or are using the previous
-    if((first==0)||(strcmp(phase_files[j_min],phase_files[j_cur])!=0)){ //new file
+    if((first==0)||(strcmp(lists.phase_files[j_min],lists.phase_files[j_cur])!=0)){ //new file
       //Set the split-cell cuts differently for first image if so
       //requested
       if (first==0){
@@ -1541,7 +1556,7 @@ int main(int argc, char *argv[]){
 
           //Write out the files
           strcpy(line,"COMBINE_");
-          strcat(line,phase_files[j_cur]);
+          strcat(line,lists.phase_files[j_cur]);
           strcat(line,".out.tif");
           printf("Writing found cells and data to output file %s.\n",line);
           if(output_data_to_tif_file(line,
@@ -1569,7 +1584,7 @@ int main(int argc, char *argv[]){
 
       printf("Doing new cell search.\n");
       printf("----------------------------------------------------\n");
-      printf("New brightfield image: %s.\n",phase_files[j_cur]);
+      printf("New brightfield image: %s.\n",lists.phase_files[j_cur]);
       printf("----------------------------------------------------\n");
       fflush(stdout);
       
@@ -1586,8 +1601,8 @@ int main(int argc, char *argv[]){
       //Read in brightfield image data for ith file
       free(bf);
       //Do no dark field correction for bright field image....
-      if((bf=get_data_from_tif_file(phase_files[j_cur],0,NULL,&xmax_new,&ymax_new))==NULL){
-        printf("Couldn't open tif file %s.\n",phase_files[j_cur]);
+      if((bf=get_data_from_tif_file(lists.phase_files[j_cur],0,NULL,&xmax_new,&ymax_new))==NULL){
+        printf("Couldn't open tif file %s.\n",lists.phase_files[j_cur]);
         free(bf);
         return 4;  // Exit code for problems opening an image file.
       }
@@ -1747,18 +1762,18 @@ int main(int argc, char *argv[]){
     time_flag[flag[i]]++;
 
     //Only output fluor_files[] if it isn't actually the brightfield image.
-    if ((options.treat_brightfield_as_fluorescence==0)||(flag_bf[i]==0)){
+    if ((options.treat_brightfield_as_fluorescence==0)||(lists.flag_bf[i]==0)){
       //Write out the files
 
       if (options.output_individual_cells==1){
           strcpy(line,"cells/");
-          strcat(line,fluor_files[i]);
+          strcat(line,lists.fluor_files[i]);
           if(output_individual_cells_to_file(&tracked,i,line,fl,xmax,ymax,0,8,0,cl.mask_output)==0){
             printf("Couldn't output individual to tif file %s.\n",line);
           }
       }
 
-      strcpy(line,fluor_files[i]);
+      strcpy(line,lists.fluor_files[i]);
       strcat(line,".out.tif");
       printf("Writing found cells and data to output file %s.\n",line);
 
@@ -1778,7 +1793,7 @@ int main(int argc, char *argv[]){
   if (output_third_image==1){
     if (options.output_individual_cells==1){
         strcpy(line,"cells/");
-        strcat(line,third_files[third_cur]);
+        strcat(line,lists.third_files[third_cur]);
         if(output_individual_cells_to_file(&tracked,i,
                                            line,
                                            third_image,
@@ -1793,7 +1808,7 @@ int main(int argc, char *argv[]){
         }
     }
     output_third_image=0;
-    strcpy(line,third_files[third_cur]);
+    strcpy(line,lists.third_files[third_cur]);
     strcat(line,".out.tif");
     printf("Writing found cells and data to output file %s.\n",line);
     if(output_data_to_tif_file(line,
@@ -1838,14 +1853,14 @@ int main(int argc, char *argv[]){
     if (options.output_individual_cells==1){
       //Write out the files
       strcpy(line,"cells/");
-      strcat(line,phase_files[j_cur]);
+      strcat(line,lists.phase_files[j_cur]);
       if(output_individual_cells_to_file(&tracked,i,line,bf,xmax,ymax,0,8,0,cl.mask_output)==0){
         printf("Couldn't output individual to tif file %s.\n",line);
       }
     }
 
     //Write out the files
-    strcpy(line,phase_files[j_cur]);
+    strcpy(line,lists.phase_files[j_cur]);
     strcat(line,".out.tif");
     //strcat(line,".out_cfp.tif");
     printf("Writing found cells and data to output file %s.\n",line);
@@ -1890,12 +1905,12 @@ int main(int argc, char *argv[]){
 
     //Write out the files, next to the bright-field image:
     //images/BF.tif gives images/COMBINE_BF.tif.out.tif (B29, fixed in 1.5.1).
-    s2=strrchr(phase_files[j_cur],'/');
-    s3=strrchr(phase_files[j_cur],'\\');
+    s2=strrchr(lists.phase_files[j_cur],'/');
+    s3=strrchr(lists.phase_files[j_cur],'\\');
     if(s3!=NULL && (s2==NULL || s3>s2)) s2=s3;
-    s2=(s2==NULL) ? phase_files[j_cur] : s2+1; //the file name, without its folder
-    strncpy(line,phase_files[j_cur],(size_t)(s2-phase_files[j_cur]));
-    line[s2-phase_files[j_cur]]='\0';
+    s2=(s2==NULL) ? lists.phase_files[j_cur] : s2+1; //the file name, without its folder
+    strncpy(line,lists.phase_files[j_cur],(size_t)(s2-lists.phase_files[j_cur]));
+    line[s2-lists.phase_files[j_cur]]='\0';
     strcat(line,"COMBINE_");
     strcat(line,s2);
     strcat(line,".out.tif");
@@ -1951,9 +1966,9 @@ int main(int argc, char *argv[]){
   }
 
   fprintf(bf_fl_file,"fluor\tflag\tt.frame\tbright\tbf.as.fl\n");
-  for(i=0;i<n_fluor;i++){
-    fprintf(bf_fl_file,"%s\t%i\t%i\t%s\t%i\n",fluor_files[i],flag[i],
-                          time_index[i],phase_files[bf_index[i]],flag_bf[i]);
+  for(i=0;i<lists.n_fluor;i++){
+    fprintf(bf_fl_file,"%s\t%i\t%i\t%s\t%i\n",lists.fluor_files[i],flag[i],
+                          time_index[i],lists.phase_files[bf_index[i]],lists.flag_bf[i]);
   }
 
   if (bf_fl_file!=NULL)fclose(bf_fl_file);
