@@ -817,6 +817,202 @@ static int read_image_lists(const struct command_line *cl,const struct run_optio
 }
 
 /**
+ * @brief Sorts the fluorescence images by acquisition time; images taken at
+ *        the same time, by the first letter of their names. Their days, times
+ *        and bright-field marks move with them.
+ *
+ * Until 1.6.0 this was part of main().
+ *
+ * @param lists The image lists: the fluorescence list is reordered.
+ * @param times The acquisition times: those of the fluorescence images move.
+ * @ingroup core
+ */
+static void sort_fluorescence_by_time(struct image_lists *lists,struct acquisition_times *times){
+  int i,j,k;
+  int d_cur,t_cur;
+  char line[max_strlen+20]; //A name, while two are swapped
+  //We're going to read in the data in the order of the
+  //fluorescence files, and we match other images based on their
+  //closeness in time to the fluorescence images. Here, we sort
+  //the FL images by time (so even if the user sends them in a different
+  //order, they'll always be run time-sorted)--(ie, if you don't want
+  //this, comment out the sort here).
+  for (i=0;i<(lists->n_fluor-1);i++){
+    for(j=i;j<lists->n_fluor;j++){
+      if ((((times->fl_d[i]-times->fl_dmin)*seconds_per_day)+(times->fl_t[i]))>
+           (((times->fl_d[j]-times->fl_dmin)*seconds_per_day)+(times->fl_t[j]))){
+        //Swap them
+          d_cur=times->fl_d[i];
+          t_cur=times->fl_t[i];
+          strcpy(line,lists->fluor_files[i]);
+          times->fl_d[i]=times->fl_d[j];
+          times->fl_t[i]=times->fl_t[j];
+          strcpy(lists->fluor_files[i],lists->fluor_files[j]);
+          times->fl_d[j]=d_cur;
+          times->fl_t[j]=t_cur;
+          strcpy(lists->fluor_files[j],line);
+          k=lists->flag_bf[i];
+          lists->flag_bf[i]=lists->flag_bf[j];
+          lists->flag_bf[j]=k;
+      }else if ((((times->fl_d[i]-times->fl_dmin)*seconds_per_day)+(times->fl_t[i]))==
+                  (((times->fl_d[j]-times->fl_dmin)*seconds_per_day)+(times->fl_t[j]))){
+          //This is the case that the times are _equal_. This
+          //could happen if the user has, say, symbolic links to
+          //the same file to create holder-spaces at time points where
+          //certain colors weren't obtained--to simplify the offline
+          //data structure, etc. For this case, consider the first
+          //letter of the name to sort by
+          if ((*lists->fluor_files[i])>(*lists->fluor_files[j])){ //swap
+            d_cur=times->fl_d[i];
+            t_cur=times->fl_t[i];
+            strcpy(line,lists->fluor_files[i]);
+            times->fl_d[i]=times->fl_d[j];
+            times->fl_t[i]=times->fl_t[j];
+            strcpy(lists->fluor_files[i],lists->fluor_files[j]);
+            times->fl_d[j]=d_cur;
+            times->fl_t[j]=t_cur;
+            strcpy(lists->fluor_files[j],line);
+            k=lists->flag_bf[i];
+             lists->flag_bf[i]=lists->flag_bf[j];
+            lists->flag_bf[j]=k;
+          }//end swap if
+      }//end equal time if
+    }//end j for
+  }//end i for
+}
+
+/**
+ * @brief Reads when each image was taken (pairing by time) or sets every time
+ *        to 0 (pairing by list), and sorts the fluorescence images by time.
+ *
+ * Pairing by time, an image without acquisition time gets a line in the log
+ * and the time 0, except a flat, which stops the run (C06). Pairing by list,
+ * the bright-field and fluorescence lists must have the same length. Until
+ * 1.6.0 this was part of main().
+ *
+ * @param cl      The command line (the names of the lists, for messages).
+ * @param options The run options (how images are paired).
+ * @param lists   The image lists: the fluorescence list may be reordered.
+ * @param times   Where the times are stored.
+ * @return 0; 3 if -b and -f differ in length when pairing by list; 5 if a
+ *         flat has no acquisition time.
+ * @ingroup core
+ */
+static int read_acquisition_times(const struct command_line *cl,const struct run_options *options,struct image_lists *lists,struct acquisition_times *times){
+  int i;
+  int dtmp,t;
+  float xstage,ystage;
+
+  //V1.2b I
+  if (options->bf_fl_mapping==bf_fl_mapping_time){ //Mapping by time
+    //Loop over all the files and calculate dates and times of each
+    //(have to pull this out of metamorph's special tag in the tiff file)
+    //V1.2a TODO modify, beware of ph_t, ph_dmin, ph_d arrays for future use
+    times->ph_dmin=(int)(0x1ffffff);
+    for(i=0;i<lists->n_phase;i++){
+      if(get_date_and_time(lists->phase_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists->phase_files[i]);
+        dtmp=0.0;
+        t=0.0;
+        xstage=-99999.0;
+        ystage=-99999.0;
+      }
+      t=t/1000; //Convert to seconds
+      times->ph_t[i]=t;
+      if (dtmp<times->ph_dmin){
+        times->ph_dmin=dtmp;
+      }
+      times->ph_d[i]=dtmp;
+      printf("Stage position: %e  %e\n",xstage,ystage);fflush(stdout);
+    }
+
+   //V1.2a TODO modify, beware of the fl_d, fl_dmin, fl_t arrays
+    times->fl_dmin=(int)(0x1ffffff);
+    for(i=0;i<lists->n_fluor;i++){
+      if(get_date_and_time(lists->fluor_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists->fluor_files[i]);
+        dtmp=0.0;
+        t=0.0;
+        xstage=-99999.0;
+        ystage=-99999.0;
+      }
+      t=t/1000; //Convert to seconds
+      if (dtmp<times->fl_dmin){
+        times->fl_dmin=dtmp;
+      }
+      times->fl_d[i]=dtmp;
+      times->fl_t[i]=t;
+    }
+
+    //V1.2a TODO modify, beware of the third_t, dmin, d arrays
+    times->third_dmin=(int)(0x1ffffff);
+    for(i=0;i<lists->n_third;i++){
+      if(get_date_and_time(lists->third_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists->third_files[i]);
+        dtmp=0.0;
+        t=0.0;
+        xstage=-99999.0;
+        ystage=-99999.0;
+      }
+      t=t/1000;//Convert to seconds
+      times->third_t[i]=t;
+      if (dtmp<times->third_dmin){
+        times->third_dmin=dtmp;
+      }
+      times->third_d[i]=dtmp;
+      printf("Thirdtime %i: %i  %i\n",i,times->third_t[i],times->third_d[i]);
+    }
+
+    times->flat_dmin=(int)(0x1ffffff);
+    for(i=0;i<lists->n_flat;i++){
+      if(get_date_and_time(lists->flat_files[i],&dtmp,&t,&xstage,&ystage)==0){
+        printf("Couldn't get date and time for %s.\n",lists->flat_files[i]);
+        return 5;  // Exit code for problems getting time info from image.
+      }else{
+        t=t/1000; //Convert to seconds
+        times->flat_t[i]=t;
+        if (dtmp<times->flat_dmin){
+            times->flat_dmin=dtmp;
+        }
+        times->flat_d[i]=dtmp;
+      }
+    }
+
+    sort_fluorescence_by_time(lists,times);
+  }else if (options->bf_fl_mapping==bf_fl_mapping_list){ //V1.2a Mapping by list order
+
+    if (lists->n_phase!=lists->n_fluor){
+      printf("The number of elements in %s (%i) and %s (%i) \n",cl->bright_list_file,lists->n_phase,cl->fluor_list_file,lists->n_fluor);
+      printf("must be equal. Make sure not lo leave any blank spaces at the end of the files");
+      return 3;  // Exit code for bad parameters.
+    }
+
+    //Assining null time values
+    times->ph_dmin=0.0;
+    times->fl_dmin=0.0;
+    for(i=0;i<lists->n_phase;i++){
+      times->ph_d[i]=0.0;
+      times->ph_t[i]=0.0;
+      times->fl_d[i]=0.0;
+      times->fl_t[i]=0.0;
+    }
+
+    times->third_dmin=0.0;
+    for(i=0;i<lists->n_third;i++){
+      times->third_t[i]=0.0;
+      times->third_d[i]=0.0;
+    }
+
+    times->flat_dmin=0.0;
+    for(i=0;i<lists->n_flat;i++){
+      times->flat_t[i]=0.0;
+      times->flat_d[i]=0.0;
+    }
+  }
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1048,158 +1244,9 @@ int main(int argc, char *argv[]){
     time_index[i]=0;
   }
 
-  //V1.2b I
-  if (options.bf_fl_mapping==bf_fl_mapping_time){ //Mapping by time
-    //Loop over all the files and calculate dates and times of each
-    //(have to pull this out of metamorph's special tag in the tiff file)
-    //V1.2a TODO modify, beware of ph_t, ph_dmin, ph_d arrays for future use
-    times.ph_dmin=(int)(0x1ffffff);
-    for(i=0;i<lists.n_phase;i++){
-      if(get_date_and_time(lists.phase_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",lists.phase_files[i]);
-        dtmp=0.0;
-        t=0.0;
-        xstage=-99999.0;
-        ystage=-99999.0;
-      }
-      t=t/1000; //Convert to seconds
-      times.ph_t[i]=t;
-      if (dtmp<times.ph_dmin){
-        times.ph_dmin=dtmp;
-      }
-      times.ph_d[i]=dtmp;
-      printf("Stage position: %e  %e\n",xstage,ystage);fflush(stdout);
-    }
-
-   //V1.2a TODO modify, beware of the fl_d, fl_dmin, fl_t arrays
-    times.fl_dmin=(int)(0x1ffffff);
-    for(i=0;i<lists.n_fluor;i++){
-      if(get_date_and_time(lists.fluor_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",lists.fluor_files[i]);
-        dtmp=0.0;
-        t=0.0;
-        xstage=-99999.0;
-        ystage=-99999.0;
-      }
-      t=t/1000; //Convert to seconds
-      if (dtmp<times.fl_dmin){
-        times.fl_dmin=dtmp;
-      }
-      times.fl_d[i]=dtmp;
-      times.fl_t[i]=t;
-    }
-
-    //V1.2a TODO modify, beware of the third_t, dmin, d arrays
-    times.third_dmin=(int)(0x1ffffff);
-    for(i=0;i<lists.n_third;i++){
-      if(get_date_and_time(lists.third_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",lists.third_files[i]);
-        dtmp=0.0;
-        t=0.0;
-        xstage=-99999.0;
-        ystage=-99999.0;
-      }
-      t=t/1000;//Convert to seconds
-      times.third_t[i]=t;
-      if (dtmp<times.third_dmin){
-        times.third_dmin=dtmp;
-      }
-      times.third_d[i]=dtmp;
-      printf("Thirdtime %i: %i  %i\n",i,times.third_t[i],times.third_d[i]);
-    }
-
-    times.flat_dmin=(int)(0x1ffffff);
-    for(i=0;i<lists.n_flat;i++){
-      if(get_date_and_time(lists.flat_files[i],&dtmp,&t,&xstage,&ystage)==0){
-        printf("Couldn't get date and time for %s.\n",lists.flat_files[i]);
-        return 5;  // Exit code for problems getting time info from image.
-      }else{
-        t=t/1000; //Convert to seconds
-        times.flat_t[i]=t;
-        if (dtmp<times.flat_dmin){
-            times.flat_dmin=dtmp;
-        }
-        times.flat_d[i]=dtmp;
-      }
-    }
-
-    //We're going to read in the data in the order of the
-    //fluorescence files, and we match other images based on their
-    //closeness in time to the fluorescence images. Here, we sort
-    //the FL images by time (so even if the user sends them in a different
-    //order, they'll always be run time-sorted)--(ie, if you don't want
-    //this, comment out the sort here).
-    for (i=0;i<(lists.n_fluor-1);i++){
-      for(j=i;j<lists.n_fluor;j++){
-        if ((((times.fl_d[i]-times.fl_dmin)*seconds_per_day)+(times.fl_t[i]))>
-             (((times.fl_d[j]-times.fl_dmin)*seconds_per_day)+(times.fl_t[j]))){
-          //Swap them
-            d_cur=times.fl_d[i];
-            t_cur=times.fl_t[i];
-            strcpy(line,lists.fluor_files[i]);
-            times.fl_d[i]=times.fl_d[j];
-            times.fl_t[i]=times.fl_t[j];
-            strcpy(lists.fluor_files[i],lists.fluor_files[j]);
-            times.fl_d[j]=d_cur;
-            times.fl_t[j]=t_cur;
-            strcpy(lists.fluor_files[j],line);
-            k=lists.flag_bf[i];
-            lists.flag_bf[i]=lists.flag_bf[j];
-            lists.flag_bf[j]=k;
-        }else if ((((times.fl_d[i]-times.fl_dmin)*seconds_per_day)+(times.fl_t[i]))==
-                    (((times.fl_d[j]-times.fl_dmin)*seconds_per_day)+(times.fl_t[j]))){
-            //This is the case that the times are _equal_. This
-            //could happen if the user has, say, symbolic links to
-            //the same file to create holder-spaces at time points where
-            //certain colors weren't obtained--to simplify the offline
-            //data structure, etc. For this case, consider the first
-            //letter of the name to sort by
-            if ((*lists.fluor_files[i])>(*lists.fluor_files[j])){ //swap
-              d_cur=times.fl_d[i];
-              t_cur=times.fl_t[i];
-              strcpy(line,lists.fluor_files[i]);
-              times.fl_d[i]=times.fl_d[j];
-              times.fl_t[i]=times.fl_t[j];
-              strcpy(lists.fluor_files[i],lists.fluor_files[j]);
-              times.fl_d[j]=d_cur;
-              times.fl_t[j]=t_cur;
-              strcpy(lists.fluor_files[j],line);
-              k=lists.flag_bf[i];
-               lists.flag_bf[i]=lists.flag_bf[j];
-              lists.flag_bf[j]=k;
-            }//end swap if
-        }//end equal time if
-      }//end j for
-    }//end i for
-  }else if (options.bf_fl_mapping==bf_fl_mapping_list){ //V1.2a Mapping by list order
-
-    if (lists.n_phase!=lists.n_fluor){
-      printf("The number of elements in %s (%i) and %s (%i) \n",cl.bright_list_file,lists.n_phase,cl.fluor_list_file,lists.n_fluor);
-      printf("must be equal. Make sure not lo leave any blank spaces at the end of the files");
-      return 3;  // Exit code for bad parameters.
-    }
-
-    //Assining null time values
-    times.ph_dmin=0.0;
-    times.fl_dmin=0.0;
-    for(i=0;i<lists.n_phase;i++){
-      times.ph_d[i]=0.0;
-      times.ph_t[i]=0.0;
-      times.fl_d[i]=0.0;
-      times.fl_t[i]=0.0;
-    }
-
-    times.third_dmin=0.0;
-    for(i=0;i<lists.n_third;i++){
-      times.third_t[i]=0.0;
-      times.third_d[i]=0.0;
-    }
-
-    times.flat_dmin=0.0;
-    for(i=0;i<lists.n_flat;i++){
-      times.flat_t[i]=0.0;
-      times.flat_d[i]=0.0;
-    }
+  list_status=read_acquisition_times(&cl,&options,&lists,&times);
+  if(list_status!=0){
+    return list_status;  // Exit code 3 or 5, as before.
   }
 
   void free(void *ptr); // rcell2: declaration for replacing g_free
