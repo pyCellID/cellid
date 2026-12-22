@@ -1013,6 +1013,101 @@ static int read_acquisition_times(const struct command_line *cl,const struct run
 }
 
 /**
+ * @brief Gives each fluorescence image the number of its channel (its flag):
+ *        images whose names start with the same three letters share it.
+ *
+ * Only the name of the file counts, not its folder (V1.4a). The flags are
+ * printed when there is more than one. Until 1.6.0 this was part of main().
+ *
+ * @param lists The image lists (the fluorescence images).
+ * @param flag  Where the flag of each fluorescence image is stored.
+ * @ingroup core
+ */
+static void assign_channel_flags(const struct image_lists *lists,int *flag){
+  int i,j;
+  char c0,c1,c2;  // for flag/channel identification from file names
+  //V1.4a
+  char *file_basename = NULL; // rcell2: used to be gchar, unsure if this is ok
+                                                            // for getting correct channel identification from filenames with paths
+
+  void free(void *ptr); // rcell2: declaration for replacing g_free
+  // https://developer.gnome.org/glib/stable/glib-Memory-Allocation.html#g-free
+  // https://github.com/GNOME/glib/blob/master/glib/gmem.c
+  // https://developer.gnome.org/glib/stable/glib-Basic-Types.html#gpointer
+  // https://stackoverflow.com/a/20297598/11524079
+
+  //Do a comparison of names to see if we should give the different
+  //fluorescence files different flags.
+  //Assume a three-letter prefix on the names identifies what the flag
+  //value should be.
+  flag[0]=0;
+  for(i=1;i<lists->n_fluor;i++){
+    //V1.4a file names can have paths
+    file_basename= basename(lists->fluor_files[i]);
+    c0=(file_basename)[0];
+    c1=(file_basename)[1];
+    c2=(file_basename)[2];
+    // free(file_basename);  // rcell2: g_free replacement, not necessary
+                             // https://stackoverflow.com/a/20297598/11524079
+    flag[i]=flag[i-1]+1;     //Default to new flag
+
+    //Look for a match among previous files
+    // rcell2: we cant disable this for multi-z images, since time courses would be affected.
+    // rcell2: the only choice is to increase the comparison up to the first N characters.
+    for(j=0;j<i;j++){
+            file_basename= basename(lists->fluor_files[j]);
+        if (
+         (((file_basename)[0])==c0)&&
+         (((file_basename)[1])==c1)&&
+         (((file_basename)[2])==c2)
+         ){
+           flag[i]=flag[j]; //Found a match
+           break;
+      }
+        // free(file_basename);  // rcell2: g_free replacement, not necessary
+                                 // https://stackoverflow.com/a/20297598/11524079
+        }
+  }
+  //Print out message if we have different flags set.
+  j=0;
+  for(i=0;i<lists->n_fluor;i++){
+    if (flag[i]!=0){
+      j=1;
+      break;
+    }
+  }
+  if (j!=0){
+    for(i=0;i<lists->n_fluor;i++){
+      printf("File %s is given flag number %i\n",
+         lists->fluor_files[i],flag[i]);
+    }
+  }
+}
+
+/**
+ * @brief Appends the acquisition time of the first fluorescence image to
+ *        time_of_t0.txt (-z), in seconds since midnight of its day, to
+ *        correct later for the different t0 of each position.
+ *
+ * If the file cannot be opened, prints a line and goes on. Until 1.6.0 this
+ * was part of main().
+ *
+ * @param times The acquisition times.
+ * @ingroup core
+ */
+static void write_time_of_t0(const struct acquisition_times *times){
+  FILE *fp;
+  int dt;
+  if( (fp=fopen("time_of_t0.txt","a")) == NULL ){
+    printf("Couldnt open file time_of_t0.txt.\n");
+  }else{
+    dt=((times->fl_d[0]-times->fl_dmin)*seconds_per_day)+(times->fl_t[0]);
+    fprintf(fp,"%i\n",dt);
+    fclose(fp);
+  }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1162,9 +1257,6 @@ int main(int argc, char *argv[]){
   //Command line parsing variables
   struct command_line cl; //What the command line says (parse_command_line())
 
-  //V1.4a
-  char *file_basename = NULL; // rcell2: used to be gchar, unsure if this is ok
-                                                            // for getting correct channel identification from filenames with paths
 
 
   if(parse_command_line(argc,argv,&cl)!=0){
@@ -1249,70 +1341,13 @@ int main(int argc, char *argv[]){
     return list_status;  // Exit code 3 or 5, as before.
   }
 
-  void free(void *ptr); // rcell2: declaration for replacing g_free
-  // https://developer.gnome.org/glib/stable/glib-Memory-Allocation.html#g-free
-  // https://github.com/GNOME/glib/blob/master/glib/gmem.c
-  // https://developer.gnome.org/glib/stable/glib-Basic-Types.html#gpointer
-  // https://stackoverflow.com/a/20297598/11524079
-
-  //Do a comparison of names to see if we should give the different
-  //fluorescence files different flags.
-  //Assume a three-letter prefix on the names identifies what the flag
-  //value should be.
-  flag[0]=0;
-  for(i=1;i<lists.n_fluor;i++){
-    //V1.4a file names can have paths
-    file_basename= basename(lists.fluor_files[i]);
-    c0=(file_basename)[0];
-    c1=(file_basename)[1];
-    c2=(file_basename)[2];
-    // free(file_basename);  // rcell2: g_free replacement, not necessary
-                             // https://stackoverflow.com/a/20297598/11524079
-    flag[i]=flag[i-1]+1;     //Default to new flag
-
-    //Look for a match among previous files
-    // rcell2: we cant disable this for multi-z images, since time courses would be affected.
-    // rcell2: the only choice is to increase the comparison up to the first N characters.
-    for(j=0;j<i;j++){
-            file_basename= basename(lists.fluor_files[j]);
-        if (
-         (((file_basename)[0])==c0)&&
-         (((file_basename)[1])==c1)&&
-         (((file_basename)[2])==c2)
-         ){
-           flag[i]=flag[j]; //Found a match
-           break;
-      }
-        // free(file_basename);  // rcell2: g_free replacement, not necessary
-                                 // https://stackoverflow.com/a/20297598/11524079
-        }
-  }
-  //Print out message if we have different flags set.
-  j=0;
-  for(i=0;i<lists.n_fluor;i++){
-    if (flag[i]!=0){
-      j=1;
-      break;
-    }
-  }
-  if (j!=0){
-    for(i=0;i<lists.n_fluor;i++){
-      printf("File %s is given flag number %i\n",
-         lists.fluor_files[i],flag[i]);
-    }
-  }
+  assign_channel_flags(&lists,flag);
 
   //Write out the absolute time of the first file.  This is so later
   //we can correct for the differences in t0 from position to position.
   //To enable this function, pass "-z" flag argument to the CellID command-line call.
   if(cl.time_of_t0_flag == 1){
-    if( (fp=fopen("time_of_t0.txt","a")) == NULL ){
-      printf("Couldnt open file time_of_t0.txt.\n");
-    }else{
-      dt=((times.fl_d[0]-times.fl_dmin)*seconds_per_day)+(times.fl_t[0]);
-      fprintf(fp,"%i\n",dt);
-      fclose(fp);
-    }
+    write_time_of_t0(&times);
   }
 
   //Loop over each of the fluorescence files to calculate the
