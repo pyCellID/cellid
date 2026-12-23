@@ -66,3 +66,19 @@ def test_split_images_over_time_keep_their_numbers(run, split_images):
     assert sorted(first.index) == sorted(second.index)
     assert np.array_equal(first.loc[second.index, ["xpos", "ypos"]].to_numpy(),
                           second[["xpos", "ypos"]].to_numpy())
+
+
+def test_split_image_with_the_nucleus_in_the_bottom_half(run, split_images):
+    """Characterization: with "fret nuclear_bottom" the nucleus is searched in
+    the lower half of the fluorescence image (internal_structure() with its
+    lower part); the run ends and writes the nucleus columns."""
+    n, images = split_images
+    lines = [f"{k} {v}" for k, v in runner.DEFAULT_PARAMETERS.items()]
+    lines += ["fret bf_bottom_and_top", "fret nuclear_bottom"]  # fret twice: a dict cannot
+    result = run(images, ["BF_t1.tif"], ["FL_t1.tif"], write_parameters_file=False,
+                 text_files={"parameters.txt": "\n".join(lines) + "\n"})
+    assert result.returncode == 0, result.log
+    assert "Using bottom part of nuclear-image for nucleus." in result.log
+    table = outputs.read_out_all(result.out_all)
+    assert len(table) == 2 * n
+    assert table["f.nucl"].notna().all()

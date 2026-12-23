@@ -1193,6 +1193,51 @@ static int write_bf_fl_mapping(const char *output_basename,const struct image_li
 }
 
 /**
+ * @brief Aligns the fluorescence image (align_fl) and, if asked, each cell to
+ *        it (align_individual_cells), and makes it the current fluorescence
+ *        image of images.
+ *
+ * Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param options The run options.
+ * @param images  The images: fl becomes the current fluorescence image.
+ * @param map     The overlap map.
+ * @param cells   The found cells: their contours move with alignment.
+ * @param fl      The fluorescence image, aligned in place.
+ * @param xmax    Its width.
+ * @param ymax    Its height.
+ * @param i       Its position in the fluorescence list.
+ * @ingroup core
+ */
+static void align_to_fluorescence(const struct run_options *options,struct images *images,struct overlap_map *map,struct found_cells *cells,float *fl,int xmax,int ymax,int i){
+  //Check if we want to align to BF image (or also to previous
+  //fl image) to correct for bad repositioning.
+  if ((options->align_fl==1)||(options->align_fl==2)){ //Re-align fl to first fl image
+    align_image(fl,xmax,ymax,1); //First call will automatically
+    //save fl for later alignments if hasn't been called yet
+    if ((i==0)&&(options->align_fl==2)){ //Only compare first image to BF
+        //align_image(fl,xmax,ymax,0);
+        //printf("Only comparing first FL image to BF.\n");
+    }
+
+  }
+  load_global_arrays(images,map,1,fl,NULL,xmax,ymax); // Make sure to add new fl[] array to global variables in segment.c
+                                           // se pasa fl a v1, y despues fl=v1; o sea que fl = fl ?? no entiendo
+
+  //Each cell may have wiggled a bit. If the correction option was
+  //passed in parameters.txt then re-align individual cells with
+  //the current fluorescence image.
+  // mask_mod: This bit aligns/offsets points in many arrays such as boundary[i], for each "n_found"
+  if (options->align_individual_cells==1){
+    if (options->align_individual_cells_boundary==1){
+      align_found_cells_to_fl(images,map,cells,2); //2 to use boundary
+    }else{
+      align_found_cells_to_fl(images,map,cells,0);
+    }
+  }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1876,31 +1921,7 @@ int main(int argc, char *argv[]){
       }
     }
 
-    //Check if we want to align to BF image (or also to previous
-    //fl image) to correct for bad repositioning.
-    if ((options.align_fl==1)||(options.align_fl==2)){ //Re-align fl to first fl image
-      align_image(fl,xmax,ymax,1); //First call will automatically
-      //save fl for later alignments if hasn't been called yet
-      if ((i==0)&&(options.align_fl==2)){ //Only compare first image to BF
-          //align_image(fl,xmax,ymax,0);
-          //printf("Only comparing first FL image to BF.\n");
-      }
-
-    }
-    load_global_arrays(&images,&map,1,fl,NULL,xmax,ymax); // Make sure to add new fl[] array to global variables in segment.c
-                                             // se pasa fl a v1, y despues fl=v1; o sea que fl = fl ?? no entiendo
-
-    //Each cell may have wiggled a bit. If the correction option was
-    //passed in parameters.txt then re-align individual cells with
-    //the current fluorescence image.
-    // mask_mod: This bit aligns/offsets points in many arrays such as boundary[i], for each "n_found"
-    if (options.align_individual_cells==1){
-      if (options.align_individual_cells_boundary==1){
-        align_found_cells_to_fl(&images,&map,&cells,2); //2 to use boundary
-      }else{
-        align_found_cells_to_fl(&images,&map,&cells,0);
-      }
-    }
+    align_to_fluorescence(&options,&images,&map,&cells,fl,xmax,ymax,i);
 
     memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));  // mask_mod: reset bf_fl_labels to 0
 
