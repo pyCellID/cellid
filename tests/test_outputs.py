@@ -291,3 +291,41 @@ def test_mapping_file_that_cannot_be_written_is_an_error(run, scene):
     assert result.returncode == 7, result.log
     assert "Couldn't open file out_bf_fl_mapping" in result.log
     assert result.out_all.exists()
+
+
+def run_with_third_image(run, scene, extra_files=None, **params):
+    """One bright field, one fluorescence image and a third image (nuclear_label)."""
+    bf, fl = scene
+    images = {"BF.tif": bf, "FL.tif": fl, "TH.tif": fl, **(extra_files or {})}
+    return run(images, ["BF.tif"], ["FL.tif"],
+               parameters=dict(runner.DEFAULT_PARAMETERS, third_image="nuclear_label", **params),
+               text_files={"third.txt": "TH.tif\n"}, extra_args=("-g", "third.txt"))
+
+
+def test_individual_cell_images_of_the_third_image(run, scene):
+    """Characterization: with a third image, output_individual_cells writes its
+    cropped images too, and TH.tif.out.tif is written."""
+    result = run_with_third_image(run, scene, output_individual_cells=True)
+    assert result.returncode == 0, result.log
+    names = {p.name for p in (result.workdir / "cells").glob("*.tif")}
+    assert any(n.startswith("TH.tif") for n in names)
+    assert any(n.startswith("FL.tif") for n in names)
+    assert any(n.startswith("BF.tif") for n in names)
+    assert (result.workdir / "TH.tif.out.tif").exists()
+
+
+def test_output_images_that_cannot_be_written(run, scene):
+    """Characterization (C103): when an output image cannot be written (here a
+    directory has its name, and cells is a file), Cell-ID goes on and the
+    measurements are still written. Each .out.tif gets a line of Cell-ID; an
+    image of a cell gets only the message of libtiff, because
+    output_individual_cells_to_file() always returns 1."""
+    blocked = {"BF.tif.out.tif/keep": b"", "FL.tif.out.tif/keep": b"",
+               "TH.tif.out.tif/keep": b"", "cells": b""}
+    result = run_with_third_image(run, scene, blocked, output_individual_cells=True)
+    assert result.returncode == 0, result.log
+    for name in ("BF.tif", "FL.tif", "TH.tif"):
+        assert f"Couldn't output data to tif file {name}.out.tif" in result.log
+        assert f"TIFFOpen: cells/{name}" in result.log
+    assert "Couldn't output individual" not in result.log
+    assert result.out_all.exists()
