@@ -115,6 +115,8 @@ stopped at the second time point and now give results (B31).
 - When the measurements cannot be written (`out_all`, or a file of `paw_output`), Cell-ID
   stops with exit code 7 instead of ending with 0 without them; the message names the
   file that failed (B40).
+- With `do_recombination`, images in a folder and more than one bright field, every
+  `COMBINE_` image is written next to its bright field; only the last one was (B45).
 
 ### Added
 

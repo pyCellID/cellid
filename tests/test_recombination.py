@@ -287,14 +287,9 @@ def test_recombination_with_images_in_a_folder(run, mothers_and_buds):
     assert (result.workdir / "images" / "COMBINE_BF.tif.out.tif").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B45 (docs/behavior.md): inside the loop over images, the COMBINE_ "
-    "image still goes to \"COMBINE_\" + the bright-field path, as before B29",
-)
 def test_recombination_with_images_in_a_folder_and_two_bright_fields(run, mothers_and_buds):
-    """B45: with a new bright field, the merged contours of the previous one are
-    written too, and they must go next to it as well."""
+    """B45, fixed in 1.6.0: with a new bright field, the merged contours of the
+    previous one are written too, and they go next to it as well."""
     bf, fl, _ = mothers_and_buds
     images = {"images/BF_t1.tif": bf, "images/FL_t1.tif": fl,
               "images/BF_t2.tif": bf, "images/FL_t2.tif": fl}
