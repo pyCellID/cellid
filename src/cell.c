@@ -231,6 +231,19 @@ struct acquisition_times {
 };
 
 /**
+ * @brief The third image in use in the loop over images (-g): its pixels,
+ *        which one of the list it is, and the labels drawn from it.
+ *
+ * Until 1.6.0 these were local variables of main().
+ */
+struct current_third {
+  float *third_image;
+  int third_cur;          /**< Its position in the -g list; -999 before the first */
+  int *third_labels;      /**< Labels set by internal_structure() (nucleus, vacuole) */
+  int output_third_image; /**< 1: write the third image with the cells drawn */
+};
+
+/**
  * @brief What the command line says: the files and the switches of a run.
  *
  * Filled by parse_command_line(); the parameters file is read after it,
@@ -1326,8 +1339,6 @@ int main(int argc, char *argv[]){
   int hours,minutes,seconds;
   int dt,dt_min,j_min;
   int j_cur=0;
-  int third_cur=-999;
-  int output_third_image=0;
   int first=0;
   int xmax_new;
   int ymax_new;
@@ -1335,9 +1346,8 @@ int main(int argc, char *argv[]){
   //Images
   float *bf=NULL;
   float *fl=NULL;
-  float *third_image=NULL;
+  struct current_third third={NULL,-999,NULL,0}; //The third image in use (-g)
   int *bf_fl_labels=NULL;
-  int *third_labels=NULL;
   int xmax=-999;
   int ymax=-999;
 
@@ -1369,7 +1379,7 @@ int main(int argc, char *argv[]){
   struct point **found_boundary_points=NULL;
   struct point **found_interior_points=NULL;
 
-  third_image=NULL;                //Default in case don't have third image type
+  third.third_image=NULL;                //Default in case don't have third image type
   recalculate_internal=1;          //First time through always do
 
   lists.n_third=-1;
@@ -1696,20 +1706,20 @@ int main(int argc, char *argv[]){
       //If we haven't loaded this file already, then load it
       //-->11/29/04-->Hack to just take next third image
 
-      if (third_cur<0){
+      if (third.third_cur<0){
           j_min=0;
       }else{
-          j_min=third_cur+1;
+          j_min=third.third_cur+1;
       }
 
 
-      if (j_min!=third_cur){
-          third_cur=j_min;
-          free(third_image); //get_data...() routine will allocate space
+      if (j_min!=third.third_cur){
+          third.third_cur=j_min;
+          free(third.third_image); //get_data...() routine will allocate space
           //Load dark image to subtract for this exposure time
           free(dark);
           dark=NULL;
-          t_exposure=get_exposure(lists.third_files[third_cur]);
+          t_exposure=get_exposure(lists.third_files[third.third_cur]);
           for(j=0;j<lists.n_dark;j++){
             if (t_exposure==lists.exposure[j]){
               dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&xmax_new,&ymax_new);
@@ -1717,16 +1727,16 @@ int main(int argc, char *argv[]){
               break;
             }
           }
-          if((third_image=get_data_from_tif_file(lists.third_files[third_cur],0,dark,
+          if((third.third_image=get_data_from_tif_file(lists.third_files[third.third_cur],0,dark,
                                                          &xmax_new,&ymax_new))==NULL){
-            printf("Couldn't open tif file %s.\n",lists.third_files[third_cur]);
+            printf("Couldn't open tif file %s.\n",lists.third_files[third.third_cur]);
             return 4;  // Exit code for problems opening an image file.
           }
           if ((xmax!=xmax_new)||(ymax!=ymax_new)){
             printf("Third file has different dimensions than others\n");
             printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
                 xmax,ymax,xmax_new,ymax_new);
-            free(third_image);
+            free(third.third_image);
             return 6;  // Exit code for problems with an image's dimensions.
           }
           //Subtract fluorescence image as a test--for vacuole type
@@ -1735,7 +1745,7 @@ int main(int argc, char *argv[]){
             tmp1=0.0;
             tmp2=0.0;
             for(iloop=0;iloop<nloop;iloop++){
-              tmp1+=(third_image[iloop]);
+              tmp1+=(third.third_image[iloop]);
               tmp2+=(fl[iloop]);
             }
             tmp1/=((float)nloop);
@@ -1744,18 +1754,18 @@ int main(int argc, char *argv[]){
               tmp=fl[iloop]-tmp2;
               if (tmp>100.0){
                 tmp=10.0;
-                third_image[iloop]=(third_image[iloop]-tmp1)/tmp;
-                if (third_image[iloop]<=0.0) third_image[iloop]=0.0;
+                third.third_image[iloop]=(third.third_image[iloop]-tmp1)/tmp;
+                if (third.third_image[iloop]<=0.0) third.third_image[iloop]=0.0;
               }else{
-                third_image[iloop]=0.0;
+                third.third_image[iloop]=0.0;
               }
             }
           }
 
           recalculate_internal=1; //Must re-calculate centers
-          output_third_image=1; //Haven't written it out yet
+          third.output_third_image=1; //Haven't written it out yet
           //Make sure to add new array to global variables in segment.
-          load_global_arrays(&images,&map,2,third_image,NULL,xmax,ymax);
+          load_global_arrays(&images,&map,2,third.third_image,NULL,xmax,ymax);
       }
     }
 
@@ -1931,15 +1941,15 @@ int main(int argc, char *argv[]){
     if ((parameters.third_image_type!=no_third_image)||(options.fret_image==1)){
 
       //Conditions to find internal structure, etc
-      if (third_labels==NULL){
-          third_labels=(int *)malloc(xmax*ymax*sizeof(int));
-          memset(third_labels,0,(xmax*ymax*sizeof(int)));
+      if (third.third_labels==NULL){
+          third.third_labels=(int *)malloc(xmax*ymax*sizeof(int));
+          memset(third.third_labels,0,(xmax*ymax*sizeof(int)));
       }
 
       //The third_labels[] may be used in calculate_fluorescence...
       //to determine which pixels to ignore.
-      load_global_arrays(&images,&map,3,NULL,third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
-      memset(third_labels,0,(xmax*ymax*sizeof(int)));
+      load_global_arrays(&images,&map,3,NULL,third.third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
+      memset(third.third_labels,0,(xmax*ymax*sizeof(int)));
 
       //If there is no third image, then we use the top part of the fret
       //fl image. Whether to use third_image or not is decided by existence
@@ -2026,13 +2036,13 @@ int main(int argc, char *argv[]){
         }
   }
 
-  if (output_third_image==1){
+  if (third.output_third_image==1){
     if (options.output_individual_cells==1){
         strcpy(line,"cells/");
-        strcat(line,lists.third_files[third_cur]);
+        strcat(line,lists.third_files[third.third_cur]);
         if(output_individual_cells_to_file(&tracked,i,
                                            line,
-                                           third_image,
+                                           third.third_image,
                                            xmax,
                                            ymax,
                                            0,
@@ -2043,14 +2053,14 @@ int main(int argc, char *argv[]){
         printf("Couldn't output individual to tif file %s.\n",line);
         }
     }
-    output_third_image=0;
-    strcpy(line,lists.third_files[third_cur]);
+    third.output_third_image=0;
+    strcpy(line,lists.third_files[third.third_cur]);
     strcat(line,".out.tif");
     printf("Writing found cells and data to output file %s.\n",line);
     if(output_data_to_tif_file(line,
-                               third_image,
+                               third.third_image,
                                xmax,ymax,
-                               third_labels,
+                               third.third_labels,
                                2,
                                8,
                                0,
