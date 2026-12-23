@@ -1332,6 +1332,54 @@ static void find_internal_structure(const struct parameters *parameters,const st
 }
 
 /**
+ * @brief Writes an image with the cells drawn on it, next to it: NAME.out.tif
+ *        and, with output_individual_cells, an image of each cell in cells/.
+ *
+ * If NAME.out.tif cannot be written, prints a line and goes on. Until 1.6.0
+ * this code was in the loop over images in main() three times: for the
+ * fluorescence image, the third image and the bright field.
+ *
+ * @param tracked                 The history of the cells (their numbers).
+ * @param i                       The position of the fluorescence image.
+ * @param name                    The name of the image, with its folder.
+ * @param pixels                  Its pixels.
+ * @param labels                  The labels drawn on it.
+ * @param type                    0: bright field; 1: fluorescence; 2: third image.
+ * @param xmax                    The width of the images.
+ * @param ymax                    Their height.
+ * @param output_individual_cells 1: also an image of each cell.
+ * @param mask_output             -m: how the cells are drawn.
+ * @ingroup core
+ */
+static void write_output_images(const struct cell_history *tracked,int i,char *name,float *pixels,int *labels,int type,int xmax,int ymax,int output_individual_cells,int mask_output){
+  char line[max_strlen+20]; //Also a name with a prefix or suffix (B15)
+
+  if (output_individual_cells==1){
+      strcpy(line,"cells/");
+      strcat(line,name);
+      if(output_individual_cells_to_file(tracked,i,line,pixels,xmax,ymax,0,8,0,mask_output)==0){
+        printf("Couldn't output individual to tif file %s.\n",line);
+      }
+  }
+
+  strcpy(line,name);
+  strcat(line,".out.tif");
+  printf("Writing found cells and data to output file %s.\n",line);
+
+  if(output_data_to_tif_file(line,
+                             pixels,
+                             xmax,
+                             ymax,
+                             labels,
+                             type,
+                             8,
+                             0,
+                             mask_output)==0){
+      printf("Couldn't output data to tif file %s.\n",line);
+    }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -2052,64 +2100,12 @@ int main(int argc, char *argv[]){
     //Only output fluor_files[] if it isn't actually the brightfield image.
     if ((options.treat_brightfield_as_fluorescence==0)||(lists.flag_bf[i]==0)){
       //Write out the files
-
-      if (options.output_individual_cells==1){
-          strcpy(line,"cells/");
-          strcat(line,lists.fluor_files[i]);
-          if(output_individual_cells_to_file(&tracked,i,line,fl,xmax,ymax,0,8,0,cl.mask_output)==0){
-            printf("Couldn't output individual to tif file %s.\n",line);
-          }
-      }
-
-      strcpy(line,lists.fluor_files[i]);
-      strcat(line,".out.tif");
-      printf("Writing found cells and data to output file %s.\n",line);
-
-      if(output_data_to_tif_file(line,
-                                 fl,
-                                 xmax,
-                                 ymax,
-                                 bright.bf_fl_labels,
-                                 1,
-                                 8,
-                                 0,
-                                 cl.mask_output)==0){
-          printf("Couldn't output data to tif file %s.\n",line);
-        }
+      write_output_images(&tracked,i,lists.fluor_files[i],fl,bright.bf_fl_labels,1,xmax,ymax,options.output_individual_cells,cl.mask_output);
   }
 
   if (third.output_third_image==1){
-    if (options.output_individual_cells==1){
-        strcpy(line,"cells/");
-        strcat(line,lists.third_files[third.third_cur]);
-        if(output_individual_cells_to_file(&tracked,i,
-                                           line,
-                                           third.third_image,
-                                           xmax,
-                                           ymax,
-                                           0,
-                                           8,
-                                           0,
-                                           cl.mask_output)==0){
-
-        printf("Couldn't output individual to tif file %s.\n",line);
-        }
-    }
     third.output_third_image=0;
-    strcpy(line,lists.third_files[third.third_cur]);
-    strcat(line,".out.tif");
-    printf("Writing found cells and data to output file %s.\n",line);
-    if(output_data_to_tif_file(line,
-                               third.third_image,
-                               xmax,ymax,
-                               third.third_labels,
-                               2,
-                               8,
-                               0,
-                               cl.mask_output)==0){
-
-      printf("Couldn't output data to tif file %s.\n",line);
-    }
+    write_output_images(&tracked,i,lists.third_files[third.third_cur],third.third_image,third.third_labels,2,xmax,ymax,options.output_individual_cells,cl.mask_output);
   }
 
   if (options.align_individual_cells==1){
@@ -2138,32 +2134,8 @@ int main(int argc, char *argv[]){
       add_boundary_points_to_data(&images,&cells,NULL);
     }
 
-    if (options.output_individual_cells==1){
-      //Write out the files
-      strcpy(line,"cells/");
-      strcat(line,lists.phase_files[bright.j_cur]);
-      if(output_individual_cells_to_file(&tracked,i,line,bright.bf,xmax,ymax,0,8,0,cl.mask_output)==0){
-        printf("Couldn't output individual to tif file %s.\n",line);
-      }
-    }
-
     //Write out the files
-    strcpy(line,lists.phase_files[bright.j_cur]);
-    strcat(line,".out.tif");
-    //strcat(line,".out_cfp.tif");
-    printf("Writing found cells and data to output file %s.\n",line);
-    if(output_data_to_tif_file(line,
-                               bright.bf,
-                               xmax,
-                               ymax,
-                               bright.bf_fl_labels,
-                               0,
-                               8,
-                               0,
-                               cl.mask_output)==0){
-
-      printf("Couldn't output data to tif file %s.\n",line);
-    }
+    write_output_images(&tracked,i,lists.phase_files[bright.j_cur],bright.bf,bright.bf_fl_labels,0,xmax,ymax,options.output_individual_cells,cl.mask_output);
 
   }
 
