@@ -280,3 +280,14 @@ def test_individual_cell_images_with_image_paths(run, scene):
                  parameters=dict(runner.DEFAULT_PARAMETERS, output_individual_cells=True))
     assert result.returncode == 0, result.log
     assert list((result.workdir / "cells").rglob("*.tif"))
+
+
+def test_mapping_file_that_cannot_be_written_is_an_error(run, scene):
+    """Characterization: if out_bf_fl_mapping cannot be opened, Cell-ID stops
+    with exit code 7, after writing out_all."""
+    bf, fl = scene
+    result = run({"BF.tif": bf, "FL.tif": fl, "out_bf_fl_mapping/keep": b""}, ["BF.tif"],
+                 ["FL.tif"])
+    assert result.returncode == 7, result.log
+    assert "Couldn't open file out_bf_fl_mapping" in result.log
+    assert result.out_all.exists()
