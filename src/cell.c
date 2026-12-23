@@ -1272,6 +1272,66 @@ static void align_to_fluorescence(const struct run_options *options,struct image
 }
 
 /**
+ * @brief Searches the nucleus or the vacuole of each cell: in the third image
+ *        or in a half of a FRET image, or else in the fluorescence image.
+ *
+ * Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param parameters           The parameters.
+ * @param options              The run options.
+ * @param images               The images: the third labels become d.
+ * @param map                  The overlap map.
+ * @param cell_fl              Where the measurements are stored.
+ * @param shape                The shape of each cell.
+ * @param cells                The found cells.
+ * @param third                The third image in use (its labels).
+ * @param recalculate_internal 1: search again; internal_structure() sets 0.
+ * @param xmax                 The width of the images.
+ * @param ymax                 Their height.
+ * @ingroup core
+ */
+static void find_internal_structure(const struct parameters *parameters,const struct run_options *options,struct images *images,struct overlap_map *map,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,struct current_third *third,int *recalculate_internal,int xmax,int ymax){
+  //Check for nucleus or vacuole, etc, using third image.
+  if ((parameters->third_image_type!=no_third_image)||(options->fret_image==1)){
+
+    //Conditions to find internal structure, etc
+    if (third->third_labels==NULL){
+        third->third_labels=(int *)malloc(xmax*ymax*sizeof(int));
+        memset(third->third_labels,0,(xmax*ymax*sizeof(int)));
+    }
+
+    //The third_labels[] may be used in calculate_fluorescence...
+    //to determine which pixels to ignore.
+    load_global_arrays(images,map,3,NULL,third->third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
+    memset(third->third_labels,0,(xmax*ymax*sizeof(int)));
+
+    //If there is no third image, then we use the top part of the fret
+    //fl image. Whether to use third_image or not is decided by existence
+    //of third image in internal_structure().
+    //In other words, if you take out the third image for a FRET image
+    //it defaults to using the upper part of the image for the nucleus.
+    if (parameters->third_image_type==no_third_image){
+        *recalculate_internal=1; //Always re-do if not using a third image
+    }
+    if(options->nuclear_fret_lower==0){
+        internal_structure(parameters,images,cell_fl,shape,cells,recalculate_internal,0,1); //Use lower part for fret image
+    }else{
+        internal_structure(parameters,images,cell_fl,shape,cells,recalculate_internal,1,1); //Use upper part for fret image
+    }
+  }else{
+    //do internal_structure() always using FL image
+
+    *recalculate_internal=1; //Re-do search for centers
+    if (options->force_nucleus_in_center==1){
+        internal_structure(parameters,images,cell_fl,shape,cells,recalculate_internal,0,0);
+    }else{
+        internal_structure(parameters,images,cell_fl,shape,cells,recalculate_internal,0,1);
+    }
+
+  }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1956,44 +2016,7 @@ int main(int argc, char *argv[]){
 
     add_boundary_points_to_data(&images,&cells,NULL); // mask_mod: this is the key call to add boundaries to FL.out images
 
-    //Check for nucleus or vacuole, etc, using third image.
-    if ((parameters.third_image_type!=no_third_image)||(options.fret_image==1)){
-
-      //Conditions to find internal structure, etc
-      if (third.third_labels==NULL){
-          third.third_labels=(int *)malloc(xmax*ymax*sizeof(int));
-          memset(third.third_labels,0,(xmax*ymax*sizeof(int)));
-      }
-
-      //The third_labels[] may be used in calculate_fluorescence...
-      //to determine which pixels to ignore.
-      load_global_arrays(&images,&map,3,NULL,third.third_labels,xmax,ymax);  // con type==3, bf_fl_labels se _asocia_ con el array "d"
-      memset(third.third_labels,0,(xmax*ymax*sizeof(int)));
-
-      //If there is no third image, then we use the top part of the fret
-      //fl image. Whether to use third_image or not is decided by existence
-      //of third image in internal_structure().
-      //In other words, if you take out the third image for a FRET image
-      //it defaults to using the upper part of the image for the nucleus.
-      if (parameters.third_image_type==no_third_image){
-          bright.recalculate_internal=1; //Always re-do if not using a third image
-      }
-      if(options.nuclear_fret_lower==0){
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,0,1); //Use lower part for fret image
-      }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,1,1); //Use upper part for fret image
-      }
-    }else{
-      //do internal_structure() always using FL image
-
-      bright.recalculate_internal=1; //Re-do search for centers
-      if (options.force_nucleus_in_center==1){
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,0,0);
-      }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,0,1);
-      }
-
-    }
+    find_internal_structure(&parameters,&options,&images,&map,&cell_fl,&shape,&cells,&third,&bright.recalculate_internal,xmax,ymax);
 
     //Calculate how much fluorescence is within each cell.  (This will
     //fill an array in segment.c.)
