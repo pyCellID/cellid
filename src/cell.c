@@ -1108,6 +1108,51 @@ static void write_time_of_t0(const struct acquisition_times *times){
 }
 
 /**
+ * @brief Writes the image of the cells after recombination, next to its
+ *        bright-field image: images/BF.tif gives images/COMBINE_BF.tif.out.tif.
+ *
+ * If it cannot be written, prints a line and goes on. Until 1.6.0 this code
+ * was in main() twice, and only one copy had the fix of B29 (B45).
+ *
+ * @param bf_file      The name of the bright-field image, with its folder.
+ * @param bf           Its pixels.
+ * @param xmax         Its width.
+ * @param ymax         Its height.
+ * @param bf_fl_labels The labels drawn on it.
+ * @param mask_output  -m: how the cells are drawn.
+ * @ingroup core
+ */
+static void write_combined_image(char *bf_file,float *bf,int xmax,int ymax,int *bf_fl_labels,int mask_output){
+  char line[max_strlen+20]; //Also a name with a prefix or suffix (B15)
+  char *s2,*s3;
+
+  //Write out the files, next to the bright-field image:
+  //images/BF.tif gives images/COMBINE_BF.tif.out.tif (B29, fixed in 1.5.1).
+  s2=strrchr(bf_file,'/');
+  s3=strrchr(bf_file,'\\');
+  if(s3!=NULL && (s2==NULL || s3>s2)) s2=s3;
+  s2=(s2==NULL) ? bf_file : s2+1; //the file name, without its folder
+  strncpy(line,bf_file,(size_t)(s2-bf_file));
+  line[s2-bf_file]='\0';
+  strcat(line,"COMBINE_");
+  strcat(line,s2);
+  strcat(line,".out.tif");
+  //strcat(line,".out_cfp.tif");
+  printf("Writing found cells and data to output file %s.\n",line);
+  if(output_data_to_tif_file(line,
+                             bf,
+                             xmax,
+                             ymax,
+                             bf_fl_labels,
+                             0,
+                             8,
+                             0,
+                             mask_output)==0){
+    printf("Couldn't output data to tif file %s.\n",line);
+  }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1700,22 +1745,8 @@ int main(int argc, char *argv[]){
           }
           add_boundary_points_to_data(&images,&cells,NULL);   // only executed for enabled do_recombination (default disabled)
 
-          //Write out the files
-          strcpy(line,"COMBINE_");
-          strcat(line,lists.phase_files[j_cur]);
-          strcat(line,".out.tif");
-          printf("Writing found cells and data to output file %s.\n",line);
-          if(output_data_to_tif_file(line,
-                                     bf,
-                                     xmax,
-                                     ymax,
-                                     bf_fl_labels,
-                                     0,
-                                     8,
-                                     0,
-                                     cl.mask_output)==0){
-            printf("Couldn't output data to tif file %s.\n",line);
-          }
+          //Write out the files, next to the bright-field image (B45)
+          write_combined_image(lists.phase_files[j_cur],bf,xmax,ymax,bf_fl_labels,cl.mask_output);
         }
       }
 
@@ -2049,30 +2080,7 @@ int main(int argc, char *argv[]){
     }
     add_boundary_points_to_data(&images,&cells,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
-    //Write out the files, next to the bright-field image:
-    //images/BF.tif gives images/COMBINE_BF.tif.out.tif (B29, fixed in 1.5.1).
-    s2=strrchr(lists.phase_files[j_cur],'/');
-    s3=strrchr(lists.phase_files[j_cur],'\\');
-    if(s3!=NULL && (s2==NULL || s3>s2)) s2=s3;
-    s2=(s2==NULL) ? lists.phase_files[j_cur] : s2+1; //the file name, without its folder
-    strncpy(line,lists.phase_files[j_cur],(size_t)(s2-lists.phase_files[j_cur]));
-    line[s2-lists.phase_files[j_cur]]='\0';
-    strcat(line,"COMBINE_");
-    strcat(line,s2);
-    strcat(line,".out.tif");
-    //strcat(line,".out_cfp.tif");
-    printf("Writing found cells and data to output file %s.\n",line);
-    if(output_data_to_tif_file(line,
-                               bf,
-                               xmax,
-                               ymax,
-                               bf_fl_labels,
-                               0,
-                               8,
-                               0,
-                               cl.mask_output)==0){
-      printf("Couldn't output data to tif file %s.\n",line);
-    }
+    write_combined_image(lists.phase_files[j_cur],bf,xmax,ymax,bf_fl_labels,cl.mask_output);
   }
 
   //Now write out the list of cells
