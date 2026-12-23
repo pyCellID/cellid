@@ -231,6 +231,27 @@ struct acquisition_times {
 };
 
 /**
+ * @brief The bright field in use in the loop over images: its pixels, which
+ *        one of the list it is, the cells found in it and what the next steps
+ *        need from that search.
+ *
+ * Until 1.6.0 these were local variables of main().
+ */
+struct current_bright_field {
+  float *bf;
+  int j_cur;                       /**< Its position in the -b list */
+  int first;                       /**< 1 once cells were searched in a bright field */
+  int *bf_fl_labels;               /**< The cells drawn on the output images */
+  int *fret_label_array;           /**< The halves of a FRET split image */
+  double max_d_over_s_cut,max_split_d_over_minor; //Start as read, change during the run
+  int recalculate_internal;        //1: internal_structure() must search again; it sets 0
+  int i_last_find_cell_call;       /**< The fluorescence image of the last search */
+  int n_found_cells;
+  struct point **found_boundary_points;
+  struct point **found_interior_points;
+};
+
+/**
  * @brief The third image in use in the loop over images (-g): its pixels,
  *        which one of the list it is, and the labels drawn from it.
  *
@@ -1338,20 +1359,24 @@ int main(int argc, char *argv[]){
   unsigned char month,day;
   int hours,minutes,seconds;
   int dt,dt_min,j_min;
-  int j_cur=0;
-  int first=0;
   int xmax_new;
   int ymax_new;
 
   //Images
-  float *bf=NULL;
+  struct current_bright_field bright; //The bright field in use and its cells
+  bright.bf=NULL;  //The same initial values as before 1.6.0; the others have none
+  bright.j_cur=0;
+  bright.first=0;
+  bright.bf_fl_labels=NULL;
+  bright.fret_label_array=NULL;
+  bright.i_last_find_cell_call=0;
+  bright.found_boundary_points=NULL;
+  bright.found_interior_points=NULL;
   float *fl=NULL;
   struct current_third third={NULL,-999,NULL,0}; //The third image in use (-g)
-  int *bf_fl_labels=NULL;
   int xmax=-999;
   int ymax=-999;
 
-  int *fret_label_array=NULL;
 
   float xstage,ystage;
   float tmp,tmp1,tmp2;
@@ -1364,23 +1389,17 @@ int main(int argc, char *argv[]){
   float *dark=NULL;
   float t_exposure;
 
-  double max_d_over_s_cut,max_split_d_over_minor; //Start as read, change during the run
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
   struct run_options options;   //Set from parameters.txt; only main() uses it (core/parameters.h)
   struct images images={0};     //Filled by load_global_arrays() (core/images.h)
   struct overlap_map map={NULL,0}; //Marked pixels for overlaps (geometry/geometry.h)
-  int recalculate_internal;     //1: internal_structure() must search again; it sets 0
 
 
-  int i_last_find_cell_call=0;
 
-  int n_found_cells;
-  struct point **found_boundary_points=NULL;
-  struct point **found_interior_points=NULL;
 
   third.third_image=NULL;                //Default in case don't have third image type
-  recalculate_internal=1;          //First time through always do
+  bright.recalculate_internal=1;          //First time through always do
 
   lists.n_third=-1;
   strcpy(append,"w");
@@ -1409,8 +1428,8 @@ int main(int argc, char *argv[]){
       return status;  // Exit code 7 (no file) or 2 (an invalid file), as before.
     }
   }
-  max_d_over_s_cut=options.max_d_over_s_cut;
-  max_split_d_over_minor=options.max_split_d_over_minor;
+  bright.max_d_over_s_cut=options.max_d_over_s_cut;
+  bright.max_split_d_over_minor=options.max_split_d_over_minor;
 
 
   // Cell-ID help message
@@ -1443,8 +1462,8 @@ int main(int argc, char *argv[]){
   }
 
   printf("Using parameters:\n");
-  printf("    max_dist_over_minor_axis=%le\n",max_split_d_over_minor);
-  printf("    max_dist_over_waist=%le\n",max_d_over_s_cut);
+  printf("    max_dist_over_minor_axis=%le\n",bright.max_split_d_over_minor);
+  printf("    max_dist_over_waist=%le\n",bright.max_d_over_s_cut);
   printf("    background_reject_factor=%le\n",parameters.background_reject_factor);
   printf("    max_pixels_per_cell=%i\n",parameters.max_pixels_per_cell);
   printf("    min_pixels_per_cell=%i\n",parameters.min_pixels_per_cell);
@@ -1762,7 +1781,7 @@ int main(int argc, char *argv[]){
             }
           }
 
-          recalculate_internal=1; //Must re-calculate centers
+          bright.recalculate_internal=1; //Must re-calculate centers
           third.output_third_image=1; //Haven't written it out yet
           //Make sure to add new array to global variables in segment.
           load_global_arrays(&images,&map,2,third.third_image,NULL,xmax,ymax);
@@ -1798,19 +1817,19 @@ int main(int argc, char *argv[]){
                        //the cells of the current fluorescent file.
 
     new_phase=0;//Whether have a new file or are using the previous
-    if((first==0)||(strcmp(lists.phase_files[j_min],lists.phase_files[j_cur])!=0)){ //new file
+    if((bright.first==0)||(strcmp(lists.phase_files[j_min],lists.phase_files[bright.j_cur])!=0)){ //new file
       //Set the split-cell cuts differently for first image if so
       //requested
-      if (first==0){
+      if (bright.first==0){
         if (options.max_d_over_s_cut_t0>-10.0){
-          max_d_over_s_cut=options.max_d_over_s_cut_t0;
+          bright.max_d_over_s_cut=options.max_d_over_s_cut_t0;
         }
         if (options.max_split_d_over_minor_t0>-10.0){
-          max_split_d_over_minor=options.max_split_d_over_minor_t0;
+          bright.max_split_d_over_minor=options.max_split_d_over_minor_t0;
         }
       }else{
-        max_d_over_s_cut=options.max_d_over_s_cut;
-        max_split_d_over_minor=options.max_split_d_over_minor;
+        bright.max_d_over_s_cut=options.max_d_over_s_cut;
+        bright.max_split_d_over_minor=options.max_split_d_over_minor;
       }
 
       //If "do_recombination" is enabled (default 0, disabled)
@@ -1820,18 +1839,18 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (options.do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(&images,&map,&cells,&background,&tracked,i_last_find_cell_call,
+        recombination_check(&images,&map,&cells,&background,&tracked,bright.i_last_find_cell_call,
                             options.n_recomb_cuts,
                             options.recombination_cuts_type,
                             options.recombination_cuts_flag,
                             options.recombination_cuts);
-        if (first!=0){
+        if (bright.first!=0){
           //Make output with re-combined data
-          load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  // "just in case"
+          load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);  // "just in case"
                                                               // con type==3, bf_fl_labels se _asocia_ con el array "d"
                                                               // bf_fl_labels is declared above as "int *bf_fl_labels=NULL;" and not used in other files
 
-          memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
+          memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
 
           if(cl.label_cells==1){                  // mask_mod
             add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // its argument is "int i_t", maybe its the "time"
@@ -1839,28 +1858,28 @@ int main(int argc, char *argv[]){
           add_boundary_points_to_data(&images,&cells,NULL);   // only executed for enabled do_recombination (default disabled)
 
           //Write out the files, next to the bright-field image (B45)
-          write_combined_image(lists.phase_files[j_cur],bf,xmax,ymax,bf_fl_labels,cl.mask_output);
+          write_combined_image(lists.phase_files[bright.j_cur],bright.bf,xmax,ymax,bright.bf_fl_labels,cl.mask_output);
         }
       }
 
       new_phase=1;            // flag a "new brightfield image"
-      recalculate_internal=1; //New cells so must re-do internal calculations
-      j_cur=j_min;
+      bright.recalculate_internal=1; //New cells so must re-do internal calculations
+      bright.j_cur=j_min;
 
-      first=1;
-      i_last_find_cell_call=i;//How far back to alter cell list with
+      bright.first=1;
+      bright.i_last_find_cell_call=i;//How far back to alter cell list with
       //recombination_check_cuts.  i is the loop over the fluorescence
       //images, and each i shows up in update_list_of_found_cells() below
 
       printf("Doing new cell search.\n");
       printf("----------------------------------------------------\n");
-      printf("New brightfield image: %s.\n",lists.phase_files[j_cur]);
+      printf("New brightfield image: %s.\n",lists.phase_files[bright.j_cur]);
       printf("----------------------------------------------------\n");
       fflush(stdout);
       
       if(options.bf_fl_mapping==bf_fl_mapping_time){
-        JulianToYMD(times.ph_d[j_cur],&year,&month,&day);
-        Int_To_Hours_Minutes_Seconds(times.ph_t[j_cur],&hours,&minutes,&seconds);
+        JulianToYMD(times.ph_d[bright.j_cur],&year,&month,&day);
+        Int_To_Hours_Minutes_Seconds(times.ph_t[bright.j_cur],&hours,&minutes,&seconds);
         printf("The time stamp of this file is: ");fflush(stdout);
         date_stamp(year,month,day);
         printf(" at ");
@@ -1869,27 +1888,27 @@ int main(int argc, char *argv[]){
       }
 
       //Read in brightfield image data for ith file
-      free(bf);
+      free(bright.bf);
       //Do no dark field correction for bright field image....
-      if((bf=get_data_from_tif_file(lists.phase_files[j_cur],0,NULL,&xmax_new,&ymax_new))==NULL){
-        printf("Couldn't open tif file %s.\n",lists.phase_files[j_cur]);
-        free(bf);
+      if((bright.bf=get_data_from_tif_file(lists.phase_files[bright.j_cur],0,NULL,&xmax_new,&ymax_new))==NULL){
+        printf("Couldn't open tif file %s.\n",lists.phase_files[bright.j_cur]);
+        free(bright.bf);
         return 4;  // Exit code for problems opening an image file.
       }
       if ((xmax!=xmax_new)||(ymax!=ymax_new)){
               printf("BF file has different dimensions than others\n");
               printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
                   xmax,ymax,xmax_new,ymax_new);
-              free(bf);
+              free(bright.bf);
               return 6;  // Exit code for problems with an image's dimensions.
       }
 
       //Make sure to add new array to global variables in segment.
-      load_global_arrays(&images,&map,0,bf,NULL,xmax,ymax);
+      load_global_arrays(&images,&map,0,bright.bf,NULL,xmax,ymax);
 
       //In case of aligning to bf, load the current bf image
       if (options.align_fl==2){
-        align_image(bf,xmax,ymax,0); //Load bf to compare fl to
+        align_image(bright.bf,xmax,ymax,0); //Load bf to compare fl to
       }
 
       //Search over this file to get cells and fill boundary[] and
@@ -1897,27 +1916,27 @@ int main(int argc, char *argv[]){
 
       //Make the labels[] array (only used as work array in find_cells).
       //printf("labels\n");fflush(stdout);
-      if (bf_fl_labels==NULL){
-        bf_fl_labels=(int *)malloc(xmax*ymax*sizeof(int));  // declarar bf_fl_labels como un array para los pixeles
+      if (bright.bf_fl_labels==NULL){
+        bright.bf_fl_labels=(int *)malloc(xmax*ymax*sizeof(int));  // declarar bf_fl_labels como un array para los pixeles
       }                                                     // ver: www.geeksforgeeks.org/dynamic-memory-allocation-in-c-using-malloc-calloc-free-and-realloc
-      memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));       // luego lo llena de ceros (porque se inicializa con "junk")
-      load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
+      memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));       // luego lo llena de ceros (porque se inicializa con "junk")
+      load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
 
       //Now if we have a fret image, find the split between the
       //upper and lower using the current fluorescence image.
       if (options.fret_image==1){
-         free(fret_label_array);
-         cellid_status status=find_split_regions(fl,xmax,ymax,&fret_label_array); //using FL[] array
+         free(bright.fret_label_array);
+         cellid_status status=find_split_regions(fl,xmax,ymax,&bright.fret_label_array); //using FL[] array
          if (status!=CELLID_OK) return status;  // exit code 9 (M18)
          //fret_labels() calculates top and bottom regions using fl[] array.
-         load_global_arrays(&images,&map,4,NULL,fret_label_array,xmax,ymax);
+         load_global_arrays(&images,&map,4,NULL,bright.fret_label_array,xmax,ymax);
       }else{
          load_global_arrays(&images,&map,4,NULL,NULL,xmax,ymax);//just in case to
          //force a crash if there's something weird going on.
       }
 
       //Make sure call load_global_arrays() first:
-      n_found_cells=find_cells(&parameters,&images,&shape,&map,&cells,max_d_over_s_cut,max_split_d_over_minor,&found_boundary_points,&found_interior_points);
+      bright.n_found_cells=find_cells(&parameters,&images,&shape,&map,&cells,bright.max_d_over_s_cut,bright.max_split_d_over_minor,&bright.found_boundary_points,&bright.found_interior_points);
       //We now have a list of interior and boundary points as well as the
       //mean x and mean y of the interior points. (These are saved in
       //global variables in find_cells().)
@@ -1933,7 +1952,7 @@ int main(int argc, char *argv[]){
 
     align_to_fluorescence(&options,&images,&map,&cells,fl,xmax,ymax,i);
 
-    memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));  // mask_mod: reset bf_fl_labels to 0
+    memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));  // mask_mod: reset bf_fl_labels to 0
 
     add_boundary_points_to_data(&images,&cells,NULL); // mask_mod: this is the key call to add boundaries to FL.out images
 
@@ -1957,21 +1976,21 @@ int main(int argc, char *argv[]){
       //In other words, if you take out the third image for a FRET image
       //it defaults to using the upper part of the image for the nucleus.
       if (parameters.third_image_type==no_third_image){
-          recalculate_internal=1; //Always re-do if not using a third image
+          bright.recalculate_internal=1; //Always re-do if not using a third image
       }
       if(options.nuclear_fret_lower==0){
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,1); //Use lower part for fret image
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,0,1); //Use lower part for fret image
       }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,1,1); //Use upper part for fret image
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,1,1); //Use upper part for fret image
       }
     }else{
       //do internal_structure() always using FL image
 
-      recalculate_internal=1; //Re-do search for centers
+      bright.recalculate_internal=1; //Re-do search for centers
       if (options.force_nucleus_in_center==1){
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,0);
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,0,0);
       }else{
-          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&recalculate_internal,0,1);
+          internal_structure(&parameters,&images,&cell_fl,&shape,&cells,&bright.recalculate_internal,0,1);
       }
 
     }
@@ -2027,7 +2046,7 @@ int main(int argc, char *argv[]){
                                  fl,
                                  xmax,
                                  ymax,
-                                 bf_fl_labels,
+                                 bright.bf_fl_labels,
                                  1,
                                  8,
                                  0,
@@ -2081,10 +2100,10 @@ int main(int argc, char *argv[]){
     //fluorescence stuff already.
     //Label each cell in the tiff file with a number
 
-    load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
+    load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);  //just in case
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
 
-    memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
+    memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 
 
     // mask_mod:
@@ -2099,22 +2118,22 @@ int main(int argc, char *argv[]){
     if (options.output_individual_cells==1){
       //Write out the files
       strcpy(line,"cells/");
-      strcat(line,lists.phase_files[j_cur]);
-      if(output_individual_cells_to_file(&tracked,i,line,bf,xmax,ymax,0,8,0,cl.mask_output)==0){
+      strcat(line,lists.phase_files[bright.j_cur]);
+      if(output_individual_cells_to_file(&tracked,i,line,bright.bf,xmax,ymax,0,8,0,cl.mask_output)==0){
         printf("Couldn't output individual to tif file %s.\n",line);
       }
     }
 
     //Write out the files
-    strcpy(line,lists.phase_files[j_cur]);
+    strcpy(line,lists.phase_files[bright.j_cur]);
     strcat(line,".out.tif");
     //strcat(line,".out_cfp.tif");
     printf("Writing found cells and data to output file %s.\n",line);
     if(output_data_to_tif_file(line,
-                               bf,
+                               bright.bf,
                                xmax,
                                ymax,
-                               bf_fl_labels,
+                               bright.bf_fl_labels,
                                0,
                                8,
                                0,
@@ -2133,23 +2152,23 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (options.do_recombination==1){
 
-    recombination_check(&images,&map,&cells,&background,&tracked,i_last_find_cell_call,
+    recombination_check(&images,&map,&cells,&background,&tracked,bright.i_last_find_cell_call,
                         options.n_recomb_cuts,
                         options.recombination_cuts_type,
                         options.recombination_cuts_flag,
                         options.recombination_cuts);
 
     //Make output with re-combined data
-    load_global_arrays(&images,&map,3,NULL,bf_fl_labels,xmax,ymax);  //just in case
+    load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);  //just in case
                                                         // con type==3, bf_fl_labels se _asocia_ con el array "d"
-    memset(bf_fl_labels,0,(xmax*ymax*sizeof(int)));
+    memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));
 
     if(cl.label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
       add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // mask_mod: its argument is "int i_t"
     }
     add_boundary_points_to_data(&images,&cells,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
 
-    write_combined_image(lists.phase_files[j_cur],bf,xmax,ymax,bf_fl_labels,cl.mask_output);
+    write_combined_image(lists.phase_files[bright.j_cur],bright.bf,xmax,ymax,bright.bf_fl_labels,cl.mask_output);
   }
 
   //Now write out the list of cells
