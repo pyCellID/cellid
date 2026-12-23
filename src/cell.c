@@ -1153,6 +1153,46 @@ static void write_combined_image(char *bf_file,float *bf,int xmax,int ymax,int *
 }
 
 /**
+ * @brief Writes the table that says which bright-field image was used for each
+ *        fluorescence image: -o and "_bf_fl_mapping" (V1.2a).
+ *
+ * One row per fluorescence image: its name, its channel (flag), its t.frame,
+ * the bright field and whether it was itself a bright field. Until 1.6.0 this
+ * was part of main().
+ *
+ * @param output_basename -o.
+ * @param lists           The image lists.
+ * @param flag            The channel of each fluorescence image.
+ * @param time_index      The t.frame of each fluorescence image.
+ * @param bf_index        The bright field used for each fluorescence image.
+ * @return 0; 7 if the file cannot be opened.
+ * @ingroup core
+ */
+static int write_bf_fl_mapping(const char *output_basename,const struct image_lists *lists,const int *flag,const int *time_index,const int *bf_index){
+  int i;
+  FILE *bf_fl_file=NULL;
+  char bf_fl_file_name[max_strlen+20]; //-o and "_bf_fl_mapping"
+
+  strcpy(bf_fl_file_name, output_basename);
+  strcat(bf_fl_file_name, "_bf_fl_mapping");
+
+  if((bf_fl_file=fopen(bf_fl_file_name,"w"))==NULL){
+    printf("Couldn't open file %s\n",bf_fl_file_name);
+    fflush(stdout);
+    return 7;  // Exit code for problems opening a file.
+  }
+
+  fprintf(bf_fl_file,"fluor\tflag\tt.frame\tbright\tbf.as.fl\n");
+  for(i=0;i<lists->n_fluor;i++){
+    fprintf(bf_fl_file,"%s\t%i\t%i\t%s\t%i\n",lists->fluor_files[i],flag[i],
+                          time_index[i],lists->phase_files[bf_index[i]],lists->flag_bf[i]);
+  }
+
+  if (bf_fl_file!=NULL)fclose(bf_fl_file);
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1214,8 +1254,6 @@ int main(int argc, char *argv[]){
 
   int bf_index[max_files]; //V1.2a Index of the BF file used to find cells,
                            //for each fluorescent file
-  FILE *bf_fl_file=NULL;
-  char bf_fl_file_name[max_strlen+20]; //-o and "_bf_fl_mapping"
 
   struct image_lists lists; //The images to read (-b, -f, -g, -D, -F)
   int flag[max_files];
@@ -2110,22 +2148,9 @@ int main(int argc, char *argv[]){
   }
 
   //V1.2a Creating brightfield - fluorescent mapping file
-  strcpy(bf_fl_file_name, cl.output_basename);
-  strcat(bf_fl_file_name, "_bf_fl_mapping");
-
-  if((bf_fl_file=fopen(bf_fl_file_name,"w"))==NULL){
-    printf("Couldn't open file %s\n",bf_fl_file_name);
-    fflush(stdout);
+  if(write_bf_fl_mapping(cl.output_basename,&lists,flag,time_index,bf_index)!=0){
     return 7;  // Exit code for problems opening a file.
   }
-
-  fprintf(bf_fl_file,"fluor\tflag\tt.frame\tbright\tbf.as.fl\n");
-  for(i=0;i<lists.n_fluor;i++){
-    fprintf(bf_fl_file,"%s\t%i\t%i\t%s\t%i\n",lists.fluor_files[i],flag[i],
-                          time_index[i],lists.phase_files[bf_index[i]],lists.flag_bf[i]);
-  }
-
-  if (bf_fl_file!=NULL)fclose(bf_fl_file);
 
   printf("\n\n******** CellID is done! enjoy your single cell datasets :) ********\n");
   fflush(stdout);
