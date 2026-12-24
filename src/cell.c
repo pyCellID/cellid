@@ -1405,6 +1405,88 @@ static void write_output_images(const struct cell_history *tracked,int i,char *n
 }
 
 /**
+ * @brief Loads the fluorescence image i, after subtracting the dark image
+ *        of the same exposure time (-D), and checks its size against the
+ *        images already loaded.
+ *
+ * Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param i           Its position in the fluorescence list.
+ * @param options     The run options (how images are paired).
+ * @param lists       The image lists.
+ * @param times       The acquisition times.
+ * @param fluor       Where the image, its time and its size are stored.
+ * @param corrections The dark image chosen, and the exposure time.
+ * @param xmax        The width of the images; set by the first one loaded.
+ * @param ymax        Their height.
+ * @return 0; 4 if it cannot be opened; 6 if its size is not the one of the
+ *         images already loaded.
+ * @ingroup core
+ */
+static int load_fluorescence(int i,const struct run_options *options,const struct image_lists *lists,const struct acquisition_times *times,struct current_fluorescence *fluor,struct corrections *corrections,int *xmax,int *ymax){
+  int j;
+  unsigned short year;
+  unsigned char month,day;
+  int hours,minutes,seconds;
+
+  //Load dark image to subtract for this exposure time
+  free(fluor->fl);
+  free(corrections->dark);
+  corrections->dark=NULL;
+  // Use dark correction on this FL image 
+  // only if there is a dark image 
+  // with the same exposure time
+  // rcell2 TO-DO: this should simply obey the dark file list.
+  corrections->t_exposure=get_exposure(lists->fluor_files[i]);
+  printf("Current fluor file exposure time: %f\n", corrections->t_exposure);
+  for(j=0;j<lists->n_dark;j++){
+    //if (fabs(t_exposure-exposure[j])<0.001){
+    printf("Checking dark file %s with exposure time: %f\n", basename(lists->dark_files[j]), lists->exposure[j]);
+    if (corrections->t_exposure==lists->exposure[j]){
+      printf("Correcting with dark image %s\n",lists->dark_files[j]); fflush(stdout);
+      corrections->dark=get_data_from_tif_file(lists->dark_files[j],0,NULL,&fluor->xmax_new,&fluor->ymax_new);
+      break;
+    } else {
+      printf("Skipping dark correction with file %s. Exposure times were not equal.\n",lists->dark_files[j]);
+    }
+  }
+
+  if((fluor->fl=get_data_from_tif_file(lists->fluor_files[i],0,corrections->dark,
+                            &fluor->xmax_new,&fluor->ymax_new))==NULL){
+    printf("Couldn't open tif file %s.\n",lists->fluor_files[i]);
+    return 4;  // Exit code for problems opening an image file.
+  }
+  if (((*xmax>0)&&(*xmax!=fluor->xmax_new))||((*ymax>0)&&(*ymax!=fluor->ymax_new))){
+    printf("New file has different dimensions that others\n");
+    printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
+           *xmax,*ymax,fluor->xmax_new,fluor->ymax_new);
+    free(fluor->fl);
+    return 6;  // Exit code for problems with an image's dimensions.
+  }
+  if ((fluor->xmax_new<=0)||(fluor->ymax_new<=0)){
+    printf("Couldn't get data from tif file %s\n",lists->fluor_files[i]);
+    free(fluor->fl);
+    return 4;  // Exit code for problems opening an image file.
+  }
+  *xmax=fluor->xmax_new; //xmax<0 means haven't done yet, so just redefine
+  *ymax=fluor->ymax_new;//here even though usually the same
+
+  if (options->bf_fl_mapping==bf_fl_mapping_time){
+    JulianToYMD(times->fl_d[i],&year,&month,&day);
+    Int_To_Hours_Minutes_Seconds(times->fl_t[i],&hours,&minutes,&seconds);
+    printf("The time stamp of this file is: ");
+    date_stamp(year,month,day);
+    printf(" at ");
+    time_stamp(hours,minutes,seconds);
+    printf(".\n");
+  }
+
+  fluor->d_cur=times->fl_d[i]; //Date and time of the current fluorescence file
+  fluor->t_cur=times->fl_t[i];
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1649,60 +1731,10 @@ int main(int argc, char *argv[]){
     printf("----------------------------------------------------\n");
     fflush(stdout);  // https://stackoverflow.com/a/9469827
     
-    //Load dark image to subtract for this exposure time
-    free(fluor.fl);
-    free(corrections.dark);
-    corrections.dark=NULL;
-    // Use dark correction on this FL image 
-    // only if there is a dark image 
-    // with the same exposure time
-    // rcell2 TO-DO: this should simply obey the dark file list.
-    corrections.t_exposure=get_exposure(lists.fluor_files[i]);
-    printf("Current fluor file exposure time: %f\n", corrections.t_exposure);
-    for(j=0;j<lists.n_dark;j++){
-      //if (fabs(t_exposure-exposure[j])<0.001){
-      printf("Checking dark file %s with exposure time: %f\n", basename(lists.dark_files[j]), lists.exposure[j]);
-      if (corrections.t_exposure==lists.exposure[j]){
-        printf("Correcting with dark image %s\n",lists.dark_files[j]); fflush(stdout);
-        corrections.dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
-        break;
-      } else {
-        printf("Skipping dark correction with file %s. Exposure times were not equal.\n",lists.dark_files[j]);
-      }
+    list_status=load_fluorescence(i,&options,&lists,&times,&fluor,&corrections,&xmax,&ymax);
+    if(list_status!=0){
+      return list_status;  // Exit code 4 or 6, as before.
     }
-
-    if((fluor.fl=get_data_from_tif_file(lists.fluor_files[i],0,corrections.dark,
-                              &fluor.xmax_new,&fluor.ymax_new))==NULL){
-      printf("Couldn't open tif file %s.\n",lists.fluor_files[i]);
-      return 4;  // Exit code for problems opening an image file.
-    }
-    if (((xmax>0)&&(xmax!=fluor.xmax_new))||((ymax>0)&&(ymax!=fluor.ymax_new))){
-      printf("New file has different dimensions that others\n");
-      printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
-             xmax,ymax,fluor.xmax_new,fluor.ymax_new);
-      free(fluor.fl);
-      return 6;  // Exit code for problems with an image's dimensions.
-    }
-    if ((fluor.xmax_new<=0)||(fluor.ymax_new<=0)){
-      printf("Couldn't get data from tif file %s\n",lists.fluor_files[i]);
-      free(fluor.fl);
-      return 4;  // Exit code for problems opening an image file.
-    }
-    xmax=fluor.xmax_new; //xmax<0 means haven't done yet, so just redefine
-    ymax=fluor.ymax_new;//here even though usually the same
-
-    if (options.bf_fl_mapping==bf_fl_mapping_time){
-      JulianToYMD(times.fl_d[i],&year,&month,&day);
-      Int_To_Hours_Minutes_Seconds(times.fl_t[i],&hours,&minutes,&seconds);
-      printf("The time stamp of this file is: ");
-      date_stamp(year,month,day);
-      printf(" at ");
-      time_stamp(hours,minutes,seconds);
-      printf(".\n");
-    }
-
-    fluor.d_cur=times.fl_d[i]; //Date and time of the current fluorescence file
-    fluor.t_cur=times.fl_t[i];
 
     //Load a "should-be-flat" image to use to flatten out this image.
     //Choose the image which has the same three-letter prefix as
