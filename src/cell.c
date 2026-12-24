@@ -231,6 +231,19 @@ struct acquisition_times {
 };
 
 /**
+ * @brief The corrections in use in the loop over images: the dark image
+ *        (-D), the exposure time used to choose it, and which flat (-F) was
+ *        loaded last.
+ *
+ * Until 1.6.0 these were local variables of main().
+ */
+struct corrections {
+  float *dark;
+  float t_exposure;   /**< The exposure time of the image to correct, to choose its dark image */
+  int flat_cur;       /**< The position in the -F list of the flat loaded last; -1 before */
+};
+
+/**
  * @brief The fluorescence image of this turn of the loop over images: its
  *        pixels, when it was taken and its size.
  *
@@ -1473,7 +1486,6 @@ int main(int argc, char *argv[]){
   float *ftmp;
 
   struct acquisition_times times; //When each image was taken
-  int flat_cur=-1;
   int dtmp,t;
   unsigned short year;
   unsigned char month,day;
@@ -1505,8 +1517,9 @@ int main(int argc, char *argv[]){
   char append[2];
   int do_append;
 
-  float *dark=NULL;
-  float t_exposure;
+  struct corrections corrections; //The dark image and the flat in use
+  corrections.dark=NULL;   //The same initial values as before 1.6.0; t_exposure has none
+  corrections.flat_cur=-1;
 
 
   struct parameters parameters; //Set from parameters.txt, then read only (core/parameters.h)
@@ -1638,27 +1651,27 @@ int main(int argc, char *argv[]){
     
     //Load dark image to subtract for this exposure time
     free(fluor.fl);
-    free(dark);
-    dark=NULL;
+    free(corrections.dark);
+    corrections.dark=NULL;
     // Use dark correction on this FL image 
     // only if there is a dark image 
     // with the same exposure time
     // rcell2 TO-DO: this should simply obey the dark file list.
-    t_exposure=get_exposure(lists.fluor_files[i]);
-    printf("Current fluor file exposure time: %f\n", t_exposure);
+    corrections.t_exposure=get_exposure(lists.fluor_files[i]);
+    printf("Current fluor file exposure time: %f\n", corrections.t_exposure);
     for(j=0;j<lists.n_dark;j++){
       //if (fabs(t_exposure-exposure[j])<0.001){
       printf("Checking dark file %s with exposure time: %f\n", basename(lists.dark_files[j]), lists.exposure[j]);
-      if (t_exposure==lists.exposure[j]){
+      if (corrections.t_exposure==lists.exposure[j]){
         printf("Correcting with dark image %s\n",lists.dark_files[j]); fflush(stdout);
-        dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
+        corrections.dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
         break;
       } else {
         printf("Skipping dark correction with file %s. Exposure times were not equal.\n",lists.dark_files[j]);
       }
     }
 
-    if((fluor.fl=get_data_from_tif_file(lists.fluor_files[i],0,dark,
+    if((fluor.fl=get_data_from_tif_file(lists.fluor_files[i],0,corrections.dark,
                               &fluor.xmax_new,&fluor.ymax_new))==NULL){
       printf("Couldn't open tif file %s.\n",lists.fluor_files[i]);
       return 4;  // Exit code for problems opening an image file.
@@ -1753,11 +1766,11 @@ int main(int argc, char *argv[]){
     }else{
       printf("Correcting with should-be-flat image %s\n", lists.flat_files[j_min]);
       //Calculate new corrections
-      if (flat_cur!=j_min){ //We haven't done this correction yet (note: flat_cur is initialized as "-1").
-          flat_cur=j_min;
+      if (corrections.flat_cur!=j_min){ //We haven't done this correction yet (note: flat_cur is initialized as "-1").
+          corrections.flat_cur=j_min;
           
           //Remove directory information
-          s=lists.flat_files[flat_cur]; 
+          s=lists.flat_files[corrections.flat_cur]; 
           s2=s;
           while ((*s)!='\0'){
             if((*s)=='/'){
@@ -1774,10 +1787,10 @@ int main(int argc, char *argv[]){
           if((flat_cors=get_data_from_tif_file(line,0,NULL,
                                     &fluor.xmax_new,&fluor.ymax_new))==NULL){
             //File isn't there, so calculate correction
-            ftmp=get_data_from_tif_file(lists.flat_files[flat_cur],0,dark,
+            ftmp=get_data_from_tif_file(lists.flat_files[corrections.flat_cur],0,corrections.dark,
                       &fluor.xmax_new,&fluor.ymax_new);
             if (ftmp==NULL){
-            printf("Couldnt open corrections file: %s\n",lists.flat_files[flat_cur]);
+            printf("Couldnt open corrections file: %s\n",lists.flat_files[corrections.flat_cur]);
               goto skip_flat;
             }
             if ((fluor.xmax_new!=xmax)||(fluor.ymax_new!=ymax)){
@@ -1855,17 +1868,17 @@ int main(int argc, char *argv[]){
           third.third_cur=j_min;
           free(third.third_image); //get_data...() routine will allocate space
           //Load dark image to subtract for this exposure time
-          free(dark);
-          dark=NULL;
-          t_exposure=get_exposure(lists.third_files[third.third_cur]);
+          free(corrections.dark);
+          corrections.dark=NULL;
+          corrections.t_exposure=get_exposure(lists.third_files[third.third_cur]);
           for(j=0;j<lists.n_dark;j++){
-            if (t_exposure==lists.exposure[j]){
-              dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
+            if (corrections.t_exposure==lists.exposure[j]){
+              corrections.dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
               printf("Correcting third image with dark image %s\n",lists.dark_files[j]);
               break;
             }
           }
-          if((third.third_image=get_data_from_tif_file(lists.third_files[third.third_cur],0,dark,
+          if((third.third_image=get_data_from_tif_file(lists.third_files[third.third_cur],0,corrections.dark,
                                                          &fluor.xmax_new,&fluor.ymax_new))==NULL){
             printf("Couldn't open tif file %s.\n",lists.third_files[third.third_cur]);
             return 4;  // Exit code for problems opening an image file.
