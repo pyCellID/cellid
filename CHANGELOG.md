@@ -117,6 +117,8 @@ stopped at the second time point and now give results (B31).
   file that failed (B40).
 - With `do_recombination`, images in a folder and more than one bright field, every
   `COMBINE_` image is written next to its bright field; only the last one was (B45).
+- A flat (`-F`) that cannot be opened, or has another size than the images, stops
+  Cell-ID with exit code 4 or 6; the next image of its channel crashed (B46).
 
 ### Added
 
