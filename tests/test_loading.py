@@ -7,6 +7,7 @@ are in test_corrections.py and test_robustness.py.
 """
 
 import numpy as np
+import pytest
 
 from cellid_testing import outputs, synth
 
@@ -57,3 +58,51 @@ def test_fluorescence_image_of_another_size_than_the_first(run):
                  ["BF.tif", "BF.tif"], ["FL1.tif", "FL2.tif"])
     assert result.returncode == 6
     assert "New file has different dimensions that others" in result.log
+
+
+def flat_run(run, images, fl_names, flat_names, **kwargs):
+    _, bf, _ = scene()
+    return run({"BF.tif": bf, **images}, ["BF.tif"] * len(fl_names), fl_names,
+               text_files={"flat.txt": "".join(n + "\n" for n in flat_names)},
+               extra_args=("-F", "flat.txt"), **kwargs)
+
+
+def test_flat_and_images_in_folders(run):
+    """Characterization: the flat of a channel is chosen by the first three
+    letters of the file names, without their folders; its correction is
+    written in the current folder, as FLAT.corrections.tif."""
+    shape, _, fl = scene()
+    result = flat_run(run, {"images/YFP_1.tif": fl, "flats/YFP_flat.tif": synth.flat(shape, 10000)},
+                      ["images/YFP_1.tif"], ["flats/YFP_flat.tif"])
+    assert result.returncode == 0, result.log
+    assert "Correcting with should-be-flat image flats/YFP_flat.tif" in result.log
+    assert (result.workdir / "YFP_flat.tif.corrections.tif").exists()
+
+
+def test_flat_correction_that_cannot_be_written(run):
+    """Characterization: if FLAT.corrections.tif cannot be written, Cell-ID
+    says so and still applies the correction."""
+    shape, _, fl = scene()
+    result = flat_run(run, {"YFP_1.tif": fl, "YFP_flat.tif": synth.flat(shape, 10000),
+                            "YFP_flat.tif.corrections.tif/keep": b""},
+                      ["YFP_1.tif"], ["YFP_flat.tif"])
+    assert result.returncode == 0, result.log
+    assert "Couldn't output data to tif file YFP_flat.tif.corrections.tif." in result.log
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B46 (docs/behavior.md): after a flat that cannot be used, the next "
+    "image of its channel is multiplied by a NULL array (segmentation fault)",
+)
+@pytest.mark.parametrize("flat, exit_code", [(None, 4), ("smaller", 6)])
+def test_flat_that_cannot_be_used(run, flat, exit_code):
+    """A flat that does not exist, or has another size than the images, stops
+    Cell-ID with exit code 4 or 6, as any other image."""
+    shape, _, fl = scene()
+    images = {"YFP_1.tif": fl, "YFP_2.tif": fl}
+    if flat == "smaller":
+        images["YFP_flat.tif"] = synth.flat((shape[0] - 10, shape[1] - 10), 10000)
+    result = flat_run(run, images, ["YFP_1.tif", "YFP_2.tif"], ["YFP_flat.tif"])
+    assert not result.crashed, result.log
+    assert result.returncode == exit_code, result.log
