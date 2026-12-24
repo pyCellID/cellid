@@ -100,6 +100,7 @@ def run_cellid(
     write_parameters_file: bool = True,
     text_files: dict[str, str] | None = None,
     extra_args: tuple[str, ...] = (),
+    timeout: float = 300,
 ) -> Run:
     """Run Cell-ID in ``workdir``.
 
@@ -120,6 +121,7 @@ def run_cellid(
         text_files: file name -> text, for extra inputs such as the dark and
             flat image lists (``-D``, ``-F``).
         extra_args: additional command-line options, e.g. ``("-t",)``.
+        timeout: seconds before the run is stopped (``subprocess.TimeoutExpired``).
     """
     workdir.mkdir(parents=True, exist_ok=True)
     for name, image in images.items():
@@ -143,5 +145,5 @@ def run_cellid(
     cmd = [str(binary), "-p", "parameters.txt", "-b", "bf.txt", "-f", "fl.txt", "-o", "out",
            *extra_args]
     proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=300)
+                          encoding="utf-8", errors="replace", timeout=timeout)
     return Run(proc.returncode, workdir, proc.stdout + proc.stderr, Path(binary))
