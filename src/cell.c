@@ -1757,6 +1757,54 @@ static int load_third_image(const struct parameters *parameters,const struct ima
 }
 
 /**
+ * @brief Chooses the bright field of the fluorescence image i: the closest in
+ *        time when pairing by time, or the one at its position in the list.
+ *
+ * With metamorph_deconvolution the one at its position is taken even when
+ * pairing by time, since the deconvolution was probably done off line. Until
+ * 1.6.0 this was part of the loop over images in main().
+ *
+ * @param i          The position of the fluorescence image.
+ * @param parameters The parameters (the image type).
+ * @param options    The run options (how images are paired).
+ * @param lists      The image lists.
+ * @param times      The acquisition times.
+ * @param fluor      The fluorescence image of this turn (its time).
+ * @return The position of the bright field in the -b list.
+ * @ingroup core
+ */
+static int choose_bright_field(int i,const struct parameters *parameters,const struct run_options *options,const struct image_lists *lists,const struct acquisition_times *times,const struct current_fluorescence *fluor){
+  int j,j_min;
+  int dt,dt_min;
+
+  if(options->bf_fl_mapping==bf_fl_mapping_time){
+    //Find brightfield file which is closest in time to the current
+    //fluorescence image.
+    j_min=-1;
+    dt_min=(int)(0x1ffffff);
+    if (parameters->image_type==metamorph_deconvolution){
+      //asg--Assume a 1-1 correspondence between the two file sets for
+      //the metamorph-deconvolution case (since the decon was probably done
+      //off line).
+      j_min=i;
+    }else{
+      for(j=0;j<lists->n_phase;j++){
+           dt=abs((fluor->d_cur-times->ph_d[j])*seconds_per_day+(fluor->t_cur-times->ph_t[j]));
+          //Note we converted time to seconds from milliseconds above
+          if(dt<dt_min){
+            dt_min=dt;
+            j_min=j;
+          }
+      }
+    }
+  } else {
+    //Mapping bright field and fluorescence by order.
+    j_min=i;
+  }
+  return j_min;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -2026,30 +2074,7 @@ int main(int argc, char *argv[]){
       return list_status;  // Exit code 4 or 6, as before.
     }
 
-    if(options.bf_fl_mapping==bf_fl_mapping_time){
-      //Find brightfield file which is closest in time to the current
-      //fluorescence image.
-      j_min=-1;
-      dt_min=(int)(0x1ffffff);
-      if (parameters.image_type==metamorph_deconvolution){
-        //asg--Assume a 1-1 correspondence between the two file sets for
-        //the metamorph-deconvolution case (since the decon was probably done
-        //off line).
-        j_min=i;
-      }else{
-        for(j=0;j<lists.n_phase;j++){
-             dt=abs((fluor.d_cur-times.ph_d[j])*seconds_per_day+(fluor.t_cur-times.ph_t[j]));
-            //Note we converted time to seconds from milliseconds above
-            if(dt<dt_min){
-              dt_min=dt;
-              j_min=j;
-            }
-        }
-      }
-    } else {
-      //Mapping bright field and fluorescence by order.
-      j_min=i;
-    }
+    j_min=choose_bright_field(i,&parameters,&options,&lists,&times,&fluor);
 
     bf_index[i]=j_min; //keeping track of the bright field image use to detect
                        //the cells of the current fluorescent file.

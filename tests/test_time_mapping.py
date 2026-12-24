@@ -9,6 +9,8 @@ DateTime tag ("YYYY:MM:DD HH:MM:SS").
 
 import datetime as dt
 
+import numpy as np
+
 import pytest
 
 from cellid_testing import outputs, runner, synth
@@ -210,3 +212,26 @@ def test_third_image_without_time(run, scene):
     assert "Couldn't get date and time for TH_t1.tif." in result.log
     assert "Thirdtime 0: 0  0" in result.log
     assert result.returncode == 0, result.log
+
+
+def test_deconvolution_pairs_by_position_even_when_pairing_by_time(run):
+    """Characterization: with image_type metamorph_deconvolution, the bright
+    field of each fluorescence image is the one at its position in the list,
+    whatever their times (the deconvolution was probably done off line)."""
+    cells, shape = synth.grid("circle", 3, 56, seed=41)
+    bright = synth.fluorescence(shape, cells, background=200, inside=3000).astype(float)
+    bright += np.random.default_rng(0).normal(0, 20, shape)  # without noise: B47
+    bright = np.clip(bright, 0, 65535).astype(np.uint16)
+    fl = synth.flat(shape, 1000)
+    t1 = D(2026, 11, 27, 10, 0)
+    images = {
+        "BF_t1.tif": stamped(bright, t1),
+        "BF_t2.tif": stamped(bright, t1 + dt.timedelta(minutes=10)),
+        "YFP_t1.tif": stamped(fl, t1 + dt.timedelta(seconds=5)),
+        "YFP_t2.tif": stamped(fl, t1 + dt.timedelta(seconds=10)),  # closest to BF_t1
+    }
+    result = run(images, ["BF_t1.tif", "BF_t2.tif"], ["YFP_t1.tif", "YFP_t2.tif"],
+                 parameters=dict(TIME_PARAMETERS, image_type="metamorph_deconvolution"))
+    assert result.returncode == 0, result.log
+    mapping = outputs.read_mapping(result.mapping)
+    assert list(mapping["bright"].str.strip()) == ["BF_t1.tif", "BF_t2.tif"]

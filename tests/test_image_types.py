@@ -1,6 +1,8 @@
 """Image types other than bright field: confocal transmission and MetaMorph
 deconvolution, on synthetic images."""
 
+import subprocess
+
 import numpy as np
 import pytest
 
@@ -58,3 +60,20 @@ def test_deconvolution_type_finds_bright_cells_on_a_dark_background(run, scene):
     table = outputs.read_out_all(result.out_all)
     real = [row for _, row in match_cells(table, cells, shape) if row is not None]
     assert len(real) == len(cells)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=subprocess.TimeoutExpired,
+    reason="Known bug B47 (docs/behavior.md): the search of metamorph_deconvolution never "
+    "ends on an image without small regions, such as one without noise",
+)
+def test_deconvolution_type_on_an_image_without_noise_ends(run, scene):
+    cells, shape, _ = scene
+    image = np.full(shape, 100, dtype=np.uint16)
+    for cell in cells:
+        image[cell.mask(shape)] = 2000
+    result = run({"SEG.tif": image, "FL.tif": synth.flat(shape, 1000)}, ["SEG.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, image_type="metamorph_deconvolution"),
+                 timeout=20)
+    assert result.returncode == 0
