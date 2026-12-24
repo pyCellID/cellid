@@ -102,3 +102,34 @@ def test_flat_that_cannot_be_used(run, flat, exit_code):
     result = flat_run(run, images, ["YFP_1.tif", "YFP_2.tif"], ["YFP_flat.tif"])
     assert not result.crashed, result.log
     assert result.returncode == exit_code, result.log
+
+
+def third_run(run, images, **kwargs):
+    _, bf, fl = scene()
+    return run({"BF.tif": bf, "FL.tif": (fl, exposure(100)), **images}, ["BF.tif"], ["FL.tif"],
+               text_files={"third.txt": "TH.tif\n", **kwargs.pop("text_files", {})},
+               extra_args=("-g", "third.txt", *kwargs.pop("extra_args", ())), **kwargs)
+
+
+def test_third_image_with_its_dark_image(run):
+    """Characterization: the third image gets the dark image of its own
+    exposure time."""
+    shape, _, fl = scene()
+    result = third_run(run, {"TH.tif": (fl, exposure(200)),
+                             "DARK.tif": (synth.flat(shape, 100), exposure(200))},
+                       text_files={"dark.txt": "DARK.tif\n"}, extra_args=("-D", "dark.txt"))
+    assert result.returncode == 0, result.log
+    assert "Correcting third image with dark image DARK.tif" in result.log
+
+
+def test_third_image_that_cannot_be_opened(run):
+    result = third_run(run, {})
+    assert result.returncode == 4
+    assert "Couldn't open tif file TH.tif." in result.log
+
+
+def test_third_image_of_another_size(run):
+    _, _, fl = scene()
+    result = third_run(run, {"TH.tif": fl[:-10, :-10]})
+    assert result.returncode == 6
+    assert "Third file has different dimensions than others" in result.log

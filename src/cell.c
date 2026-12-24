@@ -1646,6 +1646,117 @@ static int apply_flat(int i,const struct command_line *cl,const struct image_lis
 }
 
 /**
+ * @brief Loads the third image (-g) for the fluorescence image of this turn,
+ *        after subtracting the dark image of its exposure time, and checks
+ *        its size. With vacuole_label, it also subtracts the fluorescence
+ *        image from it.
+ *
+ * The image closest in time is calculated, but the next one of the list is
+ * taken (C104). Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param parameters           The parameters (the type of third image).
+ * @param lists                The image lists.
+ * @param times                The acquisition times.
+ * @param fluor                The fluorescence image of this turn.
+ * @param third                The third image in use, changed here.
+ * @param corrections          The dark image chosen, and the exposure time.
+ * @param recalculate_internal Set to 1 when a new third image is loaded.
+ * @param images               The images: the third image becomes c.
+ * @param map                  The overlap map.
+ * @param xmax                 The width of the images.
+ * @param ymax                 Their height.
+ * @return 0; 4 if it cannot be opened; 6 if its size is not the one of the
+ *         images.
+ * @ingroup core
+ */
+static int load_third_image(const struct parameters *parameters,const struct image_lists *lists,const struct acquisition_times *times,struct current_fluorescence *fluor,struct current_third *third,struct corrections *corrections,int *recalculate_internal,struct images *images,struct overlap_map *map,int xmax,int ymax){
+  int j,j_min;
+  int dt,dt_min;
+  int nloop,iloop;
+  float tmp,tmp1,tmp2;
+
+  //Find third-image from third-image list which is closest in time to
+  //the fluorescence image. (If there's a third image (ie, n_third!=0)
+  if (lists->n_third>0){
+    j_min=-1;
+    dt_min=(int)(0x1ffffff);
+    for(j=0;j<lists->n_third;j++){
+        dt=abs((fluor->d_cur-times->third_d[j])*seconds_per_day+(fluor->t_cur-times->third_t[j]));
+        //Note we converted time to seconds from milliseconds above
+        if(dt<dt_min){
+          dt_min=dt;
+          j_min=j;
+        }
+    }
+    //If we haven't loaded this file already, then load it
+    //-->11/29/04-->Hack to just take next third image
+
+    if (third->third_cur<0){
+        j_min=0;
+    }else{
+        j_min=third->third_cur+1;
+    }
+
+
+    if (j_min!=third->third_cur){
+        third->third_cur=j_min;
+        free(third->third_image); //get_data...() routine will allocate space
+        //Load dark image to subtract for this exposure time
+        free(corrections->dark);
+        corrections->dark=NULL;
+        corrections->t_exposure=get_exposure(lists->third_files[third->third_cur]);
+        for(j=0;j<lists->n_dark;j++){
+          if (corrections->t_exposure==lists->exposure[j]){
+            corrections->dark=get_data_from_tif_file(lists->dark_files[j],0,NULL,&fluor->xmax_new,&fluor->ymax_new);
+            printf("Correcting third image with dark image %s\n",lists->dark_files[j]);
+            break;
+          }
+        }
+        if((third->third_image=get_data_from_tif_file(lists->third_files[third->third_cur],0,corrections->dark,
+                                                       &fluor->xmax_new,&fluor->ymax_new))==NULL){
+          printf("Couldn't open tif file %s.\n",lists->third_files[third->third_cur]);
+          return 4;  // Exit code for problems opening an image file.
+        }
+        if ((xmax!=fluor->xmax_new)||(ymax!=fluor->ymax_new)){
+          printf("Third file has different dimensions than others\n");
+          printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
+              xmax,ymax,fluor->xmax_new,fluor->ymax_new);
+          free(third->third_image);
+          return 6;  // Exit code for problems with an image's dimensions.
+        }
+        //Subtract fluorescence image as a test--for vacuole type
+        if(parameters->third_image_type==vacuole_label){
+          nloop=xmax*ymax;
+          tmp1=0.0;
+          tmp2=0.0;
+          for(iloop=0;iloop<nloop;iloop++){
+            tmp1+=(third->third_image[iloop]);
+            tmp2+=(fluor->fl[iloop]);
+          }
+          tmp1/=((float)nloop);
+          tmp2/=((float)nloop);
+          for(iloop=0;iloop<nloop;iloop++){
+            tmp=fluor->fl[iloop]-tmp2;
+            if (tmp>100.0){
+              tmp=10.0;
+              third->third_image[iloop]=(third->third_image[iloop]-tmp1)/tmp;
+              if (third->third_image[iloop]<=0.0) third->third_image[iloop]=0.0;
+            }else{
+              third->third_image[iloop]=0.0;
+            }
+          }
+        }
+
+        *recalculate_internal=1; //Must re-calculate centers
+        third->output_third_image=1; //Haven't written it out yet
+        //Make sure to add new array to global variables in segment.
+        load_global_arrays(images,map,2,third->third_image,NULL,xmax,ymax);
+    }
+  }
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1909,83 +2020,10 @@ int main(int argc, char *argv[]){
     //it doesn't really matter if you do it again or not....
 
 
-    //Find third-image from third-image list which is closest in time to
-    //the fluorescence image. (If there's a third image (ie, n_third!=0)
-    if (lists.n_third>0){
-      j_min=-1;
-      dt_min=(int)(0x1ffffff);
-      for(j=0;j<lists.n_third;j++){
-          dt=abs((fluor.d_cur-times.third_d[j])*seconds_per_day+(fluor.t_cur-times.third_t[j]));
-          //Note we converted time to seconds from milliseconds above
-          if(dt<dt_min){
-            dt_min=dt;
-            j_min=j;
-          }
-      }
-      //If we haven't loaded this file already, then load it
-      //-->11/29/04-->Hack to just take next third image
-
-      if (third.third_cur<0){
-          j_min=0;
-      }else{
-          j_min=third.third_cur+1;
-      }
-
-
-      if (j_min!=third.third_cur){
-          third.third_cur=j_min;
-          free(third.third_image); //get_data...() routine will allocate space
-          //Load dark image to subtract for this exposure time
-          free(corrections.dark);
-          corrections.dark=NULL;
-          corrections.t_exposure=get_exposure(lists.third_files[third.third_cur]);
-          for(j=0;j<lists.n_dark;j++){
-            if (corrections.t_exposure==lists.exposure[j]){
-              corrections.dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
-              printf("Correcting third image with dark image %s\n",lists.dark_files[j]);
-              break;
-            }
-          }
-          if((third.third_image=get_data_from_tif_file(lists.third_files[third.third_cur],0,corrections.dark,
-                                                         &fluor.xmax_new,&fluor.ymax_new))==NULL){
-            printf("Couldn't open tif file %s.\n",lists.third_files[third.third_cur]);
-            return 4;  // Exit code for problems opening an image file.
-          }
-          if ((xmax!=fluor.xmax_new)||(ymax!=fluor.ymax_new)){
-            printf("Third file has different dimensions than others\n");
-            printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
-                xmax,ymax,fluor.xmax_new,fluor.ymax_new);
-            free(third.third_image);
-            return 6;  // Exit code for problems with an image's dimensions.
-          }
-          //Subtract fluorescence image as a test--for vacuole type
-          if(parameters.third_image_type==vacuole_label){
-            nloop=xmax*ymax;
-            tmp1=0.0;
-            tmp2=0.0;
-            for(iloop=0;iloop<nloop;iloop++){
-              tmp1+=(third.third_image[iloop]);
-              tmp2+=(fluor.fl[iloop]);
-            }
-            tmp1/=((float)nloop);
-            tmp2/=((float)nloop);
-            for(iloop=0;iloop<nloop;iloop++){
-              tmp=fluor.fl[iloop]-tmp2;
-              if (tmp>100.0){
-                tmp=10.0;
-                third.third_image[iloop]=(third.third_image[iloop]-tmp1)/tmp;
-                if (third.third_image[iloop]<=0.0) third.third_image[iloop]=0.0;
-              }else{
-                third.third_image[iloop]=0.0;
-              }
-            }
-          }
-
-          bright.recalculate_internal=1; //Must re-calculate centers
-          third.output_third_image=1; //Haven't written it out yet
-          //Make sure to add new array to global variables in segment.
-          load_global_arrays(&images,&map,2,third.third_image,NULL,xmax,ymax);
-      }
+    //The third image (-g), if there is one
+    list_status=load_third_image(&parameters,&lists,&times,&fluor,&third,&corrections,&bright.recalculate_internal,&images,&map,xmax,ymax);
+    if(list_status!=0){
+      return list_status;  // Exit code 4 or 6, as before.
     }
 
     if(options.bf_fl_mapping==bf_fl_mapping_time){
