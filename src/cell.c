@@ -1502,11 +1502,12 @@ static int load_fluorescence(int i,const struct run_options *options,const struc
  * @param corrections The dark image, and which flat is loaded.
  * @param xmax        The width of the images.
  * @param ymax        Their height.
- * @bug A flat that cannot be used leaves flat_cur set and flat_cors NULL,
- *      so the next image of its channel crashes (B46).
+ * @return 0; 4 if the flat cannot be opened; 6 if its size is not the one
+ *         of the images. Until 1.6.0 the image was left without correction,
+ *         and the next image of its channel crashed (B46).
  * @ingroup core
  */
-static void apply_flat(int i,const struct command_line *cl,const struct image_lists *lists,const struct acquisition_times *times,struct current_fluorescence *fluor,struct corrections *corrections,int xmax,int ymax){
+static int apply_flat(int i,const struct command_line *cl,const struct image_lists *lists,const struct acquisition_times *times,struct current_fluorescence *fluor,struct corrections *corrections,int xmax,int ymax){
   static float *flat_cors=NULL; //The correction of the flat loaded; until 1.6.0 a global of cell.c
   int j,j_min;
   int dt,dt_min;
@@ -1602,13 +1603,13 @@ static void apply_flat(int i,const struct command_line *cl,const struct image_li
                     &fluor->xmax_new,&fluor->ymax_new);
           if (ftmp==NULL){
           printf("Couldnt open corrections file: %s\n",lists->flat_files[corrections->flat_cur]);
-            goto skip_flat;
+            return 4;  // Exit code for problems opening an image file (B46).
           }
           if ((fluor->xmax_new!=xmax)||(fluor->ymax_new!=ymax)){
             printf("Cant do corrections with this size image: (%i x %i)\n",
                  fluor->xmax_new,fluor->ymax_new);
             free(ftmp);
-            goto skip_flat;
+            return 6;  // Exit code for problems with an image's dimensions (B46).
           }
         flat_cors=flatten_image(ftmp,xmax,ymax,return_correction_array,
                                                               x_and_y, nonlinear);
@@ -1641,8 +1642,7 @@ static void apply_flat(int i,const struct command_line *cl,const struct image_li
     }
 
   }
-  skip_flat:
-  return;
+  return 0;
 }
 
 /**
@@ -1895,7 +1895,10 @@ int main(int argc, char *argv[]){
       return list_status;  // Exit code 4 or 6, as before.
     }
 
-    apply_flat(i,&cl,&lists,&times,&fluor,&corrections,xmax,ymax);
+    list_status=apply_flat(i,&cl,&lists,&times,&fluor,&corrections,xmax,ymax);
+    if(list_status!=0){
+      return list_status;  // Exit code 4 or 6 (B46).
+    }
 
     load_global_arrays(&images,&map,1,fluor.fl,NULL,xmax,ymax); //Add new fl image to
     //global arrays (won't use FL until after find_cells() unless we're

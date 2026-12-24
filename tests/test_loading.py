@@ -90,15 +90,11 @@ def test_flat_correction_that_cannot_be_written(run):
     assert "Couldn't output data to tif file YFP_flat.tif.corrections.tif." in result.log
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B46 (docs/behavior.md): after a flat that cannot be used, the next "
-    "image of its channel is multiplied by a NULL array (segmentation fault)",
-)
 @pytest.mark.parametrize("flat, exit_code", [(None, 4), ("smaller", 6)])
 def test_flat_that_cannot_be_used(run, flat, exit_code):
-    """A flat that does not exist, or has another size than the images, stops
-    Cell-ID with exit code 4 or 6, as any other image."""
+    """B46, fixed in 1.6.0: a flat that does not exist, or has another size
+    than the images, stops Cell-ID with exit code 4 or 6, as any other image.
+    Until then the next image of its channel crashed."""
     shape, _, fl = scene()
     images = {"YFP_1.tif": fl, "YFP_2.tif": fl}
     if flat == "smaller":
