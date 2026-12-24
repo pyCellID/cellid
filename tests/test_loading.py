@@ -1,0 +1,59 @@
+"""How the loop over images loads each fluorescence image: the dark image
+chosen by exposure time, and the size checked against the first image.
+
+Characterization tests: they pin down today's behaviour before the loading is
+moved out of main() (docs/developer/reorganization.md, stage 3). Other cases
+are in test_corrections.py and test_robustness.py.
+"""
+
+import numpy as np
+
+from cellid_testing import outputs, synth
+
+
+def scene():
+    cells, shape = synth.grid("circle", 3, 56, seed=21)
+    bf = synth.brightfield(shape, cells, seed=21)
+    fl = synth.fluorescence(shape, cells, background=1000, inside=3000).astype(np.uint16)
+    return shape, bf, fl
+
+
+def exposure(ms):
+    """MetaMorph writes "Exposure: <time> ms" in the file; Cell-ID searches it."""
+    return {"description": f"Exposure: {ms} ms"}
+
+
+def test_dark_image_with_another_exposure_is_skipped(run):
+    shape, bf, fl = scene()
+    plain = run({"BF.tif": bf, "FL.tif": (fl, exposure(100))}, ["BF.tif"], ["FL.tif"])
+    result = run({"BF.tif": bf, "FL.tif": (fl, exposure(100)),
+                  "DARK.tif": (synth.flat(shape, 100), exposure(50))},
+                 ["BF.tif"], ["FL.tif"],
+                 text_files={"dark.txt": "DARK.tif\n"}, extra_args=("-D", "dark.txt"))
+    assert result.returncode == 0, result.log
+    assert "Current fluor file exposure time: 100.000000" in result.log
+    assert "Skipping dark correction with file DARK.tif. Exposure times were not equal." in result.log
+    table, reference = outputs.read_out_all(result.out_all), outputs.read_out_all(plain.out_all)
+    assert (table["f.tot"].values == reference["f.tot"].values).all()
+
+
+def test_dark_image_with_the_same_exposure_is_subtracted(run):
+    shape, bf, fl = scene()
+    plain = run({"BF.tif": bf, "FL.tif": (fl, exposure(100))}, ["BF.tif"], ["FL.tif"])
+    result = run({"BF.tif": bf, "FL.tif": ((fl + 100).astype(np.uint16), exposure(100)),
+                  "DARK.tif": (synth.flat(shape, 100), exposure(100))},
+                 ["BF.tif"], ["FL.tif"],
+                 text_files={"dark.txt": "DARK.tif\n"}, extra_args=("-D", "dark.txt"))
+    assert result.returncode == 0, result.log
+    assert "Correcting with dark image DARK.tif" in result.log
+    table, reference = outputs.read_out_all(result.out_all), outputs.read_out_all(plain.out_all)
+    assert (table["f.tot"].values == reference["f.tot"].values).all()
+
+
+def test_fluorescence_image_of_another_size_than_the_first(run):
+    """The size of every image is checked against the first one loaded."""
+    _, bf, fl = scene()
+    result = run({"BF.tif": bf, "FL1.tif": fl, "FL2.tif": fl[:-10, :-10]},
+                 ["BF.tif", "BF.tif"], ["FL1.tif", "FL2.tif"])
+    assert result.returncode == 6
+    assert "New file has different dimensions that others" in result.log
