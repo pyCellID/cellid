@@ -231,6 +231,18 @@ struct acquisition_times {
 };
 
 /**
+ * @brief The fluorescence image of this turn of the loop over images: its
+ *        pixels, when it was taken and its size.
+ *
+ * Until 1.6.0 these were local variables of main().
+ */
+struct current_fluorescence {
+  float *fl;
+  int d_cur,t_cur;          /**< The day and time of day it was taken */
+  int xmax_new,ymax_new;    /**< Its size, to check it against the first image */
+};
+
+/**
  * @brief The bright field in use in the loop over images: its pixels, which
  *        one of the list it is, the cells found in it and what the next steps
  *        need from that search.
@@ -1462,13 +1474,11 @@ int main(int argc, char *argv[]){
 
   struct acquisition_times times; //When each image was taken
   int flat_cur=-1;
-  int dtmp,t,d_cur,t_cur;
+  int dtmp,t;
   unsigned short year;
   unsigned char month,day;
   int hours,minutes,seconds;
   int dt,dt_min,j_min;
-  int xmax_new;
-  int ymax_new;
 
   //Images
   struct current_bright_field bright; //The bright field in use and its cells
@@ -1480,7 +1490,8 @@ int main(int argc, char *argv[]){
   bright.i_last_find_cell_call=0;
   bright.found_boundary_points=NULL;
   bright.found_interior_points=NULL;
-  float *fl=NULL;
+  struct current_fluorescence fluor; //The fluorescence image of this turn of the loop
+  fluor.fl=NULL;  //The same initial value as before 1.6.0; the others have none
   struct current_third third={NULL,-999,NULL,0}; //The third image in use (-g)
   int xmax=-999;
   int ymax=-999;
@@ -1626,7 +1637,7 @@ int main(int argc, char *argv[]){
     fflush(stdout);  // https://stackoverflow.com/a/9469827
     
     //Load dark image to subtract for this exposure time
-    free(fl);
+    free(fluor.fl);
     free(dark);
     dark=NULL;
     // Use dark correction on this FL image 
@@ -1640,32 +1651,32 @@ int main(int argc, char *argv[]){
       printf("Checking dark file %s with exposure time: %f\n", basename(lists.dark_files[j]), lists.exposure[j]);
       if (t_exposure==lists.exposure[j]){
         printf("Correcting with dark image %s\n",lists.dark_files[j]); fflush(stdout);
-        dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&xmax_new,&ymax_new);
+        dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
         break;
       } else {
         printf("Skipping dark correction with file %s. Exposure times were not equal.\n",lists.dark_files[j]);
       }
     }
 
-    if((fl=get_data_from_tif_file(lists.fluor_files[i],0,dark,
-                              &xmax_new,&ymax_new))==NULL){
+    if((fluor.fl=get_data_from_tif_file(lists.fluor_files[i],0,dark,
+                              &fluor.xmax_new,&fluor.ymax_new))==NULL){
       printf("Couldn't open tif file %s.\n",lists.fluor_files[i]);
       return 4;  // Exit code for problems opening an image file.
     }
-    if (((xmax>0)&&(xmax!=xmax_new))||((ymax>0)&&(ymax!=ymax_new))){
+    if (((xmax>0)&&(xmax!=fluor.xmax_new))||((ymax>0)&&(ymax!=fluor.ymax_new))){
       printf("New file has different dimensions that others\n");
       printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
-             xmax,ymax,xmax_new,ymax_new);
-      free(fl);
+             xmax,ymax,fluor.xmax_new,fluor.ymax_new);
+      free(fluor.fl);
       return 6;  // Exit code for problems with an image's dimensions.
     }
-    if ((xmax_new<=0)||(ymax_new<=0)){
+    if ((fluor.xmax_new<=0)||(fluor.ymax_new<=0)){
       printf("Couldn't get data from tif file %s\n",lists.fluor_files[i]);
-      free(fl);
+      free(fluor.fl);
       return 4;  // Exit code for problems opening an image file.
     }
-    xmax=xmax_new; //xmax<0 means haven't done yet, so just redefine
-    ymax=ymax_new;//here even though usually the same
+    xmax=fluor.xmax_new; //xmax<0 means haven't done yet, so just redefine
+    ymax=fluor.ymax_new;//here even though usually the same
 
     if (options.bf_fl_mapping==bf_fl_mapping_time){
       JulianToYMD(times.fl_d[i],&year,&month,&day);
@@ -1677,8 +1688,8 @@ int main(int argc, char *argv[]){
       printf(".\n");
     }
 
-    d_cur=times.fl_d[i]; //Date and time of the current fluorescence file
-    t_cur=times.fl_t[i];
+    fluor.d_cur=times.fl_d[i]; //Date and time of the current fluorescence file
+    fluor.t_cur=times.fl_t[i];
 
     //Load a "should-be-flat" image to use to flatten out this image.
     //Choose the image which has the same three-letter prefix as
@@ -1729,7 +1740,7 @@ int main(int argc, char *argv[]){
       if ((*(s2+2))=='\0') continue;
       if ((c0==s2[0])&&(c1==s2[1])&&(c2==s2[2])){
           // printf("Found a flattening image with matching channel prefix.\n");
-          dt=abs((d_cur-times.flat_d[j])*seconds_per_day+(t_cur-times.flat_t[j]));
+          dt=abs((fluor.d_cur-times.flat_d[j])*seconds_per_day+(fluor.t_cur-times.flat_t[j]));
           //Note we converted time to seconds from milliseconds above
           if ((dt_min<0)||(dt<dt_min)){
             dt_min=dt;
@@ -1761,17 +1772,17 @@ int main(int argc, char *argv[]){
           strcat(line,".corrections.tif");
           free(flat_cors);
           if((flat_cors=get_data_from_tif_file(line,0,NULL,
-                                    &xmax_new,&ymax_new))==NULL){
+                                    &fluor.xmax_new,&fluor.ymax_new))==NULL){
             //File isn't there, so calculate correction
             ftmp=get_data_from_tif_file(lists.flat_files[flat_cur],0,dark,
-                      &xmax_new,&ymax_new);
+                      &fluor.xmax_new,&fluor.ymax_new);
             if (ftmp==NULL){
             printf("Couldnt open corrections file: %s\n",lists.flat_files[flat_cur]);
               goto skip_flat;
             }
-            if ((xmax_new!=xmax)||(ymax_new!=ymax)){
+            if ((fluor.xmax_new!=xmax)||(fluor.ymax_new!=ymax)){
               printf("Cant do corrections with this size image: (%i x %i)\n",
-                   xmax_new,ymax_new);
+                   fluor.xmax_new,fluor.ymax_new);
               free(ftmp);
               goto skip_flat;
             }
@@ -1802,13 +1813,13 @@ int main(int argc, char *argv[]){
       }
       //Apply correction
       for(j=0;j<(xmax*ymax);j++){
-          fl[j]*=(flat_cors[j]);
+          fluor.fl[j]*=(flat_cors[j]);
       }
 
     }
     skip_flat:
 
-    load_global_arrays(&images,&map,1,fl,NULL,xmax,ymax); //Add new fl image to
+    load_global_arrays(&images,&map,1,fluor.fl,NULL,xmax,ymax); //Add new fl image to
     //global arrays (won't use FL until after find_cells() unless we're
     //doing a FRET image since we use the fl array to do the alignment)
     //so add it here also (also do it below in case we re-align the
@@ -1823,7 +1834,7 @@ int main(int argc, char *argv[]){
       j_min=-1;
       dt_min=(int)(0x1ffffff);
       for(j=0;j<lists.n_third;j++){
-          dt=abs((d_cur-times.third_d[j])*seconds_per_day+(t_cur-times.third_t[j]));
+          dt=abs((fluor.d_cur-times.third_d[j])*seconds_per_day+(fluor.t_cur-times.third_t[j]));
           //Note we converted time to seconds from milliseconds above
           if(dt<dt_min){
             dt_min=dt;
@@ -1849,20 +1860,20 @@ int main(int argc, char *argv[]){
           t_exposure=get_exposure(lists.third_files[third.third_cur]);
           for(j=0;j<lists.n_dark;j++){
             if (t_exposure==lists.exposure[j]){
-              dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&xmax_new,&ymax_new);
+              dark=get_data_from_tif_file(lists.dark_files[j],0,NULL,&fluor.xmax_new,&fluor.ymax_new);
               printf("Correcting third image with dark image %s\n",lists.dark_files[j]);
               break;
             }
           }
           if((third.third_image=get_data_from_tif_file(lists.third_files[third.third_cur],0,dark,
-                                                         &xmax_new,&ymax_new))==NULL){
+                                                         &fluor.xmax_new,&fluor.ymax_new))==NULL){
             printf("Couldn't open tif file %s.\n",lists.third_files[third.third_cur]);
             return 4;  // Exit code for problems opening an image file.
           }
-          if ((xmax!=xmax_new)||(ymax!=ymax_new)){
+          if ((xmax!=fluor.xmax_new)||(ymax!=fluor.ymax_new)){
             printf("Third file has different dimensions than others\n");
             printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
-                xmax,ymax,xmax_new,ymax_new);
+                xmax,ymax,fluor.xmax_new,fluor.ymax_new);
             free(third.third_image);
             return 6;  // Exit code for problems with an image's dimensions.
           }
@@ -1873,12 +1884,12 @@ int main(int argc, char *argv[]){
             tmp2=0.0;
             for(iloop=0;iloop<nloop;iloop++){
               tmp1+=(third.third_image[iloop]);
-              tmp2+=(fl[iloop]);
+              tmp2+=(fluor.fl[iloop]);
             }
             tmp1/=((float)nloop);
             tmp2/=((float)nloop);
             for(iloop=0;iloop<nloop;iloop++){
-              tmp=fl[iloop]-tmp2;
+              tmp=fluor.fl[iloop]-tmp2;
               if (tmp>100.0){
                 tmp=10.0;
                 third.third_image[iloop]=(third.third_image[iloop]-tmp1)/tmp;
@@ -1908,7 +1919,7 @@ int main(int argc, char *argv[]){
         j_min=i;
       }else{
         for(j=0;j<lists.n_phase;j++){
-             dt=abs((d_cur-times.ph_d[j])*seconds_per_day+(t_cur-times.ph_t[j]));
+             dt=abs((fluor.d_cur-times.ph_d[j])*seconds_per_day+(fluor.t_cur-times.ph_t[j]));
             //Note we converted time to seconds from milliseconds above
             if(dt<dt_min){
               dt_min=dt;
@@ -1998,15 +2009,15 @@ int main(int argc, char *argv[]){
       //Read in brightfield image data for ith file
       free(bright.bf);
       //Do no dark field correction for bright field image....
-      if((bright.bf=get_data_from_tif_file(lists.phase_files[bright.j_cur],0,NULL,&xmax_new,&ymax_new))==NULL){
+      if((bright.bf=get_data_from_tif_file(lists.phase_files[bright.j_cur],0,NULL,&fluor.xmax_new,&fluor.ymax_new))==NULL){
         printf("Couldn't open tif file %s.\n",lists.phase_files[bright.j_cur]);
         free(bright.bf);
         return 4;  // Exit code for problems opening an image file.
       }
-      if ((xmax!=xmax_new)||(ymax!=ymax_new)){
+      if ((xmax!=fluor.xmax_new)||(ymax!=fluor.ymax_new)){
               printf("BF file has different dimensions than others\n");
               printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
-                  xmax,ymax,xmax_new,ymax_new);
+                  xmax,ymax,fluor.xmax_new,fluor.ymax_new);
               free(bright.bf);
               return 6;  // Exit code for problems with an image's dimensions.
       }
@@ -2034,7 +2045,7 @@ int main(int argc, char *argv[]){
       //upper and lower using the current fluorescence image.
       if (options.fret_image==1){
          free(bright.fret_label_array);
-         cellid_status status=find_split_regions(fl,xmax,ymax,&bright.fret_label_array); //using FL[] array
+         cellid_status status=find_split_regions(fluor.fl,xmax,ymax,&bright.fret_label_array); //using FL[] array
          if (status!=CELLID_OK) return status;  // exit code 9 (M18)
          //fret_labels() calculates top and bottom regions using fl[] array.
          load_global_arrays(&images,&map,4,NULL,bright.fret_label_array,xmax,ymax);
@@ -2058,7 +2069,7 @@ int main(int argc, char *argv[]){
       }
     }
 
-    align_to_fluorescence(&options,&images,&map,&cells,fl,xmax,ymax,i);
+    align_to_fluorescence(&options,&images,&map,&cells,fluor.fl,xmax,ymax,i);
 
     memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));  // mask_mod: reset bf_fl_labels to 0
 
@@ -2088,7 +2099,7 @@ int main(int argc, char *argv[]){
     //Note (B25, docs/behavior.md): with align_individual_cells the contours
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
-    dt=(d_cur-times.fl_d[0])*seconds_per_day+(t_cur-times.fl_t[0]);
+    dt=(fluor.d_cur-times.fl_d[0])*seconds_per_day+(fluor.t_cur-times.fl_t[0]);
     update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,&tracked,i,dt,flag[i]);
 
     //time_index[i] is the time-integer for this flag value.
@@ -2100,7 +2111,7 @@ int main(int argc, char *argv[]){
     //Only output fluor_files[] if it isn't actually the brightfield image.
     if ((options.treat_brightfield_as_fluorescence==0)||(lists.flag_bf[i]==0)){
       //Write out the files
-      write_output_images(&tracked,i,lists.fluor_files[i],fl,bright.bf_fl_labels,1,xmax,ymax,options.output_individual_cells,cl.mask_output);
+      write_output_images(&tracked,i,lists.fluor_files[i],fluor.fl,bright.bf_fl_labels,1,xmax,ymax,options.output_individual_cells,cl.mask_output);
   }
 
   if (third.output_third_image==1){
