@@ -99,7 +99,6 @@ int seconds_per_day=86400;
 //17 characters ("_all_masks.tsv.gz"), so those buffers have max_strlen+20.
 #define max_name_length (max_strlen-1)
 
-float *flat_cors=NULL;
 
 //new_phase tells if we have a new file to search for cells.  It's
 //external since if there's not a new file, we don't need to try to
@@ -1487,6 +1486,166 @@ static int load_fluorescence(int i,const struct run_options *options,const struc
 }
 
 /**
+ * @brief Flattens the fluorescence image i with the flat of its channel
+ *        (-F): the one whose name starts with the same three letters and was
+ *        taken closest in time. Its correction is calculated once, written to
+ *        FLAT.corrections.tif in the current folder, and read from there in
+ *        later runs.
+ *
+ * Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param i           The position of the fluorescence image.
+ * @param cl          The command line (-m, to write the correction).
+ * @param lists       The image lists.
+ * @param times       The acquisition times.
+ * @param fluor       The fluorescence image, flattened in place.
+ * @param corrections The dark image, and which flat is loaded.
+ * @param xmax        The width of the images.
+ * @param ymax        Their height.
+ * @bug A flat that cannot be used leaves flat_cur set and flat_cors NULL,
+ *      so the next image of its channel crashes (B46).
+ * @ingroup core
+ */
+static void apply_flat(int i,const struct command_line *cl,const struct image_lists *lists,const struct acquisition_times *times,struct current_fluorescence *fluor,struct corrections *corrections,int xmax,int ymax){
+  static float *flat_cors=NULL; //The correction of the flat loaded; until 1.6.0 a global of cell.c
+  int j,j_min;
+  int dt,dt_min;
+  char *s,*s2,*s3,*s4;
+  char c0,c1,c2;
+  float *ftmp;
+  char line[max_strlen+20]; //A name with a suffix
+
+  //Load a "should-be-flat" image to use to flatten out this image.
+  //Choose the image which has the same three-letter prefix as
+  //the current image and is also closest in time.
+  j_min=-1;
+  dt_min=-1;
+  
+  //rcell2: the following was bugged.
+  // c0=(fluor_files[i])[0];
+  // c1=(fluor_files[i])[1];
+  // c2=(fluor_files[i])[2];
+  
+  //rcell2: replaced the bug by this:
+  s3=lists->fluor_files[i];
+  s4=s3;
+  while ((*s3)!='\0'){
+    if((*s3)=='/'){
+      s4=(s3+1);
+    }
+    s3++;
+  }
+  //rcell2: s4 now points to first location after last "/" in name (copied from below).
+  //rcell2: save the first three charachters of the basename.
+  c0=s4[0];
+  c1=s4[1];
+  c2=s4[2];
+  
+  for(j=0;j<lists->n_flat;j++){
+    //Only consider images with the current three-character prefix.
+    //But don't assume that these images are necessarily the same
+    //directory, so go to the end of the directory information in the
+    //name.
+    // printf("Checking if flat file '%s' can be used for the current image\n", flat_files[j]);
+    
+    s=lists->flat_files[j];
+    s2=s;
+    while ((*s)!='\0'){
+        if((*s)=='/'){
+          s2=(s+1);
+        }
+        s++;
+    }
+    //s2 now points to first location after last "/" in name.
+    
+    //Make sure name is more than three letters.
+    if ((*s2)=='\0') continue;
+    if ((*(s2+1))=='\0') continue;
+    if ((*(s2+2))=='\0') continue;
+    if ((c0==s2[0])&&(c1==s2[1])&&(c2==s2[2])){
+        // printf("Found a flattening image with matching channel prefix.\n");
+        dt=abs((fluor->d_cur-times->flat_d[j])*seconds_per_day+(fluor->t_cur-times->flat_t[j]));
+        //Note we converted time to seconds from milliseconds above
+        if ((dt_min<0)||(dt<dt_min)){
+          dt_min=dt;
+          j_min=j;
+        }
+    }
+  }
+  if (j_min<0){
+    printf("No suitable flattening correction files found, not doing any flattening correction.\n");
+  }else{
+    printf("Correcting with should-be-flat image %s\n", lists->flat_files[j_min]);
+    //Calculate new corrections
+    if (corrections->flat_cur!=j_min){ //We haven't done this correction yet (note: flat_cur is initialized as "-1").
+        corrections->flat_cur=j_min;
+        
+        //Remove directory information
+        s=lists->flat_files[corrections->flat_cur]; 
+        s2=s;
+        while ((*s)!='\0'){
+          if((*s)=='/'){
+            s2=(s+1);
+          }
+          s++;
+        }
+        //s2 now points to first location after last "/" in name.
+        
+        //See if correction was already written to disk
+        strcpy(line,s2);
+        strcat(line,".corrections.tif");
+        free(flat_cors);
+        if((flat_cors=get_data_from_tif_file(line,0,NULL,
+                                  &fluor->xmax_new,&fluor->ymax_new))==NULL){
+          //File isn't there, so calculate correction
+          ftmp=get_data_from_tif_file(lists->flat_files[corrections->flat_cur],0,corrections->dark,
+                    &fluor->xmax_new,&fluor->ymax_new);
+          if (ftmp==NULL){
+          printf("Couldnt open corrections file: %s\n",lists->flat_files[corrections->flat_cur]);
+            goto skip_flat;
+          }
+          if ((fluor->xmax_new!=xmax)||(fluor->ymax_new!=ymax)){
+            printf("Cant do corrections with this size image: (%i x %i)\n",
+                 fluor->xmax_new,fluor->ymax_new);
+            free(ftmp);
+            goto skip_flat;
+          }
+        flat_cors=flatten_image(ftmp,xmax,ymax,return_correction_array,
+                                                              x_and_y, nonlinear);
+          free(ftmp);
+          //Write out correction file in current-directory.
+          //use "line" as defined just above
+          printf("Writing corrections to output file %s.\n",line);
+          //Scale corrections by 20000.0 for writing out
+          for(j=0;j<(xmax*ymax);j++)(flat_cors[j])*=(20000.0);
+          if(output_data_to_tif_file(line,
+                                     flat_cors,
+                                     xmax,
+                                     ymax,
+                                     NULL,  // do not write cell labels for "flat_cors"
+                                     0,
+                                     16,
+                                     0,
+                                     cl->mask_output)==0){
+            printf("Couldn't output data to tif file %s.\n",line);
+          }
+        }
+        //If we just wrote out corrections, then we just scaled them
+        //by 20000 and similarly if we just read them in then they were
+        //already scaled by 20000.0.  Unscale them here.
+        for(j=0;j<(xmax*ymax);j++)(flat_cors[j])/=20000.0;
+    }
+    //Apply correction
+    for(j=0;j<(xmax*ymax);j++){
+        fluor->fl[j]*=(flat_cors[j]);
+    }
+
+  }
+  skip_flat:
+  return;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1736,133 +1895,7 @@ int main(int argc, char *argv[]){
       return list_status;  // Exit code 4 or 6, as before.
     }
 
-    //Load a "should-be-flat" image to use to flatten out this image.
-    //Choose the image which has the same three-letter prefix as
-    //the current image and is also closest in time.
-    j_min=-1;
-    dt_min=-1;
-    
-    //rcell2: the following was bugged.
-    // c0=(fluor_files[i])[0];
-    // c1=(fluor_files[i])[1];
-    // c2=(fluor_files[i])[2];
-    
-    //rcell2: replaced the bug by this:
-    s3=lists.fluor_files[i];
-    s4=s3;
-    while ((*s3)!='\0'){
-      if((*s3)=='/'){
-        s4=(s3+1);
-      }
-      s3++;
-    }
-    //rcell2: s4 now points to first location after last "/" in name (copied from below).
-    //rcell2: save the first three charachters of the basename.
-    c0=s4[0];
-    c1=s4[1];
-    c2=s4[2];
-    
-    for(j=0;j<lists.n_flat;j++){
-      //Only consider images with the current three-character prefix.
-      //But don't assume that these images are necessarily the same
-      //directory, so go to the end of the directory information in the
-      //name.
-      // printf("Checking if flat file '%s' can be used for the current image\n", flat_files[j]);
-      
-      s=lists.flat_files[j];
-      s2=s;
-      while ((*s)!='\0'){
-          if((*s)=='/'){
-            s2=(s+1);
-          }
-          s++;
-      }
-      //s2 now points to first location after last "/" in name.
-      
-      //Make sure name is more than three letters.
-      if ((*s2)=='\0') continue;
-      if ((*(s2+1))=='\0') continue;
-      if ((*(s2+2))=='\0') continue;
-      if ((c0==s2[0])&&(c1==s2[1])&&(c2==s2[2])){
-          // printf("Found a flattening image with matching channel prefix.\n");
-          dt=abs((fluor.d_cur-times.flat_d[j])*seconds_per_day+(fluor.t_cur-times.flat_t[j]));
-          //Note we converted time to seconds from milliseconds above
-          if ((dt_min<0)||(dt<dt_min)){
-            dt_min=dt;
-            j_min=j;
-          }
-      }
-    }
-    if (j_min<0){
-      printf("No suitable flattening correction files found, not doing any flattening correction.\n");
-    }else{
-      printf("Correcting with should-be-flat image %s\n", lists.flat_files[j_min]);
-      //Calculate new corrections
-      if (corrections.flat_cur!=j_min){ //We haven't done this correction yet (note: flat_cur is initialized as "-1").
-          corrections.flat_cur=j_min;
-          
-          //Remove directory information
-          s=lists.flat_files[corrections.flat_cur]; 
-          s2=s;
-          while ((*s)!='\0'){
-            if((*s)=='/'){
-              s2=(s+1);
-            }
-            s++;
-          }
-          //s2 now points to first location after last "/" in name.
-          
-          //See if correction was already written to disk
-          strcpy(line,s2);
-          strcat(line,".corrections.tif");
-          free(flat_cors);
-          if((flat_cors=get_data_from_tif_file(line,0,NULL,
-                                    &fluor.xmax_new,&fluor.ymax_new))==NULL){
-            //File isn't there, so calculate correction
-            ftmp=get_data_from_tif_file(lists.flat_files[corrections.flat_cur],0,corrections.dark,
-                      &fluor.xmax_new,&fluor.ymax_new);
-            if (ftmp==NULL){
-            printf("Couldnt open corrections file: %s\n",lists.flat_files[corrections.flat_cur]);
-              goto skip_flat;
-            }
-            if ((fluor.xmax_new!=xmax)||(fluor.ymax_new!=ymax)){
-              printf("Cant do corrections with this size image: (%i x %i)\n",
-                   fluor.xmax_new,fluor.ymax_new);
-              free(ftmp);
-              goto skip_flat;
-            }
-          flat_cors=flatten_image(ftmp,xmax,ymax,return_correction_array,
-                                                                x_and_y, nonlinear);
-            free(ftmp);
-            //Write out correction file in current-directory.
-            //use "line" as defined just above
-            printf("Writing corrections to output file %s.\n",line);
-            //Scale corrections by 20000.0 for writing out
-            for(j=0;j<(xmax*ymax);j++)(flat_cors[j])*=(20000.0);
-            if(output_data_to_tif_file(line,
-                                       flat_cors,
-                                       xmax,
-                                       ymax,
-                                       NULL,  // do not write cell labels for "flat_cors"
-                                       0,
-                                       16,
-                                       0,
-                                       cl.mask_output)==0){
-              printf("Couldn't output data to tif file %s.\n",line);
-            }
-          }
-          //If we just wrote out corrections, then we just scaled them
-          //by 20000 and similarly if we just read them in then they were
-          //already scaled by 20000.0.  Unscale them here.
-          for(j=0;j<(xmax*ymax);j++)(flat_cors[j])/=20000.0;
-      }
-      //Apply correction
-      for(j=0;j<(xmax*ymax);j++){
-          fluor.fl[j]*=(flat_cors[j]);
-      }
-
-    }
-    skip_flat:
+    apply_flat(i,&cl,&lists,&times,&fluor,&corrections,xmax,ymax);
 
     load_global_arrays(&images,&map,1,fluor.fl,NULL,xmax,ymax); //Add new fl image to
     //global arrays (won't use FL until after find_cells() unless we're
