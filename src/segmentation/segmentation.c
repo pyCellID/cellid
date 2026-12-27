@@ -393,6 +393,8 @@ static void hexagonal_grid_cut(const struct images *images){
   cut_low=cut_high+5.0;
   printf("Cut=%e\n",cut_high); fflush(stdout);
   printf("Cut-max=%e, Cut-min=%e\n",max1,min1); fflush(stdout);  //Only this branch sets them (B39)
+  free(fft_in);   //Both were lost at every bright field (B51)
+  free(fft_out);
 }
 
 /*************************************************************/

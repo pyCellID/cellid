@@ -131,6 +131,8 @@ stopped at the second time point and now give results (B31).
   never set; nine cells of about 1500 pixels, missed before, are found (B50).
 - The log line *"Cut-max=…, Cut-min=…"* is printed only for `image_type hexagonal_grid`, the only
   type that sets those values; for the others it printed whatever was in memory (B39).
+- With `image_type hexagonal_grid`, the memory of the Fourier transform (16 bytes per pixel) is
+  freed after each bright field; it was lost (B51).
 
 ### Added
 
