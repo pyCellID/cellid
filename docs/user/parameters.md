@@ -202,7 +202,7 @@ list):
 | `brightfield` | Bright field (also when `image_type` is missing) |
 | `confocal_transmission` | Confocal transmission: bright field without flattening the illumination |
 | `metamorph_deconvolution` | Deconvolved image, bright cells on a dark background: the threshold is searched automatically. Until version 1.5.0, a memory error could make Cell-ID abort or corrupt its results (B20) |
-| `hexagonal_grid` | Objects on a hexagonal grid (not for cells; not tested) |
+| `hexagonal_grid` | Objects on a hexagonal grid (not for cells); the image must be square, with a side that is a power of 2 (B44) |
 
 Any other value is an error (B23). The log says *"Searching … image for cells"* with the
 type in use.

@@ -122,6 +122,9 @@ stopped at the second time point and now give results (B31).
 - With a mask option (`-l`, `-i`, `-m`) and `do_recombination`, the `COMBINE_` image encodes
   the contours with the cellID, as the bright-field `.out.tif` does: one contour for a mother
   and its merged bud, with the mother's cellID. They were drawn with one value (B48).
+- With `image_type hexagonal_grid`, an image that is not square with a side that is a power of 2
+  stops Cell-ID with exit code 6 and a message; it crashed. On a square image with such a side,
+  the image is now copied for the Fourier transform: a typo in the loop copied nothing (B44).
 
 ### Added
 

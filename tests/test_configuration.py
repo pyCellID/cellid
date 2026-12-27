@@ -54,16 +54,27 @@ def test_hexagonal_grid(run):
     assert "Searching hexagonal_grid image type for cells." in log
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B44 (docs/behavior.md): with image_type hexagonal_grid, find_cells() "
-    "crashes unless the image is square with a side that is a power of 2",
-)
-def test_hexagonal_grid_does_not_crash(run):
-    bf, fl = one_image()
+@pytest.mark.parametrize("shape", [(112, 112), (128, 64)])
+def test_hexagonal_grid_needs_a_square_image_with_a_power_of_2_side(run, shape):
+    """B44: its Fourier transform needs a square image whose side is a power of
+    2. Any other image stops Cell-ID with exit code 6; it crashed."""
+    bf = synth.brightfield(shape, [synth.Cell("circle", 32, 32, 10.0)], seed=8)
+    result = run({"BF.tif": bf, "FL.tif": synth.flat(shape, 1000)}, ["BF.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, image_type="hexagonal_grid"))
+    assert result.returncode == 6, result.log
+    assert "needs a square image whose side is a" in result.log
+
+
+def test_hexagonal_grid_runs_on_a_square_image_with_a_power_of_2_side(run):
+    """Characterization: on a 64 x 64 image it calculates its cut and ends with
+    0. These cells are not a hexagonal grid, so it finds none."""
+    grid, shape = synth.grid("circle", 2, 32, seed=8)
+    bf, fl = synth.brightfield(shape, grid, seed=8), synth.flat(shape, 1000)
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
                  parameters=dict(runner.DEFAULT_PARAMETERS, image_type="hexagonal_grid"))
-    assert not result.crashed, result.log
+    assert shape == (64, 64)
+    assert result.returncode == 0, result.log
+    assert "Cut=" in result.log
 
 
 def test_third_list_without_its_type(run):
