@@ -1,5 +1,6 @@
 """How the loop over images loads each fluorescence image: the dark image
-chosen by exposure time, and the size checked against the first image.
+chosen by exposure time, and the size checked against the first image. Also
+the third image, and the bright field that cannot be used.
 
 Characterization tests: they pin down today's behaviour before the loading is
 moved out of main() (docs/developer/reorganization.md, stage 3). Other cases
@@ -133,3 +134,19 @@ def test_third_image_of_another_size(run):
     result = third_run(run, {"TH.tif": fl[:-10, :-10]})
     assert result.returncode == 6
     assert "Third file has different dimensions than others" in result.log
+
+
+def test_bright_field_that_cannot_be_opened(run):
+    _, _, fl = scene()
+    result = run({"FL.tif": fl}, ["BF.tif"], ["FL.tif"])
+    assert result.returncode == 4
+    assert "Couldn't open tif file BF.tif." in result.log
+
+
+def test_bright_field_of_another_size(run):
+    """The fluorescence image is loaded first, so the bright field is checked
+    against it."""
+    _, bf, fl = scene()
+    result = run({"BF.tif": bf[:-10, :-10], "FL.tif": fl}, ["BF.tif"], ["FL.tif"])
+    assert result.returncode == 6
+    assert "BF file has different dimensions than others" in result.log
