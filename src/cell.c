@@ -87,9 +87,6 @@ End-copyright-notice-for-Libtiff
 #include "corrections/corrections.h"
 #include "fret/fret.h"
 
-//V1.2a
-#include "file_type.h"
-
 //V1.2a TEST
 
 int seconds_per_day=86400;
@@ -2094,40 +2091,24 @@ int main(int argc, char *argv[]){
 
   //We'll loop over all of them, tracking the cells through the frames.
 
-  //V1.2a When reading oif (Olympus Image File) the first arguments is the
-  //name of the file ("myfile.oif") and the second argument is the output
-
   // Welcome message
   printf("\n\n*** Cell_ID Version 1.5.1 ***");
   printf("** 2022 redistribution. Now with awesome identified masks, and tailored to rcell2's workflow. **\n\n");
-
-  FILE *fp_in;
-  FILE *fp;
 
   int bf_index[max_files]; //V1.2a Index of the BF file used to find cells,
                            //for each fluorescent file
 
   struct image_lists lists; //The images to read (-b, -f, -g, -D, -F)
   int flag[max_files];
-  char c0,c1,c2;  // for flag/channel identification from file names
 
   int time_flag[max_files];
   int time_index[max_files];
 
-  char *s;
-  char *s2;
-  char *s3;
-  char *s4;
-  char line[max_strlen+20]; //Also a name with a prefix or suffix (B15)
   int list_status; //What read_image_list() returned
-  int i,j,k;
-  int iloop,nloop;
-
-  float *ftmp;
+  int i;
 
   struct acquisition_times times; //When each image was taken
-  int dtmp,t;
-  int dt,dt_min,j_min;
+  int dt,j_min;
 
   //Images
   struct current_bright_field bright; //The bright field in use and its cells
@@ -2145,11 +2126,6 @@ int main(int argc, char *argv[]){
   int xmax=-999;
   int ymax=-999;
 
-
-  float xstage,ystage;
-  float tmp,tmp1,tmp2;
-  int itmp;
-  double double_tmp;
 
   char append[2];
   int do_append;
@@ -2173,10 +2149,6 @@ int main(int argc, char *argv[]){
   lists.n_third=-1;
   strcpy(append,"w");
   do_append=0;
-
-
-
-  file_type=list_file; //V1.2a
 
 
 
