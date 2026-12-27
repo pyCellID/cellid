@@ -14,6 +14,7 @@ The merged bud is not removed: it stays in out_all, marked by its position.
 
 import numpy as np
 import pytest
+import tifffile
 
 from cellid_testing import outputs, runner, synth
 
@@ -299,3 +300,27 @@ def test_recombination_with_images_in_a_folder_and_two_bright_fields(run, mother
     assert result.returncode == 0, result.log
     assert (result.workdir / "images" / "COMBINE_BF_t2.tif.out.tif").exists()
     assert (result.workdir / "images" / "COMBINE_BF_t1.tif.out.tif").exists()
+
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known bug B48 (docs/behavior.md): with -l the merged contours image draws the "
+    "contours with one value, not encoded with the cellID as in BF.tif.out.tif",
+)
+def test_merged_contours_are_encoded_with_the_cellid(run, mothers_and_buds):
+    """With -l, the contours of the merged contours image are encoded with the
+    cellID (65535 - cellID - 1), as in BF.tif.out.tif. Two bright fields, so
+    both writes run: before the new bright field and after the last image."""
+    bf, fl, _ = mothers_and_buds
+    images = {"BF_t1.tif": bf, "FL_t1.tif": fl, "BF_t2.tif": bf, "FL_t2.tif": fl}
+    result = run(images, ["BF_t1.tif", "BF_t2.tif"], ["FL_t1.tif", "FL_t2.tif"],
+                 parameters=parameters(recombination_fl_per_a_nucleus=NUCLEUS_CUT),
+                 extra_args=("-l",))
+    assert result.returncode == 0, result.log
+    labelled = tifffile.imread(result.workdir / "BF_t1.tif.out.tif")
+    assert (labelled == 65535 - 1).any()  # the contour of cell 0
+    for name in ("COMBINE_BF_t1.tif.out.tif", "COMBINE_BF_t2.tif.out.tif"):
+        combined = tifffile.imread(result.workdir / name)
+        assert combined.dtype == np.uint16
+        assert ((combined >= 65535 - 20) & (combined < 65535)).any(), name
