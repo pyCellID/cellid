@@ -181,16 +181,22 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
  * fields. Until 1.6.0 this was part of find_cells().
  *
  * @param parameters The parameters (image_type).
+ * @param images     The arrays of the images (its brightest pixel bounds the
+ *                   search).
  * @param csearch    The contiguous search of find_cells(), used over the whole
  *                   image.
- * @bug B47: on an image without very small regions the search never ends.
- * @bug B50: when no region has the size of a cell, the cut uses a value never
- *      set (docs/behavior.md).
+ *
+ * The search stops one step past the brightest pixel; if no very small region
+ * was found at any cut, the cut is NaN and the image gives no cells, with a
+ * warning (B47). If no region had the size of a cell, cut_high is the cut with
+ * most very small regions (B50).
  * @ingroup segmentation
  */
-static void deconvolution_cut(const struct parameters *parameters,struct contiguous_search *csearch){
+static void deconvolution_cut(const struct parameters *parameters,const struct images *images,struct contiguous_search *csearch){
   int i;
   float tmp1,tmp2,r,r_max;
+  int have_tmp2=0;  //tmp2 is set only when some region has the size of a cell (B50)
+  float c_max;      //The brightest pixel: past it the regions no longer change (B47)
   int n_small,n_norm,n_small_max;
   float cut_step;
   int n_contiguous;
@@ -210,6 +216,10 @@ static void deconvolution_cut(const struct parameters *parameters,struct contigu
   //The background are the points between cut_low and cut_high
   csearch->cut_behavior=cut_between;
   (csearch->p)=NULL; //No point list means loop over entire array
+  c_max=images->c[0];
+  for(i=1;i<images->xmax_ymax;i++){
+    if(images->c[i]>c_max) c_max=images->c[i];
+  }
 
 decon_start:
 
@@ -233,13 +243,11 @@ decon_start:
     tmp1=cut_low;
     n_small_max=n_small;
     r_max=0.0; //don't consider max ratio until after we find the n_small max
-    if (parameters->image_type==hexagonal_grid){
-	      cut_step=1.0;
-    }
   } else if (n_small>0){
     r=((float)n_norm)/((float)n_small);
     if (r>r_max){
 	      tmp2=cut_low;
+	      have_tmp2=1;
 	      r_max=r;
     }
   }else{
@@ -247,19 +255,29 @@ decon_start:
   }
 
   if ((r>=r_max)||(n_small>=n_small_max)){
-    cut_low+=cut_step;
-    goto decon_start;
+    if (cut_low<=c_max){  //One step past the brightest pixel at most (B47)
+      cut_low+=cut_step;
+      goto decon_start;
+    }
   }
 
-  if(parameters->image_type==metamorph_deconvolution){
-    cut_high=(tmp1+tmp2)/2.0;
-    cut_low=cut_high+5.0;
-    printf("Decon cut values are low=%e and high=%e\n",cut_low,cut_high);
-  }else{
-    cut_high=tmp1;
-    cut_low=cut_high+5.0;
-    printf("Array data cut vals are low=%e and high=%e\n",cut_low,cut_high);
+  if (n_small_max==0){  //No very small region at any cut: nothing to choose the cut from (B47)
+    printf("Warning: this deconvolved image has no very small regions (under 20 "
+           "pixels) at any cut, so its cut cannot be chosen: no cells are found "
+           "in it.\n");
+    fflush(stdout);
+    cut_low=NAN;  //find_cells() then finds no cells, as for bright fields (B18)
+    cut_high=NAN;
+    return;
   }
+
+  if (have_tmp2==1){
+    cut_high=(tmp1+tmp2)/2.0;
+  }else{
+    cut_high=tmp1;  //No region had the size of a cell (B50)
+  }
+  cut_low=cut_high+5.0;
+  printf("Decon cut values are low=%e and high=%e\n",cut_low,cut_high);
 }
 
 /*************************************************************/
@@ -499,7 +517,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     smallest_circumference=(float)sqrt(((double)smallest_white_area)/3.14159)
       *2.0*3.14159;
   }else if(parameters->image_type==metamorph_deconvolution){
-    deconvolution_cut(parameters,csearch);
+    deconvolution_cut(parameters,images,csearch);
 
     //V1.2a TODO hard coded!
     smallest_white_area=75;
@@ -598,7 +616,8 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   } //end of cut calculation for different image types
 
   printf("BF-cut-low=%e, BF-cut-high=%e\n",cut_low,cut_high); fflush(stdout);
-  if((!isfinite(cut_low))||(!isfinite(cut_high))){
+  if(((!isfinite(cut_low))||(!isfinite(cut_high)))&&
+     (parameters->image_type!=metamorph_deconvolution)){  //deconvolution_cut() says why (B47)
     //The image is skipped as before 1.5.1, but no longer silently (B18).
     printf("Warning: the thresholds of this bright-field image are not finite "
            "(a black image, or a very bright and nearly uniform one?): no cells "
