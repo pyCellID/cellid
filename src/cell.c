@@ -1805,6 +1805,63 @@ static int choose_bright_field(int i,const struct parameters *parameters,const s
 }
 
 /**
+ * @brief Merges the buds into their mothers (recombination_check(), if
+ *        do_recombination) and writes the merged contours next to the bright
+ *        field (COMBINE_, write_combined_image()).
+ *
+ * Called before each new bright field, for the fluorescence images read since
+ * the last search of cells, and once after the loop, for the last ones. Until
+ * 1.6.0 these were two copies in main(): the same code, but for the message
+ * printed before the first one and the condition that skips its image before
+ * the first bright field (B45 was a difference between them).
+ *
+ * @param i          The fluorescence image of this turn: the image of the
+ *                   cells merged is the one before (i-1).
+ * @param write      1 to write the merged contours; 0 before the first
+ *                   bright field, when there is nothing to write.
+ * @param parameters The parameters.
+ * @param options    The run options (the recombination cuts). Not const:
+ *                   recombination_check() takes the cuts as int * and float *.
+ * @param cl         The command line (-l and -m: how the cells are drawn).
+ * @param lists      The image lists (the name of the bright field).
+ * @param bright     The bright field in use (its pixels, labels and the
+ *                   fluorescence image of its last search of cells).
+ * @param images     The arrays of the images (load_global_arrays()).
+ * @param map        The map of marked pixels.
+ * @param cells      The cells found in the current bright field.
+ * @param background The background of each time point.
+ * @param tracked    The cells followed over time.
+ * @param xmax       The width of the images.
+ * @param ymax       The height of the images.
+ * @bug B48: with -l the contours of the merged image are not encoded with the
+ *      cellID, as in BF.tif.out.tif (docs/behavior.md).
+ * @ingroup core
+ */
+static void recombine_cells(int i,int write,const struct parameters *parameters,struct run_options *options,const struct command_line *cl,const struct image_lists *lists,const struct current_bright_field *bright,struct images *images,struct overlap_map *map,struct found_cells *cells,const struct time_background *background,struct cell_history *tracked,int xmax,int ymax){
+  recombination_check(images,map,cells,background,tracked,bright->i_last_find_cell_call,
+                      options->n_recomb_cuts,
+                      options->recombination_cuts_type,
+                      options->recombination_cuts_flag,
+                      options->recombination_cuts);
+  if (write){
+    //Make output with re-combined data
+    load_global_arrays(images,map,3,NULL,bright->bf_fl_labels,xmax,ymax);  // "just in case"
+                                                        // con type==3, bf_fl_labels se _asocia_ con el array "d"
+                                                        // bf_fl_labels is declared above as "int *bf_fl_labels=NULL;" and not used in other files
+
+    memset(bright->bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
+
+    if(cl->label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
+      add_cell_number_to_the_data(parameters,images,tracked,i-1);  // its argument is "int i_t", maybe its the "time"
+    }
+    add_boundary_points_to_data(images,cells,NULL);   // only executed for enabled do_recombination (default disabled)
+
+    //Write out the files, next to the bright-field image (B45)
+    write_combined_image(lists->phase_files[bright->j_cur],bright->bf,xmax,ymax,bright->bf_fl_labels,cl->mask_output);
+  }
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -2102,27 +2159,7 @@ int main(int argc, char *argv[]){
       //anything since it loops over n_known, which starts at 0).
       if (options.do_recombination==1){
         printf("Doing recombination check.\n");
-        recombination_check(&images,&map,&cells,&background,&tracked,bright.i_last_find_cell_call,
-                            options.n_recomb_cuts,
-                            options.recombination_cuts_type,
-                            options.recombination_cuts_flag,
-                            options.recombination_cuts);
-        if (bright.first!=0){
-          //Make output with re-combined data
-          load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);  // "just in case"
-                                                              // con type==3, bf_fl_labels se _asocia_ con el array "d"
-                                                              // bf_fl_labels is declared above as "int *bf_fl_labels=NULL;" and not used in other files
-
-          memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
-
-          if(cl.label_cells==1){                  // mask_mod
-            add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // its argument is "int i_t", maybe its the "time"
-          }
-          add_boundary_points_to_data(&images,&cells,NULL);   // only executed for enabled do_recombination (default disabled)
-
-          //Write out the files, next to the bright-field image (B45)
-          write_combined_image(lists.phase_files[bright.j_cur],bright.bf,xmax,ymax,bright.bf_fl_labels,cl.mask_output);
-        }
+        recombine_cells(i,bright.first!=0,&parameters,&options,&cl,&lists,&bright,&images,&map,&cells,&background,&tracked,xmax,ymax);
       }
 
       new_phase=1;            // flag a "new brightfield image"
@@ -2302,23 +2339,7 @@ int main(int argc, char *argv[]){
   //more time for these last images.
   if (options.do_recombination==1){
 
-    recombination_check(&images,&map,&cells,&background,&tracked,bright.i_last_find_cell_call,
-                        options.n_recomb_cuts,
-                        options.recombination_cuts_type,
-                        options.recombination_cuts_flag,
-                        options.recombination_cuts);
-
-    //Make output with re-combined data
-    load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);  //just in case
-                                                        // con type==3, bf_fl_labels se _asocia_ con el array "d"
-    memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));
-
-    if(cl.label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
-      add_cell_number_to_the_data(&parameters,&images,&tracked,i-1);  // mask_mod: its argument is "int i_t"
-    }
-    add_boundary_points_to_data(&images,&cells,NULL);   // mask_mod: this chunk is only executed for enabled do_recombination (default disabled)
-
-    write_combined_image(lists.phase_files[bright.j_cur],bright.bf,xmax,ymax,bright.bf_fl_labels,cl.mask_output);
+    recombine_cells(i,1,&parameters,&options,&cl,&lists,&bright,&images,&map,&cells,&background,&tracked,xmax,ymax);
   }
 
   //Now write out the list of cells
