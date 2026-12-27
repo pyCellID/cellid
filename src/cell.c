@@ -1936,6 +1936,71 @@ static int load_bright_field(const struct run_options *options,const struct imag
 }
 
 /**
+ * @brief Finds the cells in the new bright field: prepares the work array of
+ *        labels, splits a FRET image into its two halves with the current
+ *        fluorescence image, calls find_cells(), and frees the contours of
+ *        earlier time points (not with -t, whose output still needs them).
+ *
+ * Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param parameters The parameters.
+ * @param options    The run options (fret_image).
+ * @param cl         The command line (-t).
+ * @param fluor      The current fluorescence image (to split a FRET image).
+ * @param bright     The bright field in use: its cuts, its arrays of labels,
+ *                   and where the cells found are stored.
+ * @param images     The arrays of the images (load_global_arrays()).
+ * @param shape      The work arrays of find_cells().
+ * @param map        The map of marked pixels.
+ * @param cells      Where find_cells() stores the cells found.
+ * @param tracked    The cells followed over time.
+ * @param xmax       The width of the images.
+ * @param ymax       Their height.
+ * @return 0; 9 if a FRET image cannot be split (find_split_regions()).
+ * @ingroup core
+ */
+static int segment_bright_field(const struct parameters *parameters,const struct run_options *options,const struct command_line *cl,const struct current_fluorescence *fluor,struct current_bright_field *bright,struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,const struct cell_history *tracked,int xmax,int ymax){
+  //Search over this file to get cells and fill boundary[] and
+  //interior[] in segment.c.
+
+  //Make the labels[] array (only used as work array in find_cells).
+  //printf("labels\n");fflush(stdout);
+  if (bright->bf_fl_labels==NULL){
+    bright->bf_fl_labels=(int *)malloc(xmax*ymax*sizeof(int));  // declarar bf_fl_labels como un array para los pixeles
+  }                                                     // ver: www.geeksforgeeks.org/dynamic-memory-allocation-in-c-using-malloc-calloc-free-and-realloc
+  memset(bright->bf_fl_labels,0,(xmax*ymax*sizeof(int)));       // luego lo llena de ceros (porque se inicializa con "junk")
+  load_global_arrays(images,map,3,NULL,bright->bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
+
+  //Now if we have a fret image, find the split between the
+  //upper and lower using the current fluorescence image.
+  if (options->fret_image==1){
+     free(bright->fret_label_array);
+     cellid_status status=find_split_regions(fluor->fl,xmax,ymax,&bright->fret_label_array); //using FL[] array
+     if (status!=CELLID_OK) return status;  // exit code 9 (M18)
+     //fret_labels() calculates top and bottom regions using fl[] array.
+     load_global_arrays(images,map,4,NULL,bright->fret_label_array,xmax,ymax);
+  }else{
+     load_global_arrays(images,map,4,NULL,NULL,xmax,ymax);//just in case to
+     //force a crash if there's something weird going on.
+  }
+
+  //Make sure call load_global_arrays() first:
+  bright->n_found_cells=find_cells(parameters,images,shape,map,cells,bright->max_d_over_s_cut,bright->max_split_d_over_minor,&bright->found_boundary_points,&bright->found_interior_points);
+  //We now have a list of interior and boundary points as well as the
+  //mean x and mean y of the interior points. (These are saved in
+  //global variables in find_cells().)
+
+  //Free pixels, keeping only the latest that were recently put
+  //in the cell lists (the cells just found in find_cells() haven't
+  //been added to the list yet).
+
+  if(cl->out_mask!=1){                           // mask_mod: this must be messing up the TSV output
+    free_pixels_from_earlier_time_points(tracked);  // mask_mod: disabled on mask output option
+  }
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -2247,42 +2312,9 @@ int main(int argc, char *argv[]){
         return list_status;  // Exit code 4 or 6, as before.
       }
 
-      //Search over this file to get cells and fill boundary[] and
-      //interior[] in segment.c.
-
-      //Make the labels[] array (only used as work array in find_cells).
-      //printf("labels\n");fflush(stdout);
-      if (bright.bf_fl_labels==NULL){
-        bright.bf_fl_labels=(int *)malloc(xmax*ymax*sizeof(int));  // declarar bf_fl_labels como un array para los pixeles
-      }                                                     // ver: www.geeksforgeeks.org/dynamic-memory-allocation-in-c-using-malloc-calloc-free-and-realloc
-      memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));       // luego lo llena de ceros (porque se inicializa con "junk")
-      load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);    // con type==3, bf_fl_labels se _asocia_ con el array "d"
-
-      //Now if we have a fret image, find the split between the
-      //upper and lower using the current fluorescence image.
-      if (options.fret_image==1){
-         free(bright.fret_label_array);
-         cellid_status status=find_split_regions(fluor.fl,xmax,ymax,&bright.fret_label_array); //using FL[] array
-         if (status!=CELLID_OK) return status;  // exit code 9 (M18)
-         //fret_labels() calculates top and bottom regions using fl[] array.
-         load_global_arrays(&images,&map,4,NULL,bright.fret_label_array,xmax,ymax);
-      }else{
-         load_global_arrays(&images,&map,4,NULL,NULL,xmax,ymax);//just in case to
-         //force a crash if there's something weird going on.
-      }
-
-      //Make sure call load_global_arrays() first:
-      bright.n_found_cells=find_cells(&parameters,&images,&shape,&map,&cells,bright.max_d_over_s_cut,bright.max_split_d_over_minor,&bright.found_boundary_points,&bright.found_interior_points);
-      //We now have a list of interior and boundary points as well as the
-      //mean x and mean y of the interior points. (These are saved in
-      //global variables in find_cells().)
-
-      //Free pixels, keeping only the latest that were recently put
-      //in the cell lists (the cells just found in find_cells() haven't
-      //been added to the list yet).
-
-      if(cl.out_mask!=1){                           // mask_mod: this must be messing up the TSV output
-      	free_pixels_from_earlier_time_points(&tracked);  // mask_mod: disabled on mask output option
+      list_status=segment_bright_field(&parameters,&options,&cl,&fluor,&bright,&images,&shape,&map,&cells,&tracked,xmax,ymax);
+      if(list_status!=0){
+        return list_status;  // Exit code 9, as before (M18).
       }
     }
 
