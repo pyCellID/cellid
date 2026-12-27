@@ -609,6 +609,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     smallest_circumference=0.0;
     max_d_over_s_cut=6.0e30; //Remove cut basically
     printf("Cut=%e\n",cut_high); fflush(stdout);
+    printf("Cut-max=%e, Cut-min=%e\n",max1,min1); fflush(stdout);  //Only this branch sets them (B39)
 
   }else if(parameters->image_type==membrane_tagged_fl){
     //Nothing yet....
@@ -624,7 +625,6 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
            "are found in it.\n");
     fflush(stdout);
   }
-  printf("Cut-max=%e, Cut-min=%e\n",max1,min1); fflush(stdout);
   //Now, the cells are surrounded by a dark region and inside the cells is
   //higher than the background. Divide the pixels into high pixels, low
   //pixels and middle pixels (background).
