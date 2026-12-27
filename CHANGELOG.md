@@ -119,6 +119,9 @@ stopped at the second time point and now give results (B31).
   `COMBINE_` image is written next to its bright field; only the last one was (B45).
 - A flat (`-F`) that cannot be opened, or has another size than the images, stops
   Cell-ID with exit code 4 or 6; the next image of its channel crashed (B46).
+- With a mask option (`-l`, `-i`, `-m`) and `do_recombination`, the `COMBINE_` image encodes
+  the contours with the cellID, as the bright-field `.out.tif` does: one contour for a mother
+  and its merged bud, with the mother's cellID. They were drawn with one value (B48).
 
 ### Added
 

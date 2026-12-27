@@ -133,3 +133,7 @@ interior pixel per cell is missing, B12). In the bright-field `.out.tif`:
 | `-i` | The same for the contour and the interior (C71) |
 | `-i -w` | The interior lowered by an offset (5000 by default), to tell it from the contour (C71) |
 | `-m` | Only the masks, without the image (C72) |
+
+With `do_recombination`, the merged contours image (`COMBINE_….out.tif`) is encoded in the
+same way: one contour for a mother and its merged bud, with the mother's cellID. Before
+version 1.6.0 the contours of that image were drawn with one value (B48).

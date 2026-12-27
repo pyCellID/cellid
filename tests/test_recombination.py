@@ -303,24 +303,29 @@ def test_recombination_with_images_in_a_folder_and_two_bright_fields(run, mother
 
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B48 (docs/behavior.md): with -l the merged contours image draws the "
-    "contours with one value, not encoded with the cellID as in BF.tif.out.tif",
-)
-def test_merged_contours_are_encoded_with_the_cellid(run, mothers_and_buds):
-    """With -l, the contours of the merged contours image are encoded with the
-    cellID (65535 - cellID - 1), as in BF.tif.out.tif. Two bright fields, so
+@pytest.mark.parametrize("option", ["-l", "-m"])
+def test_merged_contours_are_encoded_with_the_cellid(run, mothers_and_buds, option):
+    """B48: with a mask option (-l, -i, -m), the merged contours image encodes
+    each contour with the cellID (65535 - cellID - 1), as BF.tif.out.tif does.
+    The contour of a mother and its merged bud is one contour, with the
+    mother's cellID, and the bud is not drawn by itself. Two bright fields, so
     both writes run: before the new bright field and after the last image."""
-    bf, fl, _ = mothers_and_buds
+    bf, fl, mothers = mothers_and_buds
     images = {"BF_t1.tif": bf, "FL_t1.tif": fl, "BF_t2.tif": bf, "FL_t2.tif": fl}
     result = run(images, ["BF_t1.tif", "BF_t2.tif"], ["FL_t1.tif", "FL_t2.tif"],
                  parameters=parameters(recombination_fl_per_a_nucleus=NUCLEUS_CUT),
-                 extra_args=("-l",))
+                 extra_args=(option,))
     assert result.returncode == 0, result.log
-    labelled = tifffile.imread(result.workdir / "BF_t1.tif.out.tif")
-    assert (labelled == 65535 - 1).any()  # the contour of cell 0
     for name in ("COMBINE_BF_t1.tif.out.tif", "COMBINE_BF_t2.tif.out.tif"):
         combined = tifffile.imread(result.workdir / name)
         assert combined.dtype == np.uint16
-        assert ((combined >= 65535 - 20) & (combined < 65535)).any(), name
+        encoded = (combined >= 65535 - 20) & (combined < 65535)
+        assert len(np.unique(combined[encoded])) == len(mothers), name
+        for m in mothers:
+            y, x = int(m.cy), int(m.cx)
+            left = combined[y - 2 : y + 3, x - 11 - 2 : x - 11 + 3]  # mother's far side
+            right = combined[y - 2 : y + 3, x + 22 - 2 : x + 22 + 3]  # bud's far side
+            values = set(np.unique(left[left >= 65535 - 20])) | set(np.unique(right[right >= 65535 - 20]))
+            assert len(values) == 1 and values <= set(np.unique(combined[encoded])), (name, m.cx)
+            assert not encoded[y, x + 15], (name, m.cx)  # the bud is not filled
+        assert (combined == 65535).any() == (option == "-l"), name  # the cell numbers

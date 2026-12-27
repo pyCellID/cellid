@@ -1815,6 +1815,10 @@ static int choose_bright_field(int i,const struct parameters *parameters,const s
  * printed before the first one and the condition that skips its image before
  * the first bright field (B45 was a difference between them).
  *
+ * With a mask option (-l, -i, -m) the contours are encoded with the cellID, as
+ * in BF.tif.out.tif (add_cell_mask_data()); before 1.6.0 they were drawn with
+ * one value (B48).
+ *
  * @param i          The fluorescence image of this turn: the image of the
  *                   cells merged is the one before (i-1).
  * @param write      1 to write the merged contours; 0 before the first
@@ -1822,7 +1826,7 @@ static int choose_bright_field(int i,const struct parameters *parameters,const s
  * @param parameters The parameters.
  * @param options    The run options (the recombination cuts). Not const:
  *                   recombination_check() takes the cuts as int * and float *.
- * @param cl         The command line (-l and -m: how the cells are drawn).
+ * @param cl         The command line (-l, -i, -m, -w: how the cells are drawn).
  * @param lists      The image lists (the name of the bright field).
  * @param bright     The bright field in use (its pixels, labels and the
  *                   fluorescence image of its last search of cells).
@@ -1833,8 +1837,6 @@ static int choose_bright_field(int i,const struct parameters *parameters,const s
  * @param tracked    The cells followed over time.
  * @param xmax       The width of the images.
  * @param ymax       The height of the images.
- * @bug B48: with -l the contours of the merged image are not encoded with the
- *      cellID, as in BF.tif.out.tif (docs/behavior.md).
  * @ingroup core
  */
 static void recombine_cells(int i,int write,const struct parameters *parameters,struct run_options *options,const struct command_line *cl,const struct image_lists *lists,const struct current_bright_field *bright,struct images *images,struct overlap_map *map,struct found_cells *cells,const struct time_background *background,struct cell_history *tracked,int xmax,int ymax){
@@ -1851,10 +1853,12 @@ static void recombine_cells(int i,int write,const struct parameters *parameters,
 
     memset(bright->bf_fl_labels,0,(xmax*ymax*sizeof(int)));     // llenar bf_fl_labels con ceros, esto quizas haga que "d" tenga ceros también
 
-    if(cl->label_cells==1){                  // mask_mod: optional labeling through "-l" command line option
-      add_cell_number_to_the_data(parameters,images,tracked,i-1);  // its argument is "int i_t", maybe its the "time"
+    if(cl->mask_output>0){                   // mask_mod: -l, -i or -m; contours encoded with the cellID, as in BF.out (B48)
+      add_cell_mask_data(parameters,images,tracked,NULL,i-1,cl->fill_interior,cl->label_cells,cl->interior_offset);  // with -l it also draws the numbers
     }
-    add_boundary_points_to_data(images,cells,NULL);   // only executed for enabled do_recombination (default disabled)
+    else{
+      add_boundary_points_to_data(images,cells,NULL);   // only executed for enabled do_recombination (default disabled)
+    }
 
     //Write out the files, next to the bright-field image (B45)
     write_combined_image(lists->phase_files[bright->j_cur],bright->bf,xmax,ymax,bright->bf_fl_labels,cl->mask_output);
