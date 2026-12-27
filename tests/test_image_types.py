@@ -89,6 +89,30 @@ def test_deconvolution_type_drops_cells_cut_by_a_zero_border(run, scene):
 
 @pytest.mark.xfail(
     strict=True,
+    reason="Known bug B50 (docs/behavior.md): when no region has the size of a cell "
+    "(150 to 1000 pixels), the cut of metamorph_deconvolution uses a value never set",
+)
+def test_deconvolution_type_finds_cells_larger_than_1000_pixels(run):
+    """Nine cells of about 1500 pixels: no region falls between 150 and 1000
+    pixels while the cut is searched, so tmp2 is never set (B50)."""
+    cells, shape = synth.grid("circle", 3, 80, seed=9)
+    cells = [synth.Cell("circle", c.cx, c.cy, 22.0) for c in cells]
+    image = np.full(shape, 100.0)
+    for cell in cells:
+        image[cell.mask(shape)] = 2000
+    image += np.random.default_rng(0).normal(0, 20, shape)
+    result = run({"SEG.tif": np.clip(image, 0, 65535).astype(np.uint16),
+                  "FL.tif": synth.flat(shape, 1000)}, ["SEG.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, image_type="metamorph_deconvolution"),
+                 timeout=30)
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all)
+    real = [row for _, row in match_cells(table, cells, shape) if row is not None]
+    assert len(real) == len(cells)
+
+
+@pytest.mark.xfail(
+    strict=True,
     raises=subprocess.TimeoutExpired,
     reason="Known bug B47 (docs/behavior.md): the search of metamorph_deconvolution never "
     "ends on an image without small regions, such as one without noise",
