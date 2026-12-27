@@ -1866,6 +1866,76 @@ static void recombine_cells(int i,int write,const struct parameters *parameters,
 }
 
 /**
+ * @brief Loads the new bright field: prints its name and time stamp, reads it
+ *        (without dark correction), checks its size against the images
+ *        already loaded, and makes it the image to segment and, with
+ *        align_fl 2, the image to align the fluorescence to.
+ *
+ * Until 1.6.0 this was part of the loop over images in main().
+ *
+ * @param options The run options (how images are paired; align_fl).
+ * @param lists   The image lists.
+ * @param times   The acquisition times.
+ * @param bright  The bright field in use: its position j_cur, and where its
+ *                pixels are stored.
+ * @param fluor   Where the size of the image read is stored (xmax_new,
+ *                ymax_new), as for the fluorescence images.
+ * @param images  The arrays of the images (load_global_arrays()).
+ * @param map     The map of marked pixels.
+ * @param xmax    The width of the images.
+ * @param ymax    Their height.
+ * @return 0; 4 if it cannot be opened; 6 if its size is not the one of the
+ *         images already loaded.
+ * @ingroup core
+ */
+static int load_bright_field(const struct run_options *options,const struct image_lists *lists,const struct acquisition_times *times,struct current_bright_field *bright,struct current_fluorescence *fluor,struct images *images,struct overlap_map *map,int xmax,int ymax){
+  unsigned short year;
+  unsigned char month,day;
+  int hours,minutes,seconds;
+
+  printf("Doing new cell search.\n");
+  printf("----------------------------------------------------\n");
+  printf("New brightfield image: %s.\n",lists->phase_files[bright->j_cur]);
+  printf("----------------------------------------------------\n");
+  fflush(stdout);
+
+  if(options->bf_fl_mapping==bf_fl_mapping_time){
+    JulianToYMD(times->ph_d[bright->j_cur],&year,&month,&day);
+    Int_To_Hours_Minutes_Seconds(times->ph_t[bright->j_cur],&hours,&minutes,&seconds);
+    printf("The time stamp of this file is: ");fflush(stdout);
+    date_stamp(year,month,day);
+    printf(" at ");
+    time_stamp(hours,minutes,seconds);
+    printf(".\n"); fflush(stdout);
+  }
+
+  //Read in brightfield image data for ith file
+  free(bright->bf);
+  //Do no dark field correction for bright field image....
+  if((bright->bf=get_data_from_tif_file(lists->phase_files[bright->j_cur],0,NULL,&fluor->xmax_new,&fluor->ymax_new))==NULL){
+    printf("Couldn't open tif file %s.\n",lists->phase_files[bright->j_cur]);
+    free(bright->bf);
+    return 4;  // Exit code for problems opening an image file.
+  }
+  if ((xmax!=fluor->xmax_new)||(ymax!=fluor->ymax_new)){
+          printf("BF file has different dimensions than others\n");
+          printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
+              xmax,ymax,fluor->xmax_new,fluor->ymax_new);
+          free(bright->bf);
+          return 6;  // Exit code for problems with an image's dimensions.
+  }
+
+  //Make sure to add new array to global variables in segment.
+  load_global_arrays(images,map,0,bright->bf,NULL,xmax,ymax);
+
+  //In case of aligning to bf, load the current bf image
+  if (options->align_fl==2){
+    align_image(bright->bf,xmax,ymax,0); //Load bf to compare fl to
+  }
+  return 0;
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -1948,9 +2018,6 @@ int main(int argc, char *argv[]){
 
   struct acquisition_times times; //When each image was taken
   int dtmp,t;
-  unsigned short year;
-  unsigned char month,day;
-  int hours,minutes,seconds;
   int dt,dt_min,j_min;
 
   //Images
@@ -2175,44 +2242,9 @@ int main(int argc, char *argv[]){
       //recombination_check_cuts.  i is the loop over the fluorescence
       //images, and each i shows up in update_list_of_found_cells() below
 
-      printf("Doing new cell search.\n");
-      printf("----------------------------------------------------\n");
-      printf("New brightfield image: %s.\n",lists.phase_files[bright.j_cur]);
-      printf("----------------------------------------------------\n");
-      fflush(stdout);
-      
-      if(options.bf_fl_mapping==bf_fl_mapping_time){
-        JulianToYMD(times.ph_d[bright.j_cur],&year,&month,&day);
-        Int_To_Hours_Minutes_Seconds(times.ph_t[bright.j_cur],&hours,&minutes,&seconds);
-        printf("The time stamp of this file is: ");fflush(stdout);
-        date_stamp(year,month,day);
-        printf(" at ");
-        time_stamp(hours,minutes,seconds);
-        printf(".\n"); fflush(stdout);
-      }
-
-      //Read in brightfield image data for ith file
-      free(bright.bf);
-      //Do no dark field correction for bright field image....
-      if((bright.bf=get_data_from_tif_file(lists.phase_files[bright.j_cur],0,NULL,&fluor.xmax_new,&fluor.ymax_new))==NULL){
-        printf("Couldn't open tif file %s.\n",lists.phase_files[bright.j_cur]);
-        free(bright.bf);
-        return 4;  // Exit code for problems opening an image file.
-      }
-      if ((xmax!=fluor.xmax_new)||(ymax!=fluor.ymax_new)){
-              printf("BF file has different dimensions than others\n");
-              printf("that were already loaded. (%i,%i) is not (%i,%i)\n",
-                  xmax,ymax,fluor.xmax_new,fluor.ymax_new);
-              free(bright.bf);
-              return 6;  // Exit code for problems with an image's dimensions.
-      }
-
-      //Make sure to add new array to global variables in segment.
-      load_global_arrays(&images,&map,0,bright.bf,NULL,xmax,ymax);
-
-      //In case of aligning to bf, load the current bf image
-      if (options.align_fl==2){
-        align_image(bright.bf,xmax,ymax,0); //Load bf to compare fl to
+      list_status=load_bright_field(&options,&lists,&times,&bright,&fluor,&images,&map,xmax,ymax);
+      if(list_status!=0){
+        return list_status;  // Exit code 4 or 6, as before.
       }
 
       //Search over this file to get cells and fill boundary[] and
