@@ -125,6 +125,10 @@ stopped at the second time point and now give results (B31).
 - With `image_type hexagonal_grid`, an image that is not square with a side that is a power of 2
   stops Cell-ID with exit code 6 and a message; it crashed. On a square image with such a side,
   the image is now copied for the Fourier transform: a typo in the loop copied nothing (B44).
+- With `image_type metamorph_deconvolution`, an image without very small regions (one without
+  noise, for instance) no longer makes the search of the cut run for ever: it gives no cells,
+  with a warning (B47). When no region has the size of a cell, the cut no longer uses a value
+  never set; nine cells of about 1500 pixels, missed before, are found (B50).
 
 ### Added
 
