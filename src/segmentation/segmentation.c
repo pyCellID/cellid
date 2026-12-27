@@ -282,6 +282,121 @@ decon_start:
 
 /*************************************************************/
 /**
+ * @brief Finds the cut of an image of objects on a hexagonal grid (image_type
+ *        hexagonal_grid): keeps the six strongest frequencies of its Fourier
+ *        transform, replaces the image with the inverse transform, shifted so
+ *        that it is never below 0, and puts cut_high at 0.4 of its range.
+ *
+ * Changes images->c. Sets the file's cut_low and cut_high, as calculate_cut()
+ * does for bright fields. find_cells() checks nothing: segment_bright_field()
+ * has checked that the image is square with a side that is a power of 2 (B44).
+ * Until 1.6.0 this was part of find_cells().
+ *
+ * @param images The arrays of the images (c[] is transformed in place).
+ * @ingroup segmentation
+ */
+static void hexagonal_grid_cut(const struct images *images){
+  int i,j,k,l;
+  int n_fft_cur;
+  int n_fft;
+  int i_fft[n_fft_max];
+  int j_fft[n_fft_max];
+  double re_fft[n_fft_max];
+  double im_fft[n_fft_max];
+  struct complex *fft_in=NULL;
+  struct complex *fft_out=NULL;
+  double dtmp;
+  double max1,cur_max;
+  double min1;
+  float tmp1;
+
+
+  //We have a giant hexagonal grid.  Use a fourier transform to pick
+  //it out.
+
+  free(fft_in);
+  free(fft_out);
+  fft_in=(struct complex *)malloc(images->xmax_ymax*sizeof(struct complex));
+  for(k=0;k<images->xmax_ymax;k++){  // was i<, a typo (B44)
+    fft_in[k].r=(double)(images->c[k]);
+    fft_in[k].i=0.0;
+  }
+
+  fft_out=FFT_2d(fft_in,images->xmax,1);
+
+  //Find top six locations
+  max1=1.0e50;
+  cur_max=-1.0;
+  n_fft=6;
+  n_fft_cur=0;
+  l=0;
+  while(l<n_fft){
+    for(i=0;i<images->xmax;i++){
+	      for(j=0;j<images->ymax;j++){
+	        if((i==0)&&(j==0)) continue;  //Skip the 0-frequency part.
+	        k=(j*images->xmax+i);
+	        dtmp=(fft_out[k].r)*(fft_out[k].r)+(fft_out[k].i)*(fft_out[k].i);
+	        if(dtmp>=max1) continue;
+	        if(dtmp>cur_max){
+	          cur_max=dtmp;
+	          i_fft[n_fft_cur]=i;
+	          j_fft[n_fft_cur]=j;
+	          re_fft[n_fft_cur]=fft_out[k].r;
+	          im_fft[n_fft_cur]=fft_out[k].i;
+	        }
+	      }
+    }
+    max1=cur_max;
+    cur_max=-1.0;
+    n_fft_cur++;
+
+    l++;
+  }
+  n_fft=n_fft_cur;
+
+  //Zero everything but the top n_fft points
+  for(k=0;k<(images->xmax_ymax);k++){
+    fft_in[k].r=0.0;
+    fft_in[k].i=0.0;
+  }
+  for(l=0;l<n_fft;l++){
+    i=i_fft[l];
+    j=j_fft[l];
+    k=(j*images->xmax+i);
+    fft_in[k].r=re_fft[l];
+    fft_in[k].i=im_fft[l];
+    printf("(%i,%i)=(%e,%e)\n",i,j,fft_in[k].r,fft_in[k].i);
+  }
+
+  free(fft_out); //To prevent memory leak
+  fft_out=FFT_2d(fft_in,images->xmax,-1);
+
+  //Now reset c[] to be the real part of the fixed image.
+  max1=-1.0e50;
+  min1=1.0e50;
+  for(i=0;i<images->xmax;i++){
+    for(j=0;j<images->ymax;j++){
+	      k=(j*images->xmax+i);
+	      dtmp=fft_out[k].r;
+	      images->c[k]=(float)(dtmp);
+	      if(dtmp>max1) max1=dtmp;
+	      if(dtmp<min1) min1=dtmp;
+    }
+  }
+  //Subtract off minimum so c[] is always >=0
+  tmp1=(float)min1;
+  for(i=0;i<images->xmax_ymax;i++){
+	    images->c[i]-=tmp1;
+  }
+
+  cut_high=0.4*((float)(max1-min1));
+  cut_low=cut_high+5.0;
+  printf("Cut=%e\n",cut_high); fflush(stdout);
+  printf("Cut-max=%e, Cut-min=%e\n",max1,min1); fflush(stdout);  //Only this branch sets them (B39)
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -345,18 +460,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   int max_size;
 
-  int n_fft_cur;
-  int n_fft;
-  int i_fft[n_fft_max];
-  int j_fft[n_fft_max];
-  double re_fft[n_fft_max];
-  double im_fft[n_fft_max];
 
-  struct complex *fft_in=NULL;
-  struct complex *fft_out=NULL;
-  double dtmp;
-  double max1,cur_max;
-  double min1;
 
   int smallest_white_area=75;
 
@@ -525,91 +629,10 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       *2.0*3.14159;
 
   }else if(parameters->image_type==hexagonal_grid){
-    //We have a giant hexagonal grid.  Use a fourier transform to pick
-    //it out.
-
-    free(fft_in);
-    free(fft_out);
-    fft_in=(struct complex *)malloc(images->xmax_ymax*sizeof(struct complex));
-    for(k=0;k<images->xmax_ymax;k++){  // was i<, a typo (B44)
-      fft_in[k].r=(double)(images->c[k]);
-      fft_in[k].i=0.0;
-    }
-
-    fft_out=FFT_2d(fft_in,images->xmax,1);
-
-    //Find top six locations
-    max1=1.0e50;
-    cur_max=-1.0;
-    n_fft=6;
-    n_fft_cur=0;
-    l=0;
-    while(l<n_fft){
-      for(i=0;i<images->xmax;i++){
-	      for(j=0;j<images->ymax;j++){
-	        if((i==0)&&(j==0)) continue;  //Skip the 0-frequency part.
-	        k=(j*images->xmax+i);
-	        dtmp=(fft_out[k].r)*(fft_out[k].r)+(fft_out[k].i)*(fft_out[k].i);
-	        if(dtmp>=max1) continue;
-	        if(dtmp>cur_max){
-	          cur_max=dtmp;
-	          i_fft[n_fft_cur]=i;
-	          j_fft[n_fft_cur]=j;
-	          re_fft[n_fft_cur]=fft_out[k].r;
-	          im_fft[n_fft_cur]=fft_out[k].i;
-	        }
-	      }
-      }
-      max1=cur_max;
-      cur_max=-1.0;
-      n_fft_cur++;
-
-      l++;
-    }
-    n_fft=n_fft_cur;
-
-    //Zero everything but the top n_fft points
-    for(k=0;k<(images->xmax_ymax);k++){
-      fft_in[k].r=0.0;
-      fft_in[k].i=0.0;
-    }
-    for(l=0;l<n_fft;l++){
-      i=i_fft[l];
-      j=j_fft[l];
-      k=(j*images->xmax+i);
-      fft_in[k].r=re_fft[l];
-      fft_in[k].i=im_fft[l];
-      printf("(%i,%i)=(%e,%e)\n",i,j,fft_in[k].r,fft_in[k].i);
-    }
-
-    free(fft_out); //To prevent memory leak
-    fft_out=FFT_2d(fft_in,images->xmax,-1);
-
-    //Now reset c[] to be the real part of the fixed image.
-    max1=-1.0e50;
-    min1=1.0e50;
-    for(i=0;i<images->xmax;i++){
-      for(j=0;j<images->ymax;j++){
-	      k=(j*images->xmax+i);
-	      dtmp=fft_out[k].r;
-	      images->c[k]=(float)(dtmp);
-	      if(dtmp>max1) max1=dtmp;
-	      if(dtmp<min1) min1=dtmp;
-      }
-    }
-    //Subtract off minimum so c[] is always >=0
-    tmp1=(float)min1;
-    for(i=0;i<images->xmax_ymax;i++){
-	    images->c[i]-=tmp1;
-    }
-
-    cut_high=0.4*((float)(max1-min1));
-    cut_low=cut_high+5.0;
+    hexagonal_grid_cut(images);
     smallest_white_area=0;
     smallest_circumference=0.0;
     max_d_over_s_cut=6.0e30; //Remove cut basically
-    printf("Cut=%e\n",cut_high); fflush(stdout);
-    printf("Cut-max=%e, Cut-min=%e\n",max1,min1); fflush(stdout);  //Only this branch sets them (B39)
 
   }else if(parameters->image_type==membrane_tagged_fl){
     //Nothing yet....
