@@ -82,3 +82,86 @@ def test_split_image_with_the_nucleus_in_the_bottom_half(run, split_images):
     table = outputs.read_out_all(result.out_all)
     assert len(table) == 2 * n
     assert table["f.nucl"].notna().all()
+
+
+def one_half_image(half):
+    """The bright field has cells only in one half; the other half is dark, as
+    the one-half modes expect (C105). The fluorescence has both halves."""
+    cells, _ = synth.grid("circle", 4, 56, seed=3)
+    bottom = [synth.Cell(c.kind, c.cx + SHIFT[0], c.cy + HALF + GAP + SHIFT[1], c.size)
+              for c in cells]
+    shape = (2 * HALF + GAP, HALF)
+    fl = synth.fluorescence(shape, cells + bottom, background=1500, inside=3000)
+    fl[HALF:HALF + GAP, :] = 200
+    bf = synth.brightfield(shape, bottom if half == "bottom" else cells, seed=1).astype(float)
+    dark = slice(0, HALF + GAP) if half == "bottom" else slice(HALF, None)
+    bf[dark, :] = np.random.default_rng(2).normal(300, 10, bf[dark, :].shape)
+    return len(cells), {"BF_t1.tif": np.clip(bf, 0, 65535).astype(np.uint16), "FL_t1.tif": fl}
+
+
+@pytest.mark.parametrize("half", ["bottom", "top"])
+def test_one_half_mode_copies_its_cells_to_the_other_half(run, half):
+    """Characterization (C105): with "fret bf_bottom_only" or "bf_top_only" the
+    cells are searched in that half, numbered from 0, and copied to the other
+    half with the same number plus 1000. A copy has a.tot and num.pix negative,
+    the mark of a copy (update_list_of_found_cells())."""
+    n, images = one_half_image(half)
+    result = run(images, ["BF_t1.tif"], ["FL_t1.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, fret=f"bf_{half}_only"))
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all)
+    found = table[table["cellID"] < 1000].set_index("cellID")
+    copies = table[table["cellID"] >= 1000].set_index("cellID")
+    assert sorted(found.index) == list(range(n))
+    assert sorted(copies.index) == [i + 1000 for i in range(n)]
+    in_bottom = found["ypos"] > HALF + GAP
+    assert in_bottom.all() if half == "bottom" else (found["ypos"] < HALF).all()
+    assert (copies["a.tot"] < 0).all() and (copies["num.pix"] < 0).all()
+    copies.index = copies.index - 1000
+    area = -copies.loc[found.index, "a.tot"]
+    assert ((area - found["a.tot"]).abs() <= 0.1 * found["a.tot"]).all()
+
+
+def split_image_with(extra_top=(), extra_bottom=(), shift_cell=None):
+    """The split image of split_images(), with extra cells in one half, or one
+    cell of the bottom half moved by shift_cell = (index, pixels in x)."""
+    cells, _ = synth.grid("circle", 4, 56, seed=3)
+    top = list(cells) + [synth.Cell("circle", x, y, 11.0) for x, y in extra_top]
+    bottom = []
+    for i, c in enumerate(cells):
+        dx = shift_cell[1] if shift_cell and i == shift_cell[0] else 0
+        bottom.append(synth.Cell(c.kind, c.cx + SHIFT[0] + dx, c.cy + HALF + GAP + SHIFT[1], c.size))
+    bottom += [synth.Cell("circle", x, y + HALF + GAP, 11.0) for x, y in extra_bottom]
+    shape = (2 * HALF + GAP, HALF)
+    fl = synth.fluorescence(shape, top + bottom, background=1500, inside=3000)
+    fl[HALF:HALF + GAP, :] = 200
+    return len(cells), {"BF_t1.tif": synth.brightfield(shape, top + bottom, seed=1), "FL_t1.tif": fl}
+
+
+@pytest.mark.parametrize("extra, n_more", [
+    (dict(extra_top=[(112, 205)]), 1),
+    (dict(extra_bottom=[(112, 205)]), 1),
+    (dict(shift_cell=(5, 20)), 0),
+], ids=["only in the top half", "only in the bottom half", "moved in the bottom half"])
+def test_cell_without_a_match_in_the_other_half(run, extra, n_more):
+    """Characterization: with "fret bf_bottom_and_top" a cell found in one half
+    without a match in the other is copied to the other half, so every cell
+    still has its copy (cellID + 1000)."""
+    n, images = split_image_with(**extra)
+    result = run(images, ["BF_t1.tif"], ["FL_t1.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, fret="bf_bottom_and_top"))
+    assert result.returncode == 0, result.log
+    ids = set(outputs.read_out_all(result.out_all)["cellID"])
+    assert ids == set(range(n + n_more)) | {i + 1000 for i in range(n + n_more)}
+
+
+def test_cell_on_the_split_line_is_not_found(run):
+    """Characterization: a cell that touches the band between the halves is
+    dropped (its contour has a neighbour in the other region)."""
+    n, images = split_image_with(extra_top=[(112, HALF - 4)])
+    result = run(images, ["BF_t1.tif"], ["FL_t1.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, fret="bf_bottom_and_top"))
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all)
+    assert len(table) == 2 * n
+    assert not (((table["xpos"] - 112).abs() < 8) & ((table["ypos"] - (HALF - 4)).abs() < 8)).any()

@@ -62,6 +62,31 @@ def test_deconvolution_type_finds_bright_cells_on_a_dark_background(run, scene):
     assert len(real) == len(cells)
 
 
+def test_deconvolution_type_drops_cells_cut_by_a_zero_border(run, scene):
+    """Characterization: when the border of a deconvolved image is 0, the cells
+    that reach that border are removed with it (half-cells); the others are
+    found."""
+    cells, shape, _ = scene
+    image = np.full(shape, 100.0)
+    for cell in cells:
+        image[cell.mask(shape)] = 2000
+    image[synth.Cell("circle", 14, 56, 11.0).mask(shape)] = 2000  # between two rows
+    image += np.random.default_rng(0).normal(0, 20, shape)
+    image[:10, :] = 0
+    image[-10:, :] = 0
+    image[:, :10] = 0
+    image[:, -10:] = 0
+    result = run({"SEG.tif": np.clip(image, 0, 65535).astype(np.uint16),
+                  "FL.tif": synth.flat(shape, 1000)}, ["SEG.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, image_type="metamorph_deconvolution"),
+                 timeout=30)
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all)
+    real = [row for _, row in match_cells(table, cells, shape) if row is not None]
+    assert len(real) == len(cells) == len(table)
+    assert not ((table["xpos"] < 20) & ((table["ypos"] - 56).abs() < 10)).any()
+
+
 @pytest.mark.xfail(
     strict=True,
     raises=subprocess.TimeoutExpired,
