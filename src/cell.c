@@ -2001,6 +2001,50 @@ static int segment_bright_field(const struct parameters *parameters,const struct
 }
 
 /**
+ * @brief Writes the bright field with the cells drawn (BF.tif.out.tif): the
+ *        contours and numbers, or with a mask option (-l, -i, -m) the cells
+ *        encoded with their cellID (add_cell_mask_data()).
+ *
+ * Called once per bright field, after its first fluorescence image, so that
+ * the numbers come from the updated list of cells. Until 1.6.0 this was part
+ * of the loop over images in main().
+ *
+ * @param i          The fluorescence image of this turn (the time point of
+ *                   the cells drawn).
+ * @param parameters The parameters.
+ * @param options    The run options (output_individual_cells).
+ * @param cl         The command line (-l, -i, -m, -w: how the cells are drawn).
+ * @param lists      The image lists (the name of the bright field).
+ * @param bright     The bright field in use (its pixels and labels).
+ * @param images     The arrays of the images (load_global_arrays()).
+ * @param map        The map of marked pixels.
+ * @param cells      The cells found in the current bright field.
+ * @param tracked    The cells followed over time.
+ * @param xmax       The width of the images.
+ * @param ymax       Their height.
+ * @ingroup core
+ */
+static void write_labeled_bright_field(int i,const struct parameters *parameters,const struct run_options *options,const struct command_line *cl,const struct image_lists *lists,const struct current_bright_field *bright,struct images *images,struct overlap_map *map,const struct found_cells *cells,const struct cell_history *tracked,int xmax,int ymax){
+  load_global_arrays(images,map,3,NULL,bright->bf_fl_labels,xmax,ymax);  //just in case
+                                                      // con type==3, bf_fl_labels se _asocia_ con el array "d"
+
+  memset(bright->bf_fl_labels,0,(xmax*ymax*sizeof(int)));
+
+
+  // mask_mod:
+  if(cl->mask_output>0){
+    add_cell_mask_data(parameters, images, tracked, NULL, i, cl->fill_interior, cl->label_cells, cl->interior_offset);
+  }
+  else{
+    add_cell_number_to_the_data(parameters,images,tracked,i);  // its argument is "int i_t"
+    add_boundary_points_to_data(images,cells,NULL);
+  }
+
+  //Write out the files
+  write_output_images(tracked,i,lists->phase_files[bright->j_cur],bright->bf,bright->bf_fl_labels,0,xmax,ymax,options->output_individual_cells,cl->mask_output);
+}
+
+/**
  * @brief Cell-ID's main program: reads the options, the parameters and the
  *        image lists, pairs the images, and runs the segmentation and the
  *        measurements over every fluorescence image.
@@ -2379,23 +2423,7 @@ int main(int argc, char *argv[]){
     //fluorescence stuff already.
     //Label each cell in the tiff file with a number
 
-    load_global_arrays(&images,&map,3,NULL,bright.bf_fl_labels,xmax,ymax);  //just in case
-                                                        // con type==3, bf_fl_labels se _asocia_ con el array "d"
-
-    memset(bright.bf_fl_labels,0,(xmax*ymax*sizeof(int)));
-
-
-    // mask_mod:
-    if(cl.mask_output>0){
-      add_cell_mask_data(&parameters, &images, &tracked, NULL, i, cl.fill_interior, cl.label_cells, cl.interior_offset);
-    }
-    else{
-      add_cell_number_to_the_data(&parameters,&images,&tracked,i);  // its argument is "int i_t"
-      add_boundary_points_to_data(&images,&cells,NULL);
-    }
-
-    //Write out the files
-    write_output_images(&tracked,i,lists.phase_files[bright.j_cur],bright.bf,bright.bf_fl_labels,0,xmax,ymax,options.output_individual_cells,cl.mask_output);
+    write_labeled_bright_field(i,&parameters,&options,&cl,&lists,&bright,&images,&map,&cells,&tracked,xmax,ymax);
 
   }
 
