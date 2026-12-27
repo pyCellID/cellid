@@ -172,6 +172,98 @@ static struct point *copy_cell_or_exit(struct point *p_in, int flag){
 
 /*************************************************************/
 /**
+ * @brief Finds the cut of a deconvolved image (image_type
+ *        metamorph_deconvolution): raises cut_low in steps and keeps the cut
+ *        with most very small regions and the one with the best ratio of
+ *        regions the size of a cell to very small ones; cut_high is their mean.
+ *
+ * Sets the file's cut_low and cut_high, as calculate_cut() does for bright
+ * fields. Until 1.6.0 this was part of find_cells().
+ *
+ * @param parameters The parameters (image_type).
+ * @param csearch    The contiguous search of find_cells(), used over the whole
+ *                   image.
+ * @bug B47: on an image without very small regions the search never ends.
+ * @bug B50: when no region has the size of a cell, the cut uses a value never
+ *      set (docs/behavior.md).
+ * @ingroup segmentation
+ */
+static void deconvolution_cut(const struct parameters *parameters,struct contiguous_search *csearch){
+  int i;
+  float tmp1,tmp2,r,r_max;
+  int n_small,n_norm,n_small_max;
+  float cut_step;
+  int n_contiguous;
+
+  //Deconvolution case, calculate cut differently
+  //We're going to vary the low cut and keep track of the number of very
+  //small contiguous regions and the number of normal ones.  We're going to
+  //find the cut values that maximize the number of very small ones and then
+  //maximizes  the ratio of the small to normal ones.  (The number of small
+  //grows as  the giant background regions start to break up.)  The number
+  //of normal ones starts to decline as we cut into the good regions.
+  cut_step=10.0;
+  cut_low=0.5;
+  cut_high=1.0e30;
+  n_small_max=0;
+  r_max=0.0;
+  //The background are the points between cut_low and cut_high
+  csearch->cut_behavior=cut_between;
+  (csearch->p)=NULL; //No point list means loop over entire array
+
+decon_start:
+
+  csearch->cut_low=cut_low;
+  csearch->cut_high=cut_high;
+  do_contiguous_search(csearch);
+  //Now search results
+  n_small=0;
+  n_norm=0;
+  for(i=0;i<(csearch->n_lists_found);i++){
+    n_contiguous=(csearch->npoints_in_list)[i];
+    if((n_contiguous>150)&&(n_contiguous<1000)){
+	      n_norm++;
+    }else if((n_contiguous>0)&&(n_contiguous<20)){
+	      n_small++;
+    }
+  }
+  printf("For cut_low=%e nsmall=%i, nnorm=%i.\n",
+	   cut_low,n_small,n_norm);fflush(stdout);
+  if (n_small>n_small_max){
+    tmp1=cut_low;
+    n_small_max=n_small;
+    r_max=0.0; //don't consider max ratio until after we find the n_small max
+    if (parameters->image_type==hexagonal_grid){
+	      cut_step=1.0;
+    }
+  } else if (n_small>0){
+    r=((float)n_norm)/((float)n_small);
+    if (r>r_max){
+	      tmp2=cut_low;
+	      r_max=r;
+    }
+  }else{
+    r=-1.0;
+  }
+
+  if ((r>=r_max)||(n_small>=n_small_max)){
+    cut_low+=cut_step;
+    goto decon_start;
+  }
+
+  if(parameters->image_type==metamorph_deconvolution){
+    cut_high=(tmp1+tmp2)/2.0;
+    cut_low=cut_high+5.0;
+    printf("Decon cut values are low=%e and high=%e\n",cut_low,cut_high);
+  }else{
+    cut_high=tmp1;
+    cut_low=cut_high+5.0;
+    printf("Array data cut vals are low=%e and high=%e\n",cut_low,cut_high);
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -214,12 +306,11 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   float minor_s0,major_s0,minor_s1,major_s1;
   int di_split,dj_split;
-  float tmp1,tmp2,r,r_max;
+  float tmp1,tmp2;
   int ix,iy;
   int isection,uon;
   float I_over_U,I_over_U_max;
   //double theta,ctheta,stheta;
-  int n_small,n_norm,n_small_max;
   //int n_norm_max;
 
   int n_p;
@@ -235,7 +326,6 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   int n_cells=0;
 
   int max_size;
-  float cut_step;
 
   int n_fft_cur;
   int n_fft;
@@ -409,71 +499,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     smallest_circumference=(float)sqrt(((double)smallest_white_area)/3.14159)
       *2.0*3.14159;
   }else if(parameters->image_type==metamorph_deconvolution){
-    //Deconvolution case, calculate cut differently
-    //We're going to vary the low cut and keep track of the number of very
-    //small contiguous regions and the number of normal ones.  We're going to
-    //find the cut values that maximize the number of very small ones and then
-    //maximizes  the ratio of the small to normal ones.  (The number of small
-    //grows as  the giant background regions start to break up.)  The number
-    //of normal ones starts to decline as we cut into the good regions.
-    cut_step=10.0;
-    cut_low=0.5;
-    cut_high=1.0e30;
-    n_small_max=0;
-    r_max=0.0;
-    //The background are the points between cut_low and cut_high
-    csearch->cut_behavior=cut_between;
-    (csearch->p)=NULL; //No point list means loop over entire array
-
-  decon_start:
-
-    csearch->cut_low=cut_low;
-    csearch->cut_high=cut_high;
-    do_contiguous_search(csearch);
-    //Now search results
-    n_small=0;
-    n_norm=0;
-    for(i=0;i<(csearch->n_lists_found);i++){
-      n_contiguous=(csearch->npoints_in_list)[i];
-      if((n_contiguous>150)&&(n_contiguous<1000)){
-	      n_norm++;
-      }else if((n_contiguous>0)&&(n_contiguous<20)){
-	      n_small++;
-      }
-    }
-    printf("For cut_low=%e nsmall=%i, nnorm=%i.\n",
-	   cut_low,n_small,n_norm);fflush(stdout);
-    if (n_small>n_small_max){
-      tmp1=cut_low;
-      n_small_max=n_small;
-      r_max=0.0; //don't consider max ratio until after we find the n_small max
-      if (parameters->image_type==hexagonal_grid){
-	      cut_step=1.0;
-      }
-    } else if (n_small>0){
-      r=((float)n_norm)/((float)n_small);
-      if (r>r_max){
-	      tmp2=cut_low;
-	      r_max=r;
-      }
-    }else{
-      r=-1.0;
-    }
-
-    if ((r>=r_max)||(n_small>=n_small_max)){
-      cut_low+=cut_step;
-      goto decon_start;
-    }
-
-    if(parameters->image_type==metamorph_deconvolution){
-      cut_high=(tmp1+tmp2)/2.0;
-      cut_low=cut_high+5.0;
-      printf("Decon cut values are low=%e and high=%e\n",cut_low,cut_high);
-    }else{
-      cut_high=tmp1;
-      cut_low=cut_high+5.0;
-      printf("Array data cut vals are low=%e and high=%e\n",cut_low,cut_high);
-    }
+    deconvolution_cut(parameters,csearch);
 
     //V1.2a TODO hard coded!
     smallest_white_area=75;
