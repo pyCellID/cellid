@@ -129,6 +129,8 @@ stopped at the second time point and now give results (B31).
   noise, for instance) no longer makes the search of the cut run for ever: it gives no cells,
   with a warning (B47). When no region has the size of a cell, the cut no longer uses a value
   never set; nine cells of about 1500 pixels, missed before, are found (B50).
+- The log line *"Cut-max=…, Cut-min=…"* is printed only for `image_type hexagonal_grid`, the only
+  type that sets those values; for the others it printed whatever was in memory (B39).
 
 ### Added
 

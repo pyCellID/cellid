@@ -77,6 +77,21 @@ def test_hexagonal_grid_runs_on_a_square_image_with_a_power_of_2_side(run):
     assert "Cut=" in result.log
 
 
+def test_cut_max_and_min_are_printed_only_for_the_hexagonal_grid(run):
+    """B39: max1 and min1 are set only by the hexagonal grid; the log printed
+    them for every image type, whatever was in memory."""
+    grid, shape = synth.grid("circle", 2, 32, seed=8)
+    bf, fl = synth.brightfield(shape, grid, seed=8), synth.flat(shape, 1000)
+    logs = {}
+    for image_type in ("brightfield", "hexagonal_grid"):
+        result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                     parameters=dict(runner.DEFAULT_PARAMETERS, image_type=image_type))
+        assert result.returncode == 0, result.log
+        logs[image_type] = result.log
+    assert "Cut-max=" not in logs["brightfield"]
+    assert "Cut-max=" in logs["hexagonal_grid"]
+
+
 def test_third_list_without_its_type(run):
     log = configured(run, ("-g", "third.txt"), {"third.txt": "TH.tif\n"})
     assert "Unknown third image type, ignoring third images." in log
