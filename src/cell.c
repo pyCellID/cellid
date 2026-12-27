@@ -1953,10 +1953,25 @@ static int load_bright_field(const struct run_options *options,const struct imag
  * @param tracked    The cells followed over time.
  * @param xmax       The width of the images.
  * @param ymax       Their height.
- * @return 0; 9 if a FRET image cannot be split (find_split_regions()).
+ * @return 0; 6 if image_type is hexagonal_grid and the image is not square
+ *         with a side that is a power of 2 (B44); 9 if a FRET image cannot be
+ *         split (find_split_regions()).
  * @ingroup core
  */
 static int segment_bright_field(const struct parameters *parameters,const struct run_options *options,const struct command_line *cl,const struct current_fluorescence *fluor,struct current_bright_field *bright,struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,const struct cell_history *tracked,int xmax,int ymax){
+  int side;
+
+  //The Fourier transform of hexagonal_grid needs a square image whose side is
+  //a power of 2; find_cells() crashed on any other (B44).
+  if (parameters->image_type==hexagonal_grid){
+    for(side=xmax;(side>1)&&((side%2)==0);side=side/2);
+    if ((xmax!=ymax)||(side!=1)){
+      printf("image_type hexagonal_grid needs a square image whose side is a\n");
+      printf("power of 2 (64, 128, 256...); these are %i x %i.\n",xmax,ymax);
+      return 6;  // Exit code for problems with an image's dimensions (B44).
+    }
+  }
+
   //Search over this file to get cells and fill boundary[] and
   //interior[] in segment.c.
 
@@ -2330,7 +2345,7 @@ int main(int argc, char *argv[]){
 
       list_status=segment_bright_field(&parameters,&options,&cl,&fluor,&bright,&images,&shape,&map,&cells,&tracked,xmax,ymax);
       if(list_status!=0){
-        return list_status;  // Exit code 9, as before (M18).
+        return list_status;  // Exit code 6 (B44) or 9, as before (M18).
       }
     }
 

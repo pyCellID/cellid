@@ -487,7 +487,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     free(fft_in);
     free(fft_out);
     fft_in=(struct complex *)malloc(images->xmax_ymax*sizeof(struct complex));
-    for(k=0;i<images->xmax_ymax;k++){
+    for(k=0;k<images->xmax_ymax;k++){  // was i<, a typo (B44)
       fft_in[k].r=(double)(images->c[k]);
       fft_in[k].i=0.0;
     }
