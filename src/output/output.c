@@ -1098,6 +1098,9 @@ void add_points_to_data(const struct images *images,struct point *p_start, int c
  * @brief Draws contours and, optionally, interiors with intensity 65535 -
  * cellID - 1, for the mask options -l, -i and -w (C70, C71).
  *
+ * Skips the buds merged into their mothers (x < 0): their contour is the
+ * mother's (combine_cells_in_cs_array(), B48).
+ *
  * @param parameters The parameters (read only, core/parameters.h).
  *
  * @ingroup output
@@ -1135,6 +1138,7 @@ void add_cell_mask_data(const struct parameters *parameters, const struct images
                     			// therefore cs is a list of "blob" objects, each representing a cell's data
                     			// defined below as cs[n_known]=bnew;
     if(cellblob->i_time==i_t){
+      if(((cellblob->x)<0.0)||((cellblob->y)<0.0)) continue; // a bud merged into its mother (combine_cells_in_cs_array(), B48): its lists are no longer its own
       border=cellblob->index; // mask_mod: get cellID for pixel intensity value
 
       //Write number i at position (b->x,b->y)
