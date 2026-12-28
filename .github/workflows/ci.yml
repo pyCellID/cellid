@@ -1,6 +1,12 @@
 # CI de cellid: compila Cell-ID y corre los tests (pytest) en Linux y macOS, y una
 # prueba mínima en Windows; revisa el formato del código nuevo, mide la cobertura,
 # corre los sanitizers y construye la documentación.
+#
+# macOS no corre en los pull requests: corre en cada push a main (después del merge) y
+# a mano (workflow_dispatch). Sus máquinas son pocas y los PRs esperaban en la cola;
+# Linux con sanitizers cubre la mayor parte. Conviene lanzarlo a mano en un PR que toque
+# el Makefile, la lectura o escritura de TIFF o los tipos numéricos, y antes de cada
+# release (CONTRIBUTING.md).
 name: cellid
 
 on:
@@ -121,6 +127,7 @@ jobs:
 
   macos:
     name: macOS (compilar y testear)
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 15
     steps:
