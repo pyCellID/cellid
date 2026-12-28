@@ -867,6 +867,116 @@ static int best_match_in_upper_half(const struct images *images,struct overlap_m
 
 /*************************************************************/
 /**
+ * @brief Fits again the offset between the FRET halves (fret_mx, fret_bx,
+ *        fret_my, fret_by) from the cells that match: for each match, the
+ *        vector from the centre of the lower cell to the centre of the upper
+ *        one, fitted as a straight line of the x of the lower cell.
+ *
+ * Keeps the offset it had when a matched cell has two pixels or fewer, or
+ * there are three matches or fewer. Until 1.6.0 this was part of find_cells(),
+ * where those cases jumped past it with goto skip_new_offset_function.
+ *
+ * @param parameters The parameters (I_over_U_for_match).
+ * @param images     The arrays of the images (best_match_in_upper_half()).
+ * @param map        The overlap map (best_match_in_upper_half()).
+ * @param cells      The cells found in both halves.
+ * @ingroup segmentation
+ */
+static void fit_fret_offset(const struct parameters *parameters,const struct images *images,struct overlap_map *map,const struct found_cells *cells){
+  int i,k;
+  int recalc_fret_offsets_loop;
+  float I_over_U_max;
+  float tmp1,tmp2;
+  float tmp_x,tmp_y,tmp;
+  float sum1_xy,sum_xx,sum_x,sum1_y,sum_n;
+  float sum2_xy,sum2_y;
+  struct point *p;
+
+
+  for(recalc_fret_offsets_loop=0;recalc_fret_offsets_loop<1;
+	recalc_fret_offsets_loop++){
+    //First find all the matches and then use those to re-define
+    //fret_bx,fret_mx, etc. The do it again.
+    //(added 10/22/03)
+    sum1_xy=0.0;sum_xx=0.0;sum_x=0.0;sum1_y=0.0;sum_n=0.0;
+    sum2_xy=0.0;sum2_y=0.0;
+    //Loop over all found lower cells
+    for(i=0;i<cells->n_before_fret_copy;i++){
+	k=best_match_in_upper_half(images,map,cells,i,&I_over_U_max);
+	if(I_over_U_max>=parameters->I_over_U_for_match){ //Found a match
+	  //Make dx and dy from the means of the two cells.
+	  //(Unfortunately haven't calculated that yet, so waste time
+	  //calculating again here)
+	  tmp1=0.0;
+	  tmp2=0.0;
+	  tmp_x=0.0;
+	  tmp_y=0.0;
+	  tmp=0.0;
+	  for(p=cells->interior[i];p!=NULL;p=(p->next)){
+	    tmp1+=((float)(p->i));
+	    tmp2+=((float)(p->j));
+	    tmp+=1.0;
+	  }
+	  if (tmp<=2.0){
+	    return;  //Was a goto to the end of this block
+	  }
+	  tmp1/=tmp;
+	  tmp2/=tmp;
+	  tmp=0.0;
+	  for(p=cells->interior[k];p!=NULL;p=(p->next)){
+	    tmp_x+=((float)(p->i));
+	    tmp_y+=((float)(p->j));
+	    tmp+=1.0;
+	  }
+	  if (tmp<=2.0){
+	    return;  //Was a goto to the end of this block
+	  }
+	  tmp_x/=tmp;
+	  tmp_y/=tmp;
+
+	  //Accumulate dx,dy statistics to calculate new slope
+	  //and intercept from these.
+	  tmp_x-=tmp1;
+	  tmp_y-=tmp2; //Vector from lower to upper region
+	  //For fitting del(x)=mx+b and del(y)=mx+b
+	  sum1_xy+=(tmp_x*tmp1);
+	  sum1_y+=(tmp_x);
+	  sum2_xy+=(tmp_y*tmp1);
+	  sum2_y+=(tmp_y);
+	  sum_xx+=(tmp1*tmp1);
+	  sum_x+=(tmp1);
+	  sum_n+=1.0;
+	}
+    }
+    //Now use the sum's to calculate a new linear fit to the matching
+    //found cells.
+    if (sum_n<=3.0){
+	return;  //Was a goto to the end of this block
+    }
+    sum1_xy/=sum_n;
+    sum1_y/=sum_n;
+    sum2_xy/=sum_n;
+    sum2_y/=sum_n;
+    sum_xx/=sum_n;
+    sum_x/=sum_n;
+
+    tmp=sum_xx-sum_x*sum_x;
+    if (tmp>0.0){
+	printf("----->%e %e ",fret_mx,fret_bx);
+	fret_mx=(sum1_xy-sum_x*sum1_y)/tmp;
+	fret_bx=(-sum1_xy*sum_x+sum1_y*sum_xx)/tmp;
+	printf("----->%e %e\n",fret_mx,fret_bx);
+	printf("----->%e %e ",fret_my,fret_by);
+	fret_my=(sum2_xy-sum_x*sum2_y)/tmp;
+	fret_by=(-sum2_xy*sum_x+sum2_y*sum_xx)/tmp;
+	printf("----->%e %e\n",fret_my,fret_by);
+    }
+  }
+  fflush(stdout);
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -907,17 +1017,13 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   int i,j,k;
 
-  float tmp1,tmp2;
   int ix;
   float I_over_U_max;
   //double theta,ctheta,stheta;
   //int n_norm_max;
 
   int n_p;
-  float tmp_x,tmp_y,tmp;
-  float sum1_xy,sum_xx,sum_x,sum1_y,sum_n;
-  float sum2_xy,sum2_y;
-  int recalc_fret_offsets_loop;
+  float tmp;
   struct point *p;
   struct point *ptmp;
   struct point *ptmp2;
@@ -1275,88 +1381,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     printf("Number new cells found in upper region: %i\n",
 	   cells->n_found-cells->n_before_fret_copy);
 
-    for(recalc_fret_offsets_loop=0;recalc_fret_offsets_loop<1;
-	recalc_fret_offsets_loop++){
-      //First find all the matches and then use those to re-define
-      //fret_bx,fret_mx, etc. The do it again.
-      //(added 10/22/03)
-      sum1_xy=0.0;sum_xx=0.0;sum_x=0.0;sum1_y=0.0;sum_n=0.0;
-      sum2_xy=0.0;sum2_y=0.0;
-      //Loop over all found lower cells
-      for(i=0;i<cells->n_before_fret_copy;i++){
-	k=best_match_in_upper_half(images,map,cells,i,&I_over_U_max);
-	if(I_over_U_max>=parameters->I_over_U_for_match){ //Found a match
-	  //Make dx and dy from the means of the two cells.
-	  //(Unfortunately haven't calculated that yet, so waste time
-	  //calculating again here)
-	  tmp1=0.0;
-	  tmp2=0.0;
-	  tmp_x=0.0;
-	  tmp_y=0.0;
-	  tmp=0.0;
-	  for(p=cells->interior[i];p!=NULL;p=(p->next)){
-	    tmp1+=((float)(p->i));
-	    tmp2+=((float)(p->j));
-	    tmp+=1.0;
-	  }
-	  if (tmp<=2.0){
-	    goto skip_new_offset_function;
-	  }
-	  tmp1/=tmp;
-	  tmp2/=tmp;
-	  tmp=0.0;
-	  for(p=cells->interior[k];p!=NULL;p=(p->next)){
-	    tmp_x+=((float)(p->i));
-	    tmp_y+=((float)(p->j));
-	    tmp+=1.0;
-	  }
-	  if (tmp<=2.0){
-	    goto skip_new_offset_function;
-	  }
-	  tmp_x/=tmp;
-	  tmp_y/=tmp;
-
-	  //Accumulate dx,dy statistics to calculate new slope
-	  //and intercept from these.
-	  tmp_x-=tmp1;
-	  tmp_y-=tmp2; //Vector from lower to upper region
-	  //For fitting del(x)=mx+b and del(y)=mx+b
-	  sum1_xy+=(tmp_x*tmp1);
-	  sum1_y+=(tmp_x);
-	  sum2_xy+=(tmp_y*tmp1);
-	  sum2_y+=(tmp_y);
-	  sum_xx+=(tmp1*tmp1);
-	  sum_x+=(tmp1);
-	  sum_n+=1.0;
-	}
-      }
-      //Now use the sum's to calculate a new linear fit to the matching
-      //found cells.
-      if (sum_n<=3.0){
-	goto skip_new_offset_function;
-      }
-      sum1_xy/=sum_n;
-      sum1_y/=sum_n;
-      sum2_xy/=sum_n;
-      sum2_y/=sum_n;
-      sum_xx/=sum_n;
-      sum_x/=sum_n;
-
-      tmp=sum_xx-sum_x*sum_x;
-      if (tmp>0.0){
-	printf("----->%e %e ",fret_mx,fret_bx);
-	fret_mx=(sum1_xy-sum_x*sum1_y)/tmp;
-	fret_bx=(-sum1_xy*sum_x+sum1_y*sum_xx)/tmp;
-	printf("----->%e %e\n",fret_mx,fret_bx);
-	printf("----->%e %e ",fret_my,fret_by);
-	fret_my=(sum2_xy-sum_x*sum2_y)/tmp;
-	fret_by=(-sum2_xy*sum_x+sum2_y*sum_xx)/tmp;
-	printf("----->%e %e\n",fret_my,fret_by);
-      }
-    }
-    fflush(stdout);
-
-    skip_new_offset_function:
+    fit_fret_offset(parameters,images,map,cells);
 
 
 
