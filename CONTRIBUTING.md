@@ -38,7 +38,10 @@ Every release:
    the authors in both files if they changed.
 3. Keeps `docs/behavior.md` in step: fixed bugs lose their `xfail` mark and say in which
    version they were fixed.
-4. Is merged with the CI green on Linux, macOS and Windows.
+4. Is merged with the CI green on Linux, macOS and Windows. macOS does not run on pull
+   requests, only after each merge to `main` and by hand (*Run workflow*): check that its
+   last run on `main` is green, and run it by hand on a pull request that touches the
+   `Makefile`, the reading or writing of TIFF files, or numeric types.
 5. Is tagged on `main` and published as a GitHub release, with the notes from the
    changelog:
 
