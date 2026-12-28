@@ -490,6 +490,71 @@ static void remove_zero_border(const struct images *images,struct contiguous_sea
 
 /*************************************************************/
 /**
+ * @brief Sorts the background regions of a bright field: the large ones (more
+ *        than max_size pixels) are removed from the image, and the small ones
+ *        become inside of cells (cell_in), since inside cells has some noise.
+ *
+ * For bright field, confocal transmission and FRET images. Until 1.6.0 this
+ * was part of find_cells().
+ *
+ * @param images   The arrays of the images: changes d[].
+ * @param csearch  The contiguous search of find_cells().
+ * @param max_size The largest background region that becomes cell_in.
+ * @ingroup segmentation
+ */
+static void remove_background_regions(const struct images *images,struct contiguous_search *csearch,int max_size){
+  int i,k;
+  int list_cur;
+  int n_contiguous;
+  int *clist_x;
+  int *clist_y;
+
+
+  //Change background groups that are too small to cell_in
+
+  (csearch->p)=NULL; //Use entire array
+  (csearch->cut_behavior)=equal_to_labels;
+  (csearch->label_array)=images->d;
+  (csearch->label_value)=cell_out;
+  do_contiguous_search(csearch);
+  (clist_x)=(csearch->list_found_x);
+  (clist_y)=(csearch->list_found_y);
+  for(i=0;i<(csearch->n_lists_found);i++){
+    n_contiguous=(csearch->npoints_in_list)[i];
+    list_cur=(csearch->list_start)[i];
+    if(n_contiguous>max_size){ //These guys are solidly background, so
+	                               //remove them from image
+	    //First check if they're so big that we should average their
+	    //fluorescence level to get the background.
+	    //if (n_contiguous>n_pixels_for_background){ //Save for below
+	    //  free(pixels_for_background_x);
+	    //  free(pixels_for_background_y);
+	    //  pixels_for_background_x=(unsigned short int *)
+	    //    malloc(n_contiguous*sizeof(unsigned short int));
+	    //  pixels_for_background_y=(unsigned short int *)
+	    //    malloc(n_contiguous*sizeof(unsigned short int));
+	    //  n_pixels_for_background=0;
+	    //  for(k=list_cur;k<(list_cur+n_contiguous);k++){
+	    //    pixels_for_background_x[n_pixels_for_background]=clist_x[k];
+	    //    pixels_for_background_y[n_pixels_for_background]=clist_y[k];
+	    //    n_pixels_for_background++;
+	    //  }
+      //}
+	      //Now remove these pixels
+	      for(k=list_cur;k<(list_cur+n_contiguous);k++){
+	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
+	      }
+    }else{ //Otherwise set them to cell_in to correct interior of
+	           //cells for background
+      for(k=list_cur;k<(list_cur+n_contiguous);k++){
+	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=cell_in;
+      }
+    }
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -785,47 +850,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   if ((parameters->image_type==bright_field)||(parameters->image_type==confocal_transmission)
                                 ||(cells->have_fret_image==1)){
-    //Change background groups that are too small to cell_in
-
-    (csearch->p)=NULL; //Use entire array
-    (csearch->cut_behavior)=equal_to_labels;
-    (csearch->label_array)=images->d;
-    (csearch->label_value)=cell_out;
-    do_contiguous_search(csearch);
-    (clist_x)=(csearch->list_found_x);
-    (clist_y)=(csearch->list_found_y);
-    for(i=0;i<(csearch->n_lists_found);i++){
-      n_contiguous=(csearch->npoints_in_list)[i];
-      list_cur=(csearch->list_start)[i];
-      if(n_contiguous>max_size){ //These guys are solidly background, so
-	                               //remove them from image
-	    //First check if they're so big that we should average their
-	    //fluorescence level to get the background.
-	    //if (n_contiguous>n_pixels_for_background){ //Save for below
-	    //  free(pixels_for_background_x);
-	    //  free(pixels_for_background_y);
-	    //  pixels_for_background_x=(unsigned short int *)
-	    //    malloc(n_contiguous*sizeof(unsigned short int));
-	    //  pixels_for_background_y=(unsigned short int *)
-	    //    malloc(n_contiguous*sizeof(unsigned short int));
-	    //  n_pixels_for_background=0;
-	    //  for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	    //    pixels_for_background_x[n_pixels_for_background]=clist_x[k];
-	    //    pixels_for_background_y[n_pixels_for_background]=clist_y[k];
-	    //    n_pixels_for_background++;
-	    //  }
-        //}
-	      //Now remove these pixels
-	      for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
-	      }
-      }else{ //Otherwise set them to cell_in to correct interior of
-	           //cells for background
-        for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	        images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=cell_in;
-        }
-      }
-    }
+    remove_background_regions(images,csearch,max_size);
   }
 
   //Change cell_border groups that are too small to cell_in
