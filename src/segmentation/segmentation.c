@@ -801,6 +801,72 @@ static void copy_cells_to_other_half(const struct parameters *parameters,const s
 
 /*************************************************************/
 /**
+ * @brief Finds the cell of the upper FRET half that best matches the lower
+ *        cell i: marks cell i, shifted by the offset between the halves
+ *        (fret_bx, fret_mx, fret_by, fret_my), in the overlap map, and keeps
+ *        the upper cell with the largest intersection over union.
+ *
+ * The fit of the offset and the matching of the halves used two copies of
+ * this search until 1.6.0.
+ *
+ * @param images         The arrays of the images (their size).
+ * @param map            The overlap map; cell i is marked in it.
+ * @param cells          The cells found; the upper ones start at
+ *                       n_before_fret_copy+i.
+ * @param i              The lower cell.
+ * @param best_I_over_U  Where the largest intersection over union is stored
+ *                       (-9999 if there is no upper cell to compare).
+ * @return The upper cell of that largest intersection over union, or -1.
+ * @ingroup segmentation
+ */
+static int best_match_in_upper_half(const struct images *images,struct overlap_map *map,const struct found_cells *cells,int i,float *best_I_over_U){
+  int j,k,u;
+  int ix,iy;
+  int isection,uon;
+  int fret_offx,fret_offy;
+  float tmp;
+  float I_over_U,I_over_U_max;
+  struct point *p;
+
+
+  //Fill the overlap array in its upper region with cell data from
+  //the lower region so can check for lower/upper overlaps.
+  update_overlap_value(map);
+  for(p=cells->interior[i];p!=NULL;p=(p->next)){
+    tmp=((float)(p->i));
+    fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
+    fret_offy=((int)(fret_by+fret_my*tmp+0.5));
+    ix=(p->i)+fret_offx; //Note it may not be in image!
+    iy=(p->j)+fret_offy;
+    if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+      u=(iy*images->xmax+ix);
+      map->over[u]=map->overlap_value;
+    }
+  }
+  //Now find best overlap of all the higher cells (note above we can't
+  //just do overlap(interior[j],0,joffset) since the offset from
+  //bottom to the top isn't just a constant.
+  k=-1;
+  I_over_U_max=-9999.0;
+  for(j=(cells->n_before_fret_copy+i);j<cells->n_found;j++){
+    isection=overlap(map,cells->interior[j],0,0);//Compare jth with ith point
+    uon=cells->n_points[i]+cells->n_points[j]-isection; //union of points
+    if (uon>0){ //just in case
+      I_over_U=((float)isection)/((float)uon);
+    }else{
+      I_over_U=1.0;
+    }
+    if (I_over_U>I_over_U_max){
+      I_over_U_max=I_over_U;
+      k=j;
+    }
+  }
+  *best_I_over_U=I_over_U_max;
+  return k;
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -842,9 +908,8 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   int i,j,k;
 
   float tmp1,tmp2;
-  int ix,iy;
-  int isection,uon;
-  float I_over_U,I_over_U_max;
+  int ix;
+  float I_over_U_max;
   //double theta,ctheta,stheta;
   //int n_norm_max;
 
@@ -873,7 +938,6 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   int list_cur=0;
 
   //For connection between bottom and top of split images
-  int fret_offx,fret_offy;
 
   static int first=1;
 
@@ -1220,38 +1284,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
       sum2_xy=0.0;sum2_y=0.0;
       //Loop over all found lower cells
       for(i=0;i<cells->n_before_fret_copy;i++){
-	//Fill the overlap array in its upper region with cell data from
-	//the lower region so can check for lower/upper overlaps.
-	update_overlap_value(map);
-	for(p=cells->interior[i];p!=NULL;p=(p->next)){
-	  tmp=((float)(p->i));
-	  fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
-	  fret_offy=((int)(fret_by+fret_my*tmp+0.5));
-	  ix=(p->i)+fret_offx; //Note it may not be in image!
-	  iy=(p->j)+fret_offy;
-	  if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
-	    u=(iy*images->xmax+ix);
-	    map->over[u]=map->overlap_value;
-	  }
-	}
-	//Now find best overlap of all the higher cells (note above we can't
-	//just do overlap(interior[j],0,joffset) since the offset from
-	//bottom to the top isn't just a constant.
-	k=-1;
-	I_over_U_max=-9999.0;
-	for(j=(cells->n_before_fret_copy+i);j<cells->n_found;j++){
-	  isection=overlap(map,cells->interior[j],0,0);//Compare jth with ith point
-	  uon=cells->n_points[i]+cells->n_points[j]-isection; //union of points
-	  if (uon>0){ //just in case
-	    I_over_U=((float)isection)/((float)uon);
-	  }else{
-	    I_over_U=1.0;
-	  }
-	  if (I_over_U>I_over_U_max){
-	    I_over_U_max=I_over_U;
-	    k=j;
-	  }
-	}
+	k=best_match_in_upper_half(images,map,cells,i,&I_over_U_max);
 	if(I_over_U_max>=parameters->I_over_U_for_match){ //Found a match
 	  //Make dx and dy from the means of the two cells.
 	  //(Unfortunately haven't calculated that yet, so waste time
@@ -1329,38 +1362,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
     //Loop over all found lower cells
     for(i=0;i<cells->n_before_fret_copy;i++){
-      //Fill the overlap array in its upper region with cell data from
-      //the lower region so can check for lower/upper overlaps.
-      update_overlap_value(map);
-      for(p=cells->interior[i];p!=NULL;p=(p->next)){
-	tmp=((float)(p->i));
-	fret_offx=((int)(fret_bx+fret_mx*tmp+0.5));
-	fret_offy=((int)(fret_by+fret_my*tmp+0.5));
-	ix=(p->i)+fret_offx; //Note it may not be in image!
-	iy=(p->j)+fret_offy;
-	if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
-	  u=(iy*images->xmax+ix);
-	  map->over[u]=map->overlap_value;
-	}
-      }
-      //Now find best overlap of all the higher cells (note above we can't
-      //just do overlap(interior[j],0,joffset) since the offset from
-      //bottom to the top isn't just a constant.
-      k=-1;
-      I_over_U_max=-9999.0;
-      for(j=(cells->n_before_fret_copy+i);j<cells->n_found;j++){
-	isection=overlap(map,cells->interior[j],0,0);//Compare jth with ith point
-	uon=cells->n_points[i]+cells->n_points[j]-isection; //union of points
-	if (uon>0){ //just in case
-	  I_over_U=((float)isection)/((float)uon);
-	}else{
-	  I_over_U=1.0;
-	}
-	if (I_over_U>I_over_U_max){
-	  I_over_U_max=I_over_U;
-	  k=j;
-	}
-      }
+      k=best_match_in_upper_half(images,map,cells,i,&I_over_U_max);
       if (I_over_U_max<parameters->I_over_U_for_match){ //No good match
 
 	if (I_over_U_max>0.0){
