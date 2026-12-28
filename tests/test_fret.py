@@ -172,3 +172,24 @@ def test_cell_on_the_split_line_is_not_found(run, half):
     table = outputs.read_out_all(result.out_all)
     assert len(table) == 2 * n
     assert not (((table["xpos"] - 112).abs() < 8) & ((table["ypos"] - y).abs() < 8)).any()
+
+
+def test_offset_fit_is_skipped_with_three_matches(run):
+    """Characterization: the offset between the halves is fitted again from the
+    cells that match; with three matches or fewer the fit is skipped and the
+    first offset is kept. The cells and their copies are still found."""
+    top = [synth.Cell("circle", 40 + 48 * i, 112, 11.0) for i in range(3)]
+    bottom = [synth.Cell(c.kind, c.cx + SHIFT[0], c.cy + HALF + GAP + SHIFT[1], c.size) for c in top]
+    shape = (2 * HALF + GAP, HALF)
+    fl = synth.fluorescence(shape, top + bottom, background=1500, inside=3000)
+    fl[HALF:HALF + GAP, :] = 200
+    images = {"BF_t1.tif": synth.brightfield(shape, top + bottom, seed=1), "FL_t1.tif": fl}
+    result = run(images, ["BF_t1.tif"], ["FL_t1.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, fret="bf_bottom_and_top"))
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all).set_index("cellID")
+    assert sorted(table.index) == [0, 1, 2, 1000, 1001, 1002]
+    for i in range(3):
+        assert table.loc[i, "ypos"] > HALF + GAP
+        assert table.loc[i + 1000, "ypos"] < HALF
+        assert abs(table.loc[i, "xpos"] - table.loc[i + 1000, "xpos"] - SHIFT[0]) <= 1.5
