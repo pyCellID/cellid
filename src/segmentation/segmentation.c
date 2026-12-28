@@ -399,6 +399,97 @@ static void hexagonal_grid_cut(const struct images *images){
 
 /*************************************************************/
 /**
+ * @brief Removes the cells cut by a zero border of a deconvolved image: walks
+ *        rings from the edge inwards, marking the zero pixels as cell_in, and
+ *        removes every cell_in pixel connected to the corner (0,0).
+ *
+ * The border of a deconvolved image may be set to 0; without this step the
+ * "half-cells" cut by it would be found. The rings stop at the first point
+ * where their four sides are not zero. Until 1.6.0 this was part of
+ * find_cells().
+ *
+ * @param images  The arrays of the images: reads c[], changes d[].
+ * @param csearch The contiguous search of find_cells(), already set to search
+ *                d[] by labels.
+ * @ingroup segmentation
+ */
+static void remove_zero_border(const struct images *images,struct contiguous_search *csearch){
+  int i,j,k,l,u;
+  int jy; //The bottom row of a ring (B52)
+  int list_cur;
+  int n_contiguous;
+  int *clist_x;
+  int *clist_y;
+
+
+  for(k=0;(k<images->xmax)&&(k<images->ymax);k++){
+    j=images->xmax-1-k;   //The right column of the ring
+    jy=images->ymax-1-k;  //Its bottom row: rings of the image, not of a square of side xmax (B52)
+    for(i=k;(i<=j)||(i<=jy);i++){ //Proceed around border in decreasing rectangles
+	      l=0;
+	      if (i<=jy){ //Rows of the left and right columns
+	        u=(i*images->xmax+k);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
+	        u=(i*images->xmax+j);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
+	      }
+	      if (i<=j){  //Columns of the top and bottom rows
+	        u=(k*images->xmax+i);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
+	        u=(jy*images->xmax+i);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
+	      }
+	      if (l==4){ //All four are non-zero
+	        goto done_square_loop; //Stop at first zero pixel
+	      }
+    }
+  }
+
+  done_square_loop:
+
+  if (k>0) {
+    //Find all contiguous "cell_in" pixels starting in this border region.
+    (csearch->p)=point_malloc();
+    (csearch->p)->i=0;
+    (csearch->p)->j=0;
+    (csearch->p)->prev=NULL;
+    (csearch->p)->next=NULL;
+    (csearch->label_value)=cell_in;
+    (csearch->label_value)=cell_in;
+    do_contiguous_search(csearch);
+    //Remove all of found pixels since they overlap the border.
+    //printf("n,k=%i,%i\n",list_cur,n_contiguous);
+    if ((csearch->n_lists_found)>0){
+	     list_cur=(csearch->list_start)[0];
+	     n_contiguous=(csearch->npoints_in_list)[0];
+	     clist_x=(csearch->list_found_x);
+	     clist_y=(csearch->list_found_y);
+	     for(k=list_cur;k<(list_cur+n_contiguous);k++){
+	       images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
+	     }
+    }
+    point_free(csearch->p);
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -437,8 +528,7 @@ static void hexagonal_grid_cut(const struct images *images){
  */
 int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
 
-  int i,j,k,l;
-  int jy; //The bottom row of a ring of the zero-border search (B52)
+  int i,j,k;
 
   float minor_s0,major_s0,minor_s1,major_s1;
   int di_split,dj_split;
@@ -686,70 +776,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   }else if(parameters->image_type==metamorph_deconvolution){ //deconvolution case
     max_size=1000;
 
-    for(k=0;(k<images->xmax)&&(k<images->ymax);k++){
-      j=images->xmax-1-k;   //The right column of the ring
-      jy=images->ymax-1-k;  //Its bottom row: rings of the image, not of a square of side xmax (B52)
-      for(i=k;(i<=j)||(i<=jy);i++){ //Proceed around border in decreasing rectangles
-	      l=0;
-	      if (i<=jy){ //Rows of the left and right columns
-	        u=(i*images->xmax+k);
-	        if (images->c[u]<0.5){
-	          images->d[u]=cell_in;
-	        }else{
-	          l++; //count how many of the four cases failed.
-	        }
-	        u=(i*images->xmax+j);
-	        if (images->c[u]<0.5){
-	          images->d[u]=cell_in;
-	        }else{
-	          l++; //count how many of the four cases failed.
-	        }
-	      }
-	      if (i<=j){  //Columns of the top and bottom rows
-	        u=(k*images->xmax+i);
-	        if (images->c[u]<0.5){
-	          images->d[u]=cell_in;
-	        }else{
-	          l++; //count how many of the four cases failed.
-	        }
-	        u=(jy*images->xmax+i);
-	        if (images->c[u]<0.5){
-	          images->d[u]=cell_in;
-	        }else{
-	          l++; //count how many of the four cases failed.
-	        }
-	      }
-	      if (l==4){ //All four are non-zero
-	        goto done_square_loop; //Stop at first zero pixel
-	      }
-      }
-    }
-
-    done_square_loop:
-
-    if (k>0) {
-      //Find all contiguous "cell_in" pixels starting in this border region.
-      (csearch->p)=point_malloc();
-      (csearch->p)->i=0;
-      (csearch->p)->j=0;
-      (csearch->p)->prev=NULL;
-      (csearch->p)->next=NULL;
-      (csearch->label_value)=cell_in;
-      (csearch->label_value)=cell_in;
-      do_contiguous_search(csearch);
-      //Remove all of found pixels since they overlap the border.
-      //printf("n,k=%i,%i\n",list_cur,n_contiguous);
-      if ((csearch->n_lists_found)>0){
-	     list_cur=(csearch->list_start)[0];
-	     n_contiguous=(csearch->npoints_in_list)[0];
-	     clist_x=(csearch->list_found_x);
-	     clist_y=(csearch->list_found_y);
-	     for(k=list_cur;k<(list_cur+n_contiguous);k++){
-	       images->d[(clist_y[k]*images->xmax)+(clist_x[k])]=pixel_removed;
-	     }
-      }
-      point_free(csearch->p);
-    }
+    remove_zero_border(images,csearch);
 
   }else{
     max_size=100000;
