@@ -1185,199 +1185,42 @@ static void add_unmatched_upper_cells(const struct images *images,struct found_c
 
 /*************************************************************/
 /**
- * @brief Finds the cells in the current bright-field image (global array c).
+ * @brief Finds the cells in one region of the image: the whole image, or the
+ *        half of a FRET image given by fret_region_use. Calculates the cut for
+ *        the image type, classifies the pixels, removes border and background
+ *        regions, labels the regions, traces and splits their contours,
+ *        removes bad and overlapping cells. The cells are added to cells
+ *        after the n_before_fret_copy already found.
  *
- * 1. Bright field only: subtracts the illumination plane, in place
- *    (flatten_image(), C17).
- * 2. Thresholds with calculate_cut(): pixels above cut_high are cell interior,
- *    below cut_low cell border, the rest background (C10). The deconvolution
- *    type searches its threshold instead (see the user guide).
- * 3. Cleans the classes with do_contiguous_search() and hard-coded sizes:
- *    background regions over 1000 pixels are background, border regions under
- *    50 become interior, interior regions under 75 are dropped (C12).
- * 4. Traces each contour (make_boundary_list(), C20) and drops cells touching
- *    the image edge (C13).
- * 5. Splits pinched regions (max_d_over_s(); P04) and drops cells whose
- *    circularity cannot be computed (FFT_ratio() <= 0, C15).
- * 6. Fills each contour (find_interior_points()), applies
- *    min/max_pixels_per_cell to the interior (P07), removes overlaps
- *    (remove_overlaps()) and computes the shape statistics
- *    (calculate_global_stats_from_interior_and_boundary()).
+ * With "fret bf_bottom_and_top" it is called twice, for the lower and then
+ * the upper half. Until 1.6.0 this was the body of find_cells() that
+ * goto fret_loop repeated; the regions were then numbered on from those of
+ * the first pass (n_cells was not reset), and the second pass traced again,
+ * for nothing, the regions of the first (C106).
  *
- * Removed cells are replaced by the last one in the arrays, so cell numbers
- * depend on internal details (C16).
- *
- * @param parameters The parameters (read only, core/parameters.h).
- * @param max_d_over_s_cut Cut of this image (main() picks the _t0 value for
- *        the first one); a copy: hexagonal_grid sets it to 6e30 here only.
- * @param max_split_d_over_minor Cut of this image, chosen the same way.
- * @param boundary_out Receives the array of contours (linked lists of points).
- * @param interior_out Receives the array of interiors.
- * @return Number of cells found.
- *
- * @par Columns of out_all
- * num.pix: the pixels of each interior (n_points[]), the number the size
- * limits are checked against (C38).
- *
+ * @param parameters             The parameters.
+ * @param images                 The arrays of the images.
+ * @param map                    The overlap map (remove_overlaps()).
+ * @param cells                  The cells found.
+ * @param csearch                The contiguous search of find_cells(), set up
+ *                               on the images.
+ * @param max_d_over_s_cut       The cut of split_pinched_cells().
+ * @param max_split_d_over_minor The other cut of split_pinched_cells().
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
-
+static void find_cells_in_region(const struct parameters *parameters,const struct images *images,struct overlap_map *map,struct found_cells *cells,struct contiguous_search *csearch,double max_d_over_s_cut,double max_split_d_over_minor){
   int i,k;
-
-  //double theta,ctheta,stheta;
-  //int n_norm_max;
-
   int n_p;
   float tmp;
   struct point *p;
-  int n_cells=0;
-
+  int n_cells=0;  //Regions of this call (C106)
   int max_size;
-
-
-
   int smallest_white_area=75;
-
-  struct contiguous_search *csearch;
-  struct contiguous_search csearch_memory;
-  //Some arrays for contiguous searches
   int *clist_x;
   int *clist_y;
   int n_contiguous=0;
   int list_cur=0;
 
-  //For connection between bottom and top of split images
-
-  static int first=1;
-
-  //float *ftmp;
-  //float laplace[]=
-  //  {
-  //    0.0, 0.0, -1.0, 0.0, 0.0,
-  //    0.0, -1.0, -2.0, -1.0, 0.0,
-  //    -1.0, -2.0, 16.0, -2.0, -1.0,
-  //    0.0, -1.0, -2.0, -1.0, 0.0,
-  //    0.0, 0.0, -1.0, 0.0, 0.0
-  //  };
-  //int laplace_lims;
-  //int laplace_size=5;
-  //int ux,uy;
-  //int jlim;
-  //double r_dot_x,r_dot_y;
-  //double rmax,rmin;
-
-  int u;
-
-  if (first==1){
-    first=0;
-    //Do some initialiations here even though it's not
-    //strictly necessary. (Note that in C external and
-    //static variables are supposed to be initialized to
-    //0, but 1) 0 isn't necessarily NULL for pointers, although
-    //in reality it probably always is, and 2) I may want
-    //to make these boundary, interior, etc variables non-global
-    //at some point, and weird crashes might ensue.
-    for(u=0;u<max_cells;u++){
-      cells->boundary[u]=NULL;
-      cells->interior[u]=NULL;
-      cells->boundary_p1[u]=NULL;
-      cells->interior_p1[u]=NULL;
-      cells->boundary_m1[u]=NULL;
-      cells->interior_m1[u]=NULL;
-      cells->boundary_m2[u]=NULL;
-      cells->interior_m2[u]=NULL;
-      cells->boundary_m3[u]=NULL;
-      cells->interior_m3[u]=NULL;
-      cells->boundary_p5[u]=NULL;
-      cells->boundary_phalfminor[u]=NULL;
-    }
-  }
-
-  *boundary_out=NULL; //to default to
-  *interior_out=NULL;
-
-  csearch=(&csearch_memory);
-  //Define some arrays for the contiguous searching.
-  (csearch->data_array)=images->c;
-  (csearch->label_array)=images->d;
-  (csearch->xmax)=images->xmax;
-  (csearch->ymax)=images->ymax;
-
-  n_pixels_for_background=0;
-
-
-  if (parameters->image_type==bright_field){
-    flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_and_y,linear);
-  }
-  if ((parameters->image_type==fret_bf_bottom_only)||
-      (parameters->image_type==fret_bf_top_only)||
-      (parameters->image_type==fret_bf_bottom_and_top)){
-
-    cells->have_fret_image=1;
-    //x-projection only
-    flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_only,nonlinear);
-  }
-
-  //Which region of BF to use. (If we're doing bottom and top, then
-  //start with bottom.)
-  fret_region_use=lower_fret_region;
-  if (parameters->image_type==fret_bf_top_only){
-    fret_region_use=higher_fret_region;
-  }
-
-
-  if (cells->have_fret_image==1){
-
-    if(images->fret_labels==NULL){
-      printf("Haven't calculated upper and lower regions from");
-      printf("fluorescence image (while removing edge points).\n");
-      fflush(stdout);
-      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
-    }
-    //Calculate offset from bottom to top of image
-    fret_mx=0.0; //Starting values passed in
-    fret_my=0.0;
-    fret_bx=0.0;
-    fret_by=-(float)(images->ymax/2);
-    if (parameters->image_type!=fret_bf_bottom_and_top){
-      calculate_split_offset(images->fret_labels,
-			     images->fl,
-			     &fret_mx,
-			     &fret_bx,
-			     &fret_my,
-			     &fret_by,
-			     images->xmax,images->ymax);
-    }else{
-      calculate_split_offset(images->fret_labels,
-			     //c,
-			     images->fl,
-			     &fret_mx,
-			     &fret_bx,
-			     &fret_my,
-			     &fret_by,
-			     images->xmax,images->ymax);
-    }
-
-  }
-
-  cells->n_found=0;
-
-  for(i=0;i<max_cells;i++){
-    //fret_copy_type[] will be used to flag whether the cells we
-    //end up with were found in the image, or were copied from the
-    //lower or upper region to the opposite region.
-    //0==>original, 1==>a copy.
-    //Set to -999 here just to make sure that it gets set for every id.
-    //(We'll check it below, not being set is bad.)
-    cells->fret_copy_type[i]=-999;
-  }
-
-  cells->n_before_fret_copy=0;
-
-  //Set a marker for doing fret_region_use=lower_ and then higher_fret_region
-  //(Note n_found will continue to be incremented on second pass.
- fret_loop:
 
   if (cells->have_fret_image==1){
     if (fret_region_use==lower_fret_region){
@@ -1563,6 +1406,192 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   }
 
   remove_overlaps(map,cells);
+}
+
+/*************************************************************/
+/**
+ * @brief Finds the cells in the current bright-field image (global array c).
+ *
+ * 1. Bright field only: subtracts the illumination plane, in place
+ *    (flatten_image(), C17).
+ * 2. Thresholds with calculate_cut(): pixels above cut_high are cell interior,
+ *    below cut_low cell border, the rest background (C10). The deconvolution
+ *    type searches its threshold instead (see the user guide).
+ * 3. Cleans the classes with do_contiguous_search() and hard-coded sizes:
+ *    background regions over 1000 pixels are background, border regions under
+ *    50 become interior, interior regions under 75 are dropped (C12).
+ * 4. Traces each contour (make_boundary_list(), C20) and drops cells touching
+ *    the image edge (C13).
+ * 5. Splits pinched regions (max_d_over_s(); P04) and drops cells whose
+ *    circularity cannot be computed (FFT_ratio() <= 0, C15).
+ * 6. Fills each contour (find_interior_points()), applies
+ *    min/max_pixels_per_cell to the interior (P07), removes overlaps
+ *    (remove_overlaps()) and computes the shape statistics
+ *    (calculate_global_stats_from_interior_and_boundary()).
+ *
+ * Removed cells are replaced by the last one in the arrays, so cell numbers
+ * depend on internal details (C16).
+ *
+ * @param parameters The parameters (read only, core/parameters.h).
+ * @param max_d_over_s_cut Cut of this image (main() picks the _t0 value for
+ *        the first one); a copy: hexagonal_grid sets it to 6e30 here only.
+ * @param max_split_d_over_minor Cut of this image, chosen the same way.
+ * @param boundary_out Receives the array of contours (linked lists of points).
+ * @param interior_out Receives the array of interiors.
+ * @return Number of cells found.
+ *
+ * @par Columns of out_all
+ * num.pix: the pixels of each interior (n_points[]), the number the size
+ * limits are checked against (C38).
+ *
+ * @ingroup segmentation
+ */
+int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
+
+  int i;
+
+  //double theta,ctheta,stheta;
+  //int n_norm_max;
+
+
+
+
+
+
+  struct contiguous_search *csearch;
+  struct contiguous_search csearch_memory;
+
+  //For connection between bottom and top of split images
+
+  static int first=1;
+
+  //float *ftmp;
+  //float laplace[]=
+  //  {
+  //    0.0, 0.0, -1.0, 0.0, 0.0,
+  //    0.0, -1.0, -2.0, -1.0, 0.0,
+  //    -1.0, -2.0, 16.0, -2.0, -1.0,
+  //    0.0, -1.0, -2.0, -1.0, 0.0,
+  //    0.0, 0.0, -1.0, 0.0, 0.0
+  //  };
+  //int laplace_lims;
+  //int laplace_size=5;
+  //int ux,uy;
+  //int jlim;
+  //double r_dot_x,r_dot_y;
+  //double rmax,rmin;
+
+  int u;
+
+  if (first==1){
+    first=0;
+    //Do some initialiations here even though it's not
+    //strictly necessary. (Note that in C external and
+    //static variables are supposed to be initialized to
+    //0, but 1) 0 isn't necessarily NULL for pointers, although
+    //in reality it probably always is, and 2) I may want
+    //to make these boundary, interior, etc variables non-global
+    //at some point, and weird crashes might ensue.
+    for(u=0;u<max_cells;u++){
+      cells->boundary[u]=NULL;
+      cells->interior[u]=NULL;
+      cells->boundary_p1[u]=NULL;
+      cells->interior_p1[u]=NULL;
+      cells->boundary_m1[u]=NULL;
+      cells->interior_m1[u]=NULL;
+      cells->boundary_m2[u]=NULL;
+      cells->interior_m2[u]=NULL;
+      cells->boundary_m3[u]=NULL;
+      cells->interior_m3[u]=NULL;
+      cells->boundary_p5[u]=NULL;
+      cells->boundary_phalfminor[u]=NULL;
+    }
+  }
+
+  *boundary_out=NULL; //to default to
+  *interior_out=NULL;
+
+  csearch=(&csearch_memory);
+  //Define some arrays for the contiguous searching.
+  (csearch->data_array)=images->c;
+  (csearch->label_array)=images->d;
+  (csearch->xmax)=images->xmax;
+  (csearch->ymax)=images->ymax;
+
+  n_pixels_for_background=0;
+
+
+  if (parameters->image_type==bright_field){
+    flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_and_y,linear);
+  }
+  if ((parameters->image_type==fret_bf_bottom_only)||
+      (parameters->image_type==fret_bf_top_only)||
+      (parameters->image_type==fret_bf_bottom_and_top)){
+
+    cells->have_fret_image=1;
+    //x-projection only
+    flatten_image(images->c,images->xmax,images->ymax,overwrite_image,x_only,nonlinear);
+  }
+
+  //Which region of BF to use. (If we're doing bottom and top, then
+  //start with bottom.)
+  fret_region_use=lower_fret_region;
+  if (parameters->image_type==fret_bf_top_only){
+    fret_region_use=higher_fret_region;
+  }
+
+
+  if (cells->have_fret_image==1){
+
+    if(images->fret_labels==NULL){
+      printf("Haven't calculated upper and lower regions from");
+      printf("fluorescence image (while removing edge points).\n");
+      fflush(stdout);
+      exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
+    }
+    //Calculate offset from bottom to top of image
+    fret_mx=0.0; //Starting values passed in
+    fret_my=0.0;
+    fret_bx=0.0;
+    fret_by=-(float)(images->ymax/2);
+    if (parameters->image_type!=fret_bf_bottom_and_top){
+      calculate_split_offset(images->fret_labels,
+			     images->fl,
+			     &fret_mx,
+			     &fret_bx,
+			     &fret_my,
+			     &fret_by,
+			     images->xmax,images->ymax);
+    }else{
+      calculate_split_offset(images->fret_labels,
+			     //c,
+			     images->fl,
+			     &fret_mx,
+			     &fret_bx,
+			     &fret_my,
+			     &fret_by,
+			     images->xmax,images->ymax);
+    }
+
+  }
+
+  cells->n_found=0;
+
+  for(i=0;i<max_cells;i++){
+    //fret_copy_type[] will be used to flag whether the cells we
+    //end up with were found in the image, or were copied from the
+    //lower or upper region to the opposite region.
+    //0==>original, 1==>a copy.
+    //Set to -999 here just to make sure that it gets set for every id.
+    //(We'll check it below, not being set is bad.)
+    cells->fret_copy_type[i]=-999;
+  }
+
+  cells->n_before_fret_copy=0;
+
+  //Set a marker for doing fret_region_use=lower_ and then higher_fret_region
+  //(Note n_found will continue to be incremented on second pass.
+  find_cells_in_region(parameters,images,map,cells,csearch,max_d_over_s_cut,max_split_d_over_minor);  //The whole image, or the lower FRET half
 
   //Take care of FRET stuff comparing bottom and top, etc.
   if ((parameters->image_type==fret_bf_bottom_only)||
@@ -1571,12 +1600,10 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   }else if (parameters->image_type==fret_bf_bottom_and_top){
     //Continue fret split image stuff if we're searching both top and
     //bottom separately for cells
-    if (fret_region_use==lower_fret_region){
-      fret_region_use=higher_fret_region;
-      cells->n_before_fret_copy=cells->n_found; //To mark how many already found
-      printf("Number new cells found in lower region: %i\n",cells->n_found);
-      goto fret_loop;
-    }
+    fret_region_use=higher_fret_region;
+    cells->n_before_fret_copy=cells->n_found; //To mark how many already found
+    printf("Number new cells found in lower region: %i\n",cells->n_found);
+    find_cells_in_region(parameters,images,map,cells,csearch,max_d_over_s_cut,max_split_d_over_minor);  //The upper half (until 1.6.0, goto fret_loop)
     //If we're here then we've already done two passes. We re-sort the
     //cells so that the bottom and top cells match. Ie, for the cells
     //0<=i<n_before_copy, the match should be cell i+n_before_fret_copy.
