@@ -438,6 +438,7 @@ static void hexagonal_grid_cut(const struct images *images){
 int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
 
   int i,j,k,l;
+  int jy; //The bottom row of a ring of the zero-border search (B52)
 
   float minor_s0,major_s0,minor_s1,major_s1;
   int di_split,dj_split;
@@ -685,33 +686,38 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   }else if(parameters->image_type==metamorph_deconvolution){ //deconvolution case
     max_size=1000;
 
-    for(k=0;k<images->xmax;k++){
-      j=images->xmax-1-k;
-      for(i=k;i<=j;i++){ //Proceed around border in decreasing squares
+    for(k=0;(k<images->xmax)&&(k<images->ymax);k++){
+      j=images->xmax-1-k;   //The right column of the ring
+      jy=images->ymax-1-k;  //Its bottom row: rings of the image, not of a square of side xmax (B52)
+      for(i=k;(i<=j)||(i<=jy);i++){ //Proceed around border in decreasing rectangles
 	      l=0;
-	      u=(i*images->xmax+k);
-	      if (images->c[u]<0.5){
-	        images->d[u]=cell_in;
-	      }else{
-	        l++; //count how many of the four cases failed.
+	      if (i<=jy){ //Rows of the left and right columns
+	        u=(i*images->xmax+k);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
+	        u=(i*images->xmax+j);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
 	      }
-	      u=(i*images->xmax+j);
-	      if (images->c[u]<0.5){
-	        images->d[u]=cell_in;
-	      }else{
-	        l++; //count how many of the four cases failed.
-	      }
-	      u=(k*images->xmax+i);
-	      if (images->c[u]<0.5){
-	        images->d[u]=cell_in;
-	      }else{
-	        l++; //count how many of the four cases failed.
-	      }
-	      u=(j*images->xmax+i);
-	      if (images->c[u]<0.5){
-	        images->d[u]=cell_in;
-	      }else{
-	        l++; //count how many of the four cases failed.
+	      if (i<=j){  //Columns of the top and bottom rows
+	        u=(k*images->xmax+i);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
+	        u=(jy*images->xmax+i);
+	        if (images->c[u]<0.5){
+	          images->d[u]=cell_in;
+	        }else{
+	          l++; //count how many of the four cases failed.
+	        }
 	      }
 	      if (l==4){ //All four are non-zero
 	        goto done_square_loop; //Stop at first zero pixel

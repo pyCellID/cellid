@@ -85,6 +85,34 @@ def test_deconvolution_type_drops_cells_cut_by_a_zero_border(run, scene):
     assert not ((table["xpos"] < 20) & ((table["ypos"] - 56).abs() < 10)).any()
 
 
+@pytest.mark.parametrize("shape", [(320, 200), (200, 320)], ids=["taller", "wider"])
+def test_deconvolution_type_drops_cells_cut_by_the_zero_border_of_a_rectangle(run, shape):
+    """B52: the zero border is searched in rings of the image, not of a square of
+    side xmax. On a taller image the rows below that square were never walked,
+    so a cell cut by the bottom border was kept; on a wider one the search read
+    past the image (AddressSanitizer: heap-buffer-overflow)."""
+    height, width = shape
+    cells = [synth.Cell("circle", x, y, 11.0)
+             for x in range(40, width - 30, 56) for y in range(40, height - 30, 56)]
+    cut = [synth.Cell("circle", width - 8, 100, 11.0), synth.Cell("circle", 100, height - 8, 11.0)]
+    image = np.full(shape, 100.0)
+    for cell in cells + cut:
+        image[cell.mask(shape)] = 2000
+    image += np.random.default_rng(0).normal(0, 20, shape)
+    image[:10, :] = 0
+    image[-10:, :] = 0
+    image[:, :10] = 0
+    image[:, -10:] = 0
+    result = run({"SEG.tif": np.clip(image, 0, 65535).astype(np.uint16),
+                  "FL.tif": synth.flat(shape, 1000)}, ["SEG.tif"], ["FL.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, image_type="metamorph_deconvolution"),
+                 timeout=30)
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all)
+    real = [row for _, row in match_cells(table, cells, shape) if row is not None]
+    assert len(real) == len(cells) == len(table)
+
+
 def test_deconvolution_type_finds_cells_larger_than_1000_pixels(run):
     """Nine cells of about 1500 pixels: no region falls between 150 and 1000
     pixels while the cut is searched, so the cut is the one with most very
