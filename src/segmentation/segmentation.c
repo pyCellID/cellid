@@ -1108,6 +1108,83 @@ static void match_fret_halves(const struct parameters *parameters,const struct i
 
 /*************************************************************/
 /**
+ * @brief Handles the upper FRET cells left without a match after
+ *        match_fret_halves(): one under min_pixels_per_cell_hard is removed;
+ *        a larger one gets a copy in the lower half (fret_copy_type 1), which
+ *        keeps each upper cell at index i+n_before_fret_copy of its lower one.
+ *
+ * Until 1.6.0 this was part of find_cells().
+ *
+ * @param images The arrays of the images (find_interior_points()).
+ * @param cells  The cells found in both halves: changed in place
+ *               (n_before_fret_copy, n_found).
+ * @ingroup segmentation
+ */
+static void add_unmatched_upper_cells(const struct images *images,struct found_cells *cells){
+  int i,j;
+  int n_p;
+  struct point *p;
+
+
+  //We're now done the loop over matching the lower cells to the upper.
+  //For each of the lower cells we started with, we either matched it
+  //to an upper (by deleting upper and copying in some cases) or
+  //added a new upper cell. In either case, we now have that the number
+  //of upper cells is >= number of lower cells.
+  //The excess (unmatched) upper cells all show up between
+  //(n_before_fret_copy*2) and n_found since n_before_fret_copy is the
+  //number of lower cells and each of those now has a match whose index
+  //is i+n_before_fret_copy.
+  for(i=(2*cells->n_before_fret_copy);i<cells->n_found;i++){
+    //looping over unmatched upper cells
+    //Do an extra quality cut since maybe the cell
+    //wasn't found in the lower region because it's a bad cell
+    if (cells->n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
+
+	point_list_free(cells->interior[i]);
+	point_list_free(cells->boundary[i]);
+
+	//Overwrite this point (note we haven't yet looked for
+	//a match at n_found-1) with last point
+	cells->boundary[i]=cells->boundary[cells->n_found-1];
+	cells->interior[i]=cells->interior[cells->n_found-1];
+	cells->n_points[i]=cells->n_points[cells->n_found-1];
+	cells->fret_copy_type[i]=cells->fret_copy_type[cells->n_found-1];
+	i--;
+	cells->n_found--;
+    }else{ //We're going to consider current a good cell and add a copy
+	//to the lower regions
+	//First move all the upper cells up one to make space for new
+	//lower cell
+	for (j=(cells->n_found-1);j>=cells->n_before_fret_copy;j--){
+	  cells->boundary[j+1]=cells->boundary[j];
+	  cells->interior[j+1]=cells->interior[j];
+	  cells->n_points[j+1]=cells->n_points[j];
+	  cells->fret_copy_type[j+1]=cells->fret_copy_type[j];
+	}
+	i++; //Must increment since we moved all cells up one
+	//Put the new lower cell at the location n_before_fret_copy
+	j=cells->n_before_fret_copy;
+	cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],1);
+	cells->interior[j]=find_interior_points(images,cells->boundary[j]);
+	cells->fret_copy_type[i]=0; //This cell is the original
+	cells->fret_copy_type[j]=1; //This cell is a copy
+	//Number of interior points might be slightly different than
+	//n_points[i].
+	n_p=0;
+	for(p=cells->interior[j];p!=NULL;p=(p->next))n_p++;
+	cells->n_points[j]=n_p;
+	cells->n_before_fret_copy++;
+	cells->n_found++;
+	//Note that we moved all the upper cells up one index, so
+	//they should still all be correctly offset from the lower
+	//cells since we just incremented n_before_fret_copy
+    }
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -1146,7 +1223,7 @@ static void match_fret_halves(const struct parameters *parameters,const struct i
  */
 int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
 
-  int i,j,k;
+  int i,k;
 
   //double theta,ctheta,stheta;
   //int n_norm_max;
@@ -1514,61 +1591,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
     match_fret_halves(parameters,images,map,cells);
 
-    //We're now done the loop over matching the lower cells to the upper.
-    //For each of the lower cells we started with, we either matched it
-    //to an upper (by deleting upper and copying in some cases) or
-    //added a new upper cell. In either case, we now have that the number
-    //of upper cells is >= number of lower cells.
-    //The excess (unmatched) upper cells all show up between
-    //(n_before_fret_copy*2) and n_found since n_before_fret_copy is the
-    //number of lower cells and each of those now has a match whose index
-    //is i+n_before_fret_copy.
-    for(i=(2*cells->n_before_fret_copy);i<cells->n_found;i++){
-      //looping over unmatched upper cells
-      //Do an extra quality cut since maybe the cell
-      //wasn't found in the lower region because it's a bad cell
-      if (cells->n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
-
-	point_list_free(cells->interior[i]);
-	point_list_free(cells->boundary[i]);
-
-	//Overwrite this point (note we haven't yet looked for
-	//a match at n_found-1) with last point
-	cells->boundary[i]=cells->boundary[cells->n_found-1];
-	cells->interior[i]=cells->interior[cells->n_found-1];
-	cells->n_points[i]=cells->n_points[cells->n_found-1];
-	cells->fret_copy_type[i]=cells->fret_copy_type[cells->n_found-1];
-	i--;
-	cells->n_found--;
-      }else{ //We're going to consider current a good cell and add a copy
-	//to the lower regions
-	//First move all the upper cells up one to make space for new
-	//lower cell
-	for (j=(cells->n_found-1);j>=cells->n_before_fret_copy;j--){
-	  cells->boundary[j+1]=cells->boundary[j];
-	  cells->interior[j+1]=cells->interior[j];
-	  cells->n_points[j+1]=cells->n_points[j];
-	  cells->fret_copy_type[j+1]=cells->fret_copy_type[j];
-	}
-	i++; //Must increment since we moved all cells up one
-	//Put the new lower cell at the location n_before_fret_copy
-	j=cells->n_before_fret_copy;
-	cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],1);
-	cells->interior[j]=find_interior_points(images,cells->boundary[j]);
-	cells->fret_copy_type[i]=0; //This cell is the original
-	cells->fret_copy_type[j]=1; //This cell is a copy
-	//Number of interior points might be slightly different than
-	//n_points[i].
-	n_p=0;
-	for(p=cells->interior[j];p!=NULL;p=(p->next))n_p++;
-	cells->n_points[j]=n_p;
-	cells->n_before_fret_copy++;
-	cells->n_found++;
-	//Note that we moved all the upper cells up one index, so
-	//they should still all be correctly offset from the lower
-	//cells since we just incremented n_before_fret_copy
-      }
-    }
+    add_unmatched_upper_cells(images,cells);
 
   }
   printf("-----> After comparison: Total lower=%i and total upper=%i\n",
