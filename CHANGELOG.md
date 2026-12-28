@@ -133,6 +133,9 @@ stopped at the second time point and now give results (B31).
   type that sets those values; for the others it printed whatever was in memory (B39).
 - With `image_type hexagonal_grid`, the memory of the Fourier transform (16 bytes per pixel) is
   freed after each bright field; it was lost (B51).
+- With `image_type metamorph_deconvolution` and an image that is not square, the search for a
+  zero border no longer reads past the image (wider images) or skips its lower rows (taller
+  images, where a cell cut by the bottom border was kept); square images are not affected (B52).
 
 ### Added
 
