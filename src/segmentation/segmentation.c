@@ -555,6 +555,111 @@ static void remove_background_regions(const struct images *images,struct contigu
 
 /*************************************************************/
 /**
+ * @brief Traces the contour of each labelled region and keeps it as a cell,
+ *        unless the contour touches the edge of the image or, with a FRET
+ *        image, has a neighbour outside the half in use (fret_region_use).
+ *
+ * The regions are those labelled 100+i in d[]; pixel_list[i] is where the
+ * pixels of region i start in clist_x and clist_y. Until 1.6.0 this was part
+ * of find_cells().
+ *
+ * @param images     The arrays of the images (d[] and, with FRET, fret_labels).
+ * @param cells      Where the contours kept are added (boundary, n_found).
+ * @param pixel_list Where each region starts in clist_x and clist_y.
+ * @param n_cells    The number of regions.
+ * @param clist_x    The x of the pixels of the regions.
+ * @param clist_y    The y of the pixels of the regions.
+ * @ingroup segmentation
+ */
+static void trace_cell_contours(const struct images *images,struct found_cells *cells,const int *pixel_list,int n_cells,const int *clist_x,const int *clist_y){
+  int i,j,u;
+  struct point *p;
+  struct point *ptmp;
+  struct point *ptmp2;
+
+
+  //Treat each contiguous list of white cells as a potential cell.
+  //We have the start of each location in the clist_x,clist_y arrays
+  //in pixel_list[n_cells].  Now take each blob and make a border.
+  //Set work_array[] to 0 since make_boundary_list() uses it.
+  if (work_array==NULL){
+    work_array=(int *)malloc(images->xmax_ymax*sizeof(int));
+  }
+  memset(work_array,0,(images->xmax_ymax)*sizeof(int));
+
+  for(i=0;i<n_cells;i++){
+    j=pixel_list[i];
+    p=make_boundary_list(images,clist_x[j],clist_y[j],100+i);
+
+    //Remove cells that have a border point on edge of image
+    j=0;
+    for(ptmp=p;ptmp!=NULL;ptmp=ptmp->next){
+      if((ptmp->i==0)||(ptmp->i==(images->xmax-1))||(ptmp->j==0)||(ptmp->j==(images->ymax-1))){
+	      j=1;
+	      break;
+      }
+      //Do same for the split image edges
+      if(cells->have_fret_image==1){
+	      u=((ptmp->j)+1)*images->xmax+(ptmp->i);
+	      if (u>=images->xmax_ymax){
+	        j=1;
+	        break;
+	      }else{
+	        if (images->fret_labels[u]!=fret_region_use){
+	          j=1;
+	          break;
+	        }
+	      }
+	      u=((ptmp->j)-1)*images->xmax+(ptmp->i);
+	      if (u<0){
+	        j=1;
+	        break;
+	      }else{
+	        if (images->fret_labels[u]!=fret_region_use){
+	          j=1;
+	          break;
+	        }
+	      }
+	      u=(ptmp->j)*images->xmax+((ptmp->i)+1);
+	      if (u>=images->xmax_ymax){
+	        j=1;
+	        break;
+	      }else{
+	        if (images->fret_labels[u]!=fret_region_use){
+	          j=1;
+	          break;
+	        }
+	      }
+	      u=(ptmp->j)*images->xmax+((ptmp->i)-1);
+	      if (u<0){
+	        j=1;
+	        break;
+	      }else{
+	        if (images->fret_labels[u]!=fret_region_use){
+	          j=1;
+	          break;
+	        }
+	      }
+      }
+    }
+
+    if(j==0){
+      if(p!=NULL){
+	      cells->boundary[cells->n_found]=p;
+	      cells->n_found++;
+      }
+    }else{ //free points
+      for(ptmp=p;ptmp!=NULL;ptmp=ptmp2){
+	      ptmp2=ptmp->next;
+	      point_free(ptmp);
+      }
+    }
+
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -902,84 +1007,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     }
   }
 
-  //Treat each contiguous list of white cells as a potential cell.
-  //We have the start of each location in the clist_x,clist_y arrays
-  //in pixel_list[n_cells].  Now take each blob and make a border.
-  //Set work_array[] to 0 since make_boundary_list() uses it.
-  if (work_array==NULL){
-    work_array=(int *)malloc(images->xmax_ymax*sizeof(int));
-  }
-  memset(work_array,0,(images->xmax_ymax)*sizeof(int));
-
-  for(i=0;i<n_cells;i++){
-    j=pixel_list[i];
-    p=make_boundary_list(images,clist_x[j],clist_y[j],100+i);
-
-    //Remove cells that have a border point on edge of image
-    j=0;
-    for(ptmp=p;ptmp!=NULL;ptmp=ptmp->next){
-      if((ptmp->i==0)||(ptmp->i==(images->xmax-1))||(ptmp->j==0)||(ptmp->j==(images->ymax-1))){
-	      j=1;
-	      break;
-      }
-      //Do same for the split image edges
-      if(cells->have_fret_image==1){
-	      u=((ptmp->j)+1)*images->xmax+(ptmp->i);
-	      if (u>=images->xmax_ymax){
-	        j=1;
-	        break;
-	      }else{
-	        if (images->fret_labels[u]!=fret_region_use){
-	          j=1;
-	          break;
-	        }
-	      }
-	      u=((ptmp->j)-1)*images->xmax+(ptmp->i);
-	      if (u<0){
-	        j=1;
-	        break;
-	      }else{
-	        if (images->fret_labels[u]!=fret_region_use){
-	          j=1;
-	          break;
-	        }
-	      }
-	      u=(ptmp->j)*images->xmax+((ptmp->i)+1);
-	      if (u>=images->xmax_ymax){
-	        j=1;
-	        break;
-	      }else{
-	        if (images->fret_labels[u]!=fret_region_use){
-	          j=1;
-	          break;
-	        }
-	      }
-	      u=(ptmp->j)*images->xmax+((ptmp->i)-1);
-	      if (u<0){
-	        j=1;
-	        break;
-	      }else{
-	        if (images->fret_labels[u]!=fret_region_use){
-	          j=1;
-	          break;
-	        }
-	      }
-      }
-    }
-
-    if(j==0){
-      if(p!=NULL){
-	      cells->boundary[cells->n_found]=p;
-	      cells->n_found++;
-      }
-    }else{ //free points
-      for(ptmp=p;ptmp!=NULL;ptmp=ptmp2){
-	      ptmp2=ptmp->next;
-	      point_free(ptmp);
-      }
-    }
-
-  }
+  trace_cell_contours(images,cells,pixel_list,n_cells,clist_x,clist_y);
 
   //Calculate maximum of s/d where s is length along circumference
   //and d is distance between any two points.  If this is very high, it

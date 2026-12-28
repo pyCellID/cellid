@@ -155,13 +155,20 @@ def test_cell_without_a_match_in_the_other_half(run, extra, n_more):
     assert ids == set(range(n + n_more)) | {i + 1000 for i in range(n + n_more)}
 
 
-def test_cell_on_the_split_line_is_not_found(run):
+@pytest.mark.parametrize("half", ["top", "bottom"])
+def test_cell_on_the_split_line_is_not_found(run, half):
     """Characterization: a cell that touches the band between the halves is
-    dropped (its contour has a neighbour in the other region)."""
-    n, images = split_image_with(extra_top=[(112, HALF - 4)])
+    dropped (its contour has a neighbour in the other region): from above, the
+    neighbour below it; from below, the neighbour above it."""
+    if half == "top":
+        n, images = split_image_with(extra_top=[(112, HALF - 4)])
+        y = HALF - 4
+    else:
+        n, images = split_image_with(extra_bottom=[(112, 4)])
+        y = HALF + GAP + 4
     result = run(images, ["BF_t1.tif"], ["FL_t1.tif"],
                  parameters=dict(runner.DEFAULT_PARAMETERS, fret="bf_bottom_and_top"))
     assert result.returncode == 0, result.log
     table = outputs.read_out_all(result.out_all)
     assert len(table) == 2 * n
-    assert not (((table["xpos"] - 112).abs() < 8) & ((table["ypos"] - (HALF - 4)).abs() < 8)).any()
+    assert not (((table["xpos"] - 112).abs() < 8) & ((table["ypos"] - y).abs() < 8)).any()
