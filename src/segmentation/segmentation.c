@@ -660,6 +660,96 @@ static void trace_cell_contours(const struct images *images,struct found_cells *
 
 /*************************************************************/
 /**
+ * @brief Splits the cells that look pinched: when the largest ratio of the
+ *        distance between two points of a contour to the length along it
+ *        (max_d_over_s()) is above max_d_over_s_cut, the contour is cut there
+ *        into two cells, unless the cut would be long against the minor axis
+ *        of either part. Removes contours too short to measure.
+ *
+ * Until 1.6.0 this was part of find_cells().
+ *
+ * @param cells                  The cells found: their contours may be
+ *                               split, removed or added (boundary, n_found).
+ * @param max_d_over_s_cut       Above it, a cell is split.
+ * @param max_split_d_over_minor A split is undone when the cut is at least
+ *                               this long against a minor axis.
+ * @ingroup segmentation
+ */
+static void split_pinched_cells(struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor){
+  int i;
+  float tmp;
+  float minor_s0,major_s0,minor_s1,major_s1;
+  int di_split,dj_split;
+  struct point *p;
+  struct point *s0;
+  struct point *s1;
+
+
+  //Calculate maximum of s/d where s is length along circumference
+  //and d is distance between any two points.  If this is very high, it
+  //means cell is pinched and we probably should split it into two cells.
+  for(i=0;i<cells->n_found;i++){
+    tmp=max_d_over_s(cells->boundary[i],&s0,&s1);
+    if(tmp<=0.0){ //Remove the points entirely (this happens if
+      //circumference is too small)
+      point_list_free(cells->boundary[i]);
+      cells->boundary[i]=cells->boundary[cells->n_found-1]; //Put last in list here
+      cells->n_found--;
+      i--; //Check this point again
+    }else if(tmp>max_d_over_s_cut){
+      //s0 and s1 point to the two points for whom d/s is maximum
+      //Split the boundary at this point and make two new cells
+      //s0 is the earlier in the list and s1 the later
+      //To make the split, first remove the NULL at the end of the list
+      //and the NULL at the beginning of the list
+      for(p=cells->boundary[i];(p->next)!=NULL;p=p->next) ;
+      p->next=cells->boundary[i]; //p is end of the list
+      cells->boundary[i]->prev=p; //boundary[i] is beginning
+
+      //Put NULL's at the end of the new lists
+      (s0->prev)->next=NULL;
+      (s1->prev)->next=NULL;
+      //And the beginnings also
+      s0->prev=NULL;
+      s1->prev=NULL;
+
+      //Pause here to check that we really want to split this cell.
+      //compare the distance between the two points we're going to
+      //split it at, with the minor axis of the two new cells.
+      r_vs_theta_from_boundary(s0);
+      statistics_from_r_vs_theta(0,&tmp,&major_s0,&minor_s0,
+				 &tmp,&tmp,&tmp);
+      r_vs_theta_from_boundary(s1);
+      statistics_from_r_vs_theta(0,&tmp,&major_s1,&minor_s1,
+				 &tmp,&tmp,&tmp);
+      di_split=((s0->i)-(s1->i));
+      dj_split=((s0->j)-(s1->j));
+      tmp=((float)sqrt((double)(di_split*di_split+dj_split*dj_split)));
+      if (
+	      ((tmp/minor_s0)<max_split_d_over_minor)&&
+	      ((tmp/minor_s1)<max_split_d_over_minor)){
+
+        //Go ahead with split
+	      cells->boundary[i]=s0; //Overwrite current position with first cell
+	      cells->boundary[cells->n_found]=s1; //Put second at the end of the list
+	      cells->n_found++;
+	      i--;                  //Repeat the check on the first cell
+      }else{
+	      //printf("Undoing split: %i (%e,%e,%e)\n",i,tmp,minor_s0,minor_s1); // mask_mod: comente esto que tiraba mensajes a lo pavote
+
+	      //Undo the mess we made above. (Recombine the two cells)
+	      for(p=s0;(p->next)!=NULL;p=(p->next)) ; //End of s0
+	      //Heal the split here
+	      (p->next)=s1;
+	      (s1->prev)=p;
+	      cells->boundary[i]=s0; //Doesn't matter where we start it
+      }
+    }
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -700,8 +790,6 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   int i,j,k;
 
-  float minor_s0,major_s0,minor_s1,major_s1;
-  int di_split,dj_split;
   float tmp1,tmp2;
   int ix,iy;
   int isection,uon;
@@ -717,8 +805,6 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   struct point *p;
   struct point *ptmp;
   struct point *ptmp2;
-  struct point *s0;
-  struct point *s1;
   int n_cells=0;
 
   int max_size;
@@ -1009,67 +1095,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   trace_cell_contours(images,cells,pixel_list,n_cells,clist_x,clist_y);
 
-  //Calculate maximum of s/d where s is length along circumference
-  //and d is distance between any two points.  If this is very high, it
-  //means cell is pinched and we probably should split it into two cells.
-  for(i=0;i<cells->n_found;i++){
-    tmp=max_d_over_s(cells->boundary[i],&s0,&s1);
-    if(tmp<=0.0){ //Remove the points entirely (this happens if
-      //circumference is too small)
-      point_list_free(cells->boundary[i]);
-      cells->boundary[i]=cells->boundary[cells->n_found-1]; //Put last in list here
-      cells->n_found--;
-      i--; //Check this point again
-    }else if(tmp>max_d_over_s_cut){
-      //s0 and s1 point to the two points for whom d/s is maximum
-      //Split the boundary at this point and make two new cells
-      //s0 is the earlier in the list and s1 the later
-      //To make the split, first remove the NULL at the end of the list
-      //and the NULL at the beginning of the list
-      for(p=cells->boundary[i];(p->next)!=NULL;p=p->next) ;
-      p->next=cells->boundary[i]; //p is end of the list
-      cells->boundary[i]->prev=p; //boundary[i] is beginning
-
-      //Put NULL's at the end of the new lists
-      (s0->prev)->next=NULL;
-      (s1->prev)->next=NULL;
-      //And the beginnings also
-      s0->prev=NULL;
-      s1->prev=NULL;
-
-      //Pause here to check that we really want to split this cell.
-      //compare the distance between the two points we're going to
-      //split it at, with the minor axis of the two new cells.
-      r_vs_theta_from_boundary(s0);
-      statistics_from_r_vs_theta(0,&tmp,&major_s0,&minor_s0,
-				 &tmp,&tmp,&tmp);
-      r_vs_theta_from_boundary(s1);
-      statistics_from_r_vs_theta(0,&tmp,&major_s1,&minor_s1,
-				 &tmp,&tmp,&tmp);
-      di_split=((s0->i)-(s1->i));
-      dj_split=((s0->j)-(s1->j));
-      tmp=((float)sqrt((double)(di_split*di_split+dj_split*dj_split)));
-      if (
-	      ((tmp/minor_s0)<max_split_d_over_minor)&&
-	      ((tmp/minor_s1)<max_split_d_over_minor)){
-
-        //Go ahead with split
-	      cells->boundary[i]=s0; //Overwrite current position with first cell
-	      cells->boundary[cells->n_found]=s1; //Put second at the end of the list
-	      cells->n_found++;
-	      i--;                  //Repeat the check on the first cell
-      }else{
-	      //printf("Undoing split: %i (%e,%e,%e)\n",i,tmp,minor_s0,minor_s1); // mask_mod: comente esto que tiraba mensajes a lo pavote
-
-	      //Undo the mess we made above. (Recombine the two cells)
-	      for(p=s0;(p->next)!=NULL;p=(p->next)) ; //End of s0
-	      //Heal the split here
-	      (p->next)=s1;
-	      (s1->prev)=p;
-	      cells->boundary[i]=s0; //Doesn't matter where we start it
-      }
-    }
-  }
+  split_pinched_cells(cells,max_d_over_s_cut,max_split_d_over_minor);
 
   //Check for bad fft's. (Note that I calculate fft again below.
   //The reason is that when I remove the cells I have to remove all
