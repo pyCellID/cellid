@@ -122,15 +122,18 @@ def test_one_half_mode_copies_its_cells_to_the_other_half(run, half):
     assert ((area - found["a.tot"]).abs() <= 0.1 * found["a.tot"]).all()
 
 
-def split_image_with(extra_top=(), extra_bottom=(), shift_cell=None):
+def split_image_with(extra_top=(), extra_bottom=(), shift_cell=None, bottom_size=None):
     """The split image of split_images(), with extra cells in one half, or one
-    cell of the bottom half moved by shift_cell = (index, pixels in x)."""
+    cell of the bottom half moved by shift_cell = (index, pixels in x), with
+    radius bottom_size if given."""
     cells, _ = synth.grid("circle", 4, 56, seed=3)
     top = list(cells) + [synth.Cell("circle", x, y, 11.0) for x, y in extra_top]
     bottom = []
     for i, c in enumerate(cells):
-        dx = shift_cell[1] if shift_cell and i == shift_cell[0] else 0
-        bottom.append(synth.Cell(c.kind, c.cx + SHIFT[0] + dx, c.cy + HALF + GAP + SHIFT[1], c.size))
+        moved = shift_cell and i == shift_cell[0]
+        dx = shift_cell[1] if moved else 0
+        size = bottom_size if moved and bottom_size else c.size
+        bottom.append(synth.Cell(c.kind, c.cx + SHIFT[0] + dx, c.cy + HALF + GAP + SHIFT[1], size))
     bottom += [synth.Cell("circle", x, y + HALF + GAP, 11.0) for x, y in extra_bottom]
     shape = (2 * HALF + GAP, HALF)
     fl = synth.fluorescence(shape, top + bottom, background=1500, inside=3000)
@@ -142,7 +145,9 @@ def split_image_with(extra_top=(), extra_bottom=(), shift_cell=None):
     (dict(extra_top=[(112, 205)]), 1),
     (dict(extra_bottom=[(112, 205)]), 1),
     (dict(shift_cell=(5, 20)), 0),
-], ids=["only in the top half", "only in the bottom half", "moved in the bottom half"])
+    (dict(shift_cell=(5, 16), bottom_size=8.0), 0),
+], ids=["only in the top half", "only in the bottom half", "moved in the bottom half",
+        "moved and smaller in the bottom half"])
 def test_cell_without_a_match_in_the_other_half(run, extra, n_more):
     """Characterization: with "fret bf_bottom_and_top" a cell found in one half
     without a match in the other is copied to the other half, so every cell
