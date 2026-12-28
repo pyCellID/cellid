@@ -977,6 +977,137 @@ static void fit_fret_offset(const struct parameters *parameters,const struct ima
 
 /*************************************************************/
 /**
+ * @brief Matches each lower FRET cell with an upper one and puts the match at
+ *        index i+n_before_fret_copy. Without a good match: when the two cells
+ *        overlap, the smaller is replaced by a copy of the larger; when nothing
+ *        overlaps, a cell under min_pixels_per_cell_hard is removed and a
+ *        larger one gets a copy in the upper half. Copies are marked
+ *        (fret_copy_type 1), matched cells are not.
+ *
+ * Until 1.6.0 this was part of find_cells().
+ *
+ * @param parameters The parameters (I_over_U_for_match).
+ * @param images     The arrays of the images.
+ * @param map        The overlap map (best_match_in_upper_half()).
+ * @param cells      The cells found in both halves: re-arranged, copied and
+ *                   removed in place (n_before_fret_copy, n_found).
+ * @ingroup segmentation
+ */
+static void match_fret_halves(const struct parameters *parameters,const struct images *images,struct overlap_map *map,struct found_cells *cells){
+  int i,j,k,ix;
+  int n_p;
+  float I_over_U_max;
+  struct point *p;
+  struct point *ptmp;
+  struct point *ptmp2;
+
+
+  //Loop over all found lower cells
+  for(i=0;i<cells->n_before_fret_copy;i++){
+    k=best_match_in_upper_half(images,map,cells,i,&I_over_U_max);
+    if (I_over_U_max<parameters->I_over_U_for_match){ //No good match
+
+	if (I_over_U_max>0.0){
+	  //We're going to delete the smaller of the two cells, and then
+	  //copy the better one onto it with copy_cell_...()
+	  //j will be the cell we delete and then overwrite below:
+	  if (cells->n_points[i]<cells->n_points[k]){
+	    j=i;
+	  }else{
+	    j=k;
+	  }
+	  //Free the points for cell j
+	  point_list_free(cells->interior[j]);
+	  point_list_free(cells->boundary[j]);
+	}else{ //If I_over_U_max==0.0 (or is -9999.0 which can happen if
+	  //there aren't any upper cells), then we didn't find anything
+	  //at all. In this case, make a new cell for the upper region
+	  //and copy the lower onto it,
+	  //but first do an extra quality cut since maybe the cell
+	  //wasn't found in the upper region because it's a bad cell
+	  if (cells->n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
+	    point_list_free(cells->interior[i]);
+	    point_list_free(cells->boundary[i]);
+	    //Overwrite this point (note we haven't yet looked for
+	    //a match at n_before_fret_copy-1)
+	    if (i<(cells->n_before_fret_copy-1)){
+	      cells->boundary[i]=cells->boundary[cells->n_before_fret_copy-1];
+	      cells->interior[i]=cells->interior[cells->n_before_fret_copy-1];
+	      cells->n_points[i]=cells->n_points[cells->n_before_fret_copy-1];
+	      cells->fret_copy_type[i]=cells->fret_copy_type[cells->n_before_fret_copy-1];
+	    }
+	    cells->n_before_fret_copy--;
+	    //Move all the upper region points down by 1 since
+	    //they should all be offset from i by n_before_fret_copy, but
+	    //we just decremented n_before_fret_copy;
+	    for(j=cells->n_before_fret_copy;j<(cells->n_found-1);j++){
+	      cells->boundary[j]=cells->boundary[j+1];
+	      cells->interior[j]=cells->interior[j+1];
+	      cells->n_points[j]=cells->n_points[j+1];
+	      cells->fret_copy_type[j]=cells->fret_copy_type[j+1];
+	    }
+	    cells->n_found--;
+	    i--; //Must check the current value of i in loop
+	    continue; //Don't do anything more for cell number i
+	  }else{ //no match at all, but large enough to consider a cell
+	    j=cells->n_found; //Will be a new cell
+	    k=cells->n_found; //Best match to the cell for below
+	    cells->n_found++;
+	  }
+	}
+	if (j>=cells->n_before_fret_copy){
+	  //The cell copy will be from i (which is lower) to j (which
+	  //is upper)
+	  cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],0);
+	  cells->fret_copy_type[i]=0; //This cell was the original
+	  cells->fret_copy_type[j]=1; //This cell was a copy.
+	}else{
+	  //The cell copy will be from k (not i) (which is upper) to
+	  //j (which is lower)
+	  cells->boundary[j]=copy_cell_or_exit(cells->boundary[k],1);
+	  cells->fret_copy_type[k]=0; //This cell was the original
+	  cells->fret_copy_type[j]=1; //This cell was a copy.
+	}
+	cells->interior[j]=find_interior_points(images,cells->boundary[j]);
+	//Number of interior points might be slightly different than
+	//n_points[i or k].
+	n_p=0;
+	for(p=cells->interior[j];p!=NULL;p=(p->next))n_p++;
+	cells->n_points[j]=n_p;
+    }else{
+	//We have a good match between lower and upper (i and k)
+	//Mark both cells as non-copies. Below we'll re-arrange
+	//the upper-cell location so it's offset by n_before_fret_copy
+	//from the lower.
+	cells->fret_copy_type[i]=0;
+	cells->fret_copy_type[k]=0;
+    }
+
+    //End of check of if we don't have a match. If we're here then
+    //either we have a match, or we didn't have one, but made one
+    //by copying a cell and setting k appropriately.
+    //Now make it so indices are such that
+    //j=i+n_before_fret_copy (for both cases that we have a match
+    //and that we don't have a match, but that we copied the one
+    //regions's cell onto the others.
+    j=i+cells->n_before_fret_copy;
+    ptmp=cells->boundary[k];
+    ptmp2=cells->interior[k];
+    n_p=cells->n_points[k];
+    ix=cells->fret_copy_type[k];
+    cells->boundary[k]=cells->boundary[j];
+    cells->interior[k]=cells->interior[j];
+    cells->n_points[k]=cells->n_points[j];
+    cells->fret_copy_type[k]=cells->fret_copy_type[j];
+    cells->boundary[j]=ptmp;
+    cells->interior[j]=ptmp2;
+    cells->n_points[j]=n_p;
+    cells->fret_copy_type[j]=ix;
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -1017,16 +1148,12 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   int i,j,k;
 
-  int ix;
-  float I_over_U_max;
   //double theta,ctheta,stheta;
   //int n_norm_max;
 
   int n_p;
   float tmp;
   struct point *p;
-  struct point *ptmp;
-  struct point *ptmp2;
   int n_cells=0;
 
   int max_size;
@@ -1385,108 +1512,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
 
 
-    //Loop over all found lower cells
-    for(i=0;i<cells->n_before_fret_copy;i++){
-      k=best_match_in_upper_half(images,map,cells,i,&I_over_U_max);
-      if (I_over_U_max<parameters->I_over_U_for_match){ //No good match
-
-	if (I_over_U_max>0.0){
-	  //We're going to delete the smaller of the two cells, and then
-	  //copy the better one onto it with copy_cell_...()
-	  //j will be the cell we delete and then overwrite below:
-	  if (cells->n_points[i]<cells->n_points[k]){
-	    j=i;
-	  }else{
-	    j=k;
-	  }
-	  //Free the points for cell j
-	  point_list_free(cells->interior[j]);
-	  point_list_free(cells->boundary[j]);
-	}else{ //If I_over_U_max==0.0 (or is -9999.0 which can happen if
-	  //there aren't any upper cells), then we didn't find anything
-	  //at all. In this case, make a new cell for the upper region
-	  //and copy the lower onto it,
-	  //but first do an extra quality cut since maybe the cell
-	  //wasn't found in the upper region because it's a bad cell
-	  if (cells->n_points[i]<min_pixels_per_cell_hard){ //Remove the cell
-	    point_list_free(cells->interior[i]);
-	    point_list_free(cells->boundary[i]);
-	    //Overwrite this point (note we haven't yet looked for
-	    //a match at n_before_fret_copy-1)
-	    if (i<(cells->n_before_fret_copy-1)){
-	      cells->boundary[i]=cells->boundary[cells->n_before_fret_copy-1];
-	      cells->interior[i]=cells->interior[cells->n_before_fret_copy-1];
-	      cells->n_points[i]=cells->n_points[cells->n_before_fret_copy-1];
-	      cells->fret_copy_type[i]=cells->fret_copy_type[cells->n_before_fret_copy-1];
-	    }
-	    cells->n_before_fret_copy--;
-	    //Move all the upper region points down by 1 since
-	    //they should all be offset from i by n_before_fret_copy, but
-	    //we just decremented n_before_fret_copy;
-	    for(j=cells->n_before_fret_copy;j<(cells->n_found-1);j++){
-	      cells->boundary[j]=cells->boundary[j+1];
-	      cells->interior[j]=cells->interior[j+1];
-	      cells->n_points[j]=cells->n_points[j+1];
-	      cells->fret_copy_type[j]=cells->fret_copy_type[j+1];
-	    }
-	    cells->n_found--;
-	    i--; //Must check the current value of i in loop
-	    continue; //Don't do anything more for cell number i
-	  }else{ //no match at all, but large enough to consider a cell
-	    j=cells->n_found; //Will be a new cell
-	    k=cells->n_found; //Best match to the cell for below
-	    cells->n_found++;
-	  }
-	}
-	if (j>=cells->n_before_fret_copy){
-	  //The cell copy will be from i (which is lower) to j (which
-	  //is upper)
-	  cells->boundary[j]=copy_cell_or_exit(cells->boundary[i],0);
-	  cells->fret_copy_type[i]=0; //This cell was the original
-	  cells->fret_copy_type[j]=1; //This cell was a copy.
-	}else{
-	  //The cell copy will be from k (not i) (which is upper) to
-	  //j (which is lower)
-	  cells->boundary[j]=copy_cell_or_exit(cells->boundary[k],1);
-	  cells->fret_copy_type[k]=0; //This cell was the original
-	  cells->fret_copy_type[j]=1; //This cell was a copy.
-	}
-	cells->interior[j]=find_interior_points(images,cells->boundary[j]);
-	//Number of interior points might be slightly different than
-	//n_points[i or k].
-	n_p=0;
-	for(p=cells->interior[j];p!=NULL;p=(p->next))n_p++;
-	cells->n_points[j]=n_p;
-      }else{
-	//We have a good match between lower and upper (i and k)
-	//Mark both cells as non-copies. Below we'll re-arrange
-	//the upper-cell location so it's offset by n_before_fret_copy
-	//from the lower.
-	cells->fret_copy_type[i]=0;
-	cells->fret_copy_type[k]=0;
-      }
-
-      //End of check of if we don't have a match. If we're here then
-      //either we have a match, or we didn't have one, but made one
-      //by copying a cell and setting k appropriately.
-      //Now make it so indices are such that
-      //j=i+n_before_fret_copy (for both cases that we have a match
-      //and that we don't have a match, but that we copied the one
-      //regions's cell onto the others.
-      j=i+cells->n_before_fret_copy;
-      ptmp=cells->boundary[k];
-      ptmp2=cells->interior[k];
-      n_p=cells->n_points[k];
-      ix=cells->fret_copy_type[k];
-      cells->boundary[k]=cells->boundary[j];
-      cells->interior[k]=cells->interior[j];
-      cells->n_points[k]=cells->n_points[j];
-      cells->fret_copy_type[k]=cells->fret_copy_type[j];
-      cells->boundary[j]=ptmp;
-      cells->interior[j]=ptmp2;
-      cells->n_points[j]=n_p;
-      cells->fret_copy_type[j]=ix;
-    }
+    match_fret_halves(parameters,images,map,cells);
 
     //We're now done the loop over matching the lower cells to the upper.
     //For each of the lower cells we started with, we either matched it
