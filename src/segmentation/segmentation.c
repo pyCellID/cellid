@@ -750,6 +750,57 @@ static void split_pinched_cells(struct found_cells *cells,double max_d_over_s_cu
 
 /*************************************************************/
 /**
+ * @brief With "fret bf_bottom_only" or "bf_top_only", copies every cell found
+ *        in its half to the other half; the copies are marked as copies
+ *        (fret_copy_type 1).
+ *
+ * Until 1.6.0 this was part of find_cells().
+ *
+ * @param parameters The parameters (image_type).
+ * @param images     The arrays of the images (find_interior_points()).
+ * @param cells      The cells found: the copies are added after them
+ *                   (n_before_fret_copy, boundary, interior, n_points,
+ *                   fret_copy_type, n_found).
+ * @ingroup segmentation
+ */
+static void copy_cells_to_other_half(const struct parameters *parameters,const struct images *images,struct found_cells *cells){
+  int i;
+  int n_p;
+  struct point *p;
+
+
+  //Only half the image has data
+  //For this case, we simply copy all the cells we found
+  //in the bottom or top part of the image to the opposte part.
+
+  //Run over all the found boundaries and make a copy of
+  //them in the upper image, and increment n_found.
+  //Note that boundary[i] is such that the first n_before_fret_copy
+  //are for id<fret_offset, and the fret_offset+ cells are all
+  //labeled _after_ the id<fret_offset cells.
+  cells->n_before_fret_copy=cells->n_found;
+  for(i=0;i<cells->n_before_fret_copy;i++){
+    if (parameters->image_type==fret_bf_bottom_only){ //bottom to top
+	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],0);
+    }else{ //top to bottom
+	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],1);
+    }
+    cells->interior[cells->n_found]=find_interior_points(images,cells->boundary[cells->n_found]);
+    //Number of interior points might be slightly different than
+    //n_points[i].
+    n_p=0;
+    for(p=cells->interior[cells->n_found];p!=NULL;p=(p->next))n_p++;
+    cells->n_points[cells->n_found]=n_p;
+
+    cells->fret_copy_type[i]=0; //0 means not a copy
+    cells->fret_copy_type[cells->n_found]=1; //1 means is a copy
+
+    cells->n_found++; //Just made a copy
+  }
+}
+
+/*************************************************************/
+/**
  * @brief Finds the cells in the current bright-field image (global array c).
  *
  * 1. Bright field only: subtracts the illumination plane, in place
@@ -1142,34 +1193,7 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
   //Take care of FRET stuff comparing bottom and top, etc.
   if ((parameters->image_type==fret_bf_bottom_only)||
       (parameters->image_type==fret_bf_top_only)){
-    //Only half the image has data
-    //For this case, we simply copy all the cells we found
-    //in the bottom or top part of the image to the opposte part.
-
-    //Run over all the found boundaries and make a copy of
-    //them in the upper image, and increment n_found.
-    //Note that boundary[i] is such that the first n_before_fret_copy
-    //are for id<fret_offset, and the fret_offset+ cells are all
-    //labeled _after_ the id<fret_offset cells.
-    cells->n_before_fret_copy=cells->n_found;
-    for(i=0;i<cells->n_before_fret_copy;i++){
-      if (parameters->image_type==fret_bf_bottom_only){ //bottom to top
-	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],0);
-      }else{ //top to bottom
-	cells->boundary[cells->n_found]=copy_cell_or_exit(cells->boundary[i],1);
-      }
-      cells->interior[cells->n_found]=find_interior_points(images,cells->boundary[cells->n_found]);
-      //Number of interior points might be slightly different than
-      //n_points[i].
-      n_p=0;
-      for(p=cells->interior[cells->n_found];p!=NULL;p=(p->next))n_p++;
-      cells->n_points[cells->n_found]=n_p;
-
-      cells->fret_copy_type[i]=0; //0 means not a copy
-      cells->fret_copy_type[cells->n_found]=1; //1 means is a copy
-
-      cells->n_found++; //Just made a copy
-    }
+    copy_cells_to_other_half(parameters,images,cells);
   }else if (parameters->image_type==fret_bf_bottom_and_top){
     //Continue fret split image stuff if we're searching both top and
     //bottom separately for cells
