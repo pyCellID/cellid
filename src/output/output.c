@@ -468,6 +468,12 @@ int output_cells_single_file(const struct images *images,const struct found_cell
     printf("mask_mod: opening compressed TSV file and writing header\n");
     fflush(stdout);
     fpz = gzopen(mask_file_z, "wb");
+    if(fpz==NULL){  //It was not checked: the masks were lost without a message (B41)
+      printf("Couldn't open file %s\n",mask_file_z);
+      fflush(stdout);
+      fclose(fp);
+      return 0;
+    }
     gzprintf(fpz,"cellID\tt.frame\tflag\tx\ty\tpixtype\n");  // mask_mod: write mask file header
     // gzprintf(fpz, "Hello, %s!\n", "world");
     // gzclose(fpz);

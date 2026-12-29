@@ -136,6 +136,8 @@ stopped at the second time point and now give results (B31).
 - With `image_type metamorph_deconvolution` and an image that is not square, the search for a
   zero border no longer reads past the image (wider images) or skips its lower rows (taller
   images, where a cell cut by the bottom border was kept); square images are not affected (B52).
+- When the masks file of `-t` (`out_all_masks.tsv.gz`) cannot be written, Cell-ID says so and ends
+  with exit code 7; the masks were lost without a message and it ended with 0 (B41).
 
 ### Added
 
