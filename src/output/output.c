@@ -479,6 +479,139 @@ static void write_out_all_row(FILE *fp,const struct found_cells *cells,const str
   fprintf(fp,"\n");
 }
 
+/*************************************************************/
+/**
+ * @brief Writes the pixels of one cell at one time point to the masks file of
+ *        -t: its contour, drawn between consecutive points in steps of 0.01
+ *        (as add_cell_mask_data() does), with pixtype "b", and its interior,
+ *        with pixtype "i".
+ *
+ * Until 1.6.0 this was part of output_cells_single_file(). It is called only
+ * with -t; its own tests of out_mask are left for the cleanup.
+ *
+ * @param images     The arrays of the images (their size).
+ * @param fpz        The masks file, open.
+ * @param b          The cell at one time point.
+ * @param time_index The t.frame of each image.
+ * @param out_mask   1 with -t.
+ * @ingroup output
+ */
+static void write_cell_mask(const struct images *images,gzFile fpz,const struct blob *b,int *time_index,int out_mask){
+  struct point *mask_mod_p1;                             // mask_mod
+  struct point *mask_mod_p2;                             // mask_mod
+  float mask_mod_step=.01;                               // mask_mod
+  float mask_mod_mx,mask_mod_my,mask_mod_s;              // mask_mod
+  float mask_mod_x0,mask_mod_y0,mask_mod_x,mask_mod_y;   // mask_mod
+  int mask_mod_a,mask_mod_b,mask_mod_a2,mask_mod_b2;     // mask_mod
+
+
+  // mask_mod: Get the bounday and mask for this cell
+  //if(out_mask==1) printf("mask_mod: getting b->boundary and b->interior\n");
+  fflush(stdout);
+  if(out_mask==1) mask_mod_boundary=b->boundary;
+  if(out_mask==1) mask_mod_interior=b->interior;
+
+  // // mask_mod: Go to first boundary/interior pixels
+  // while(mask_mod_boundary->prev!=NULL) mask_mod_boundary=mask_mod_boundary->prev;
+  // // mask_mod: Write pixels to file
+  // // mask_mod: for reference: fprintf(fp2,"cellID \tt.frame\t xpos \t ypos\t flag\t pixtype\n");
+  // while(mask_mod_boundary->next!=NULL && out_mask==1){
+  //   fprintf(fp2, "%4i\t%4i\t", b->index,                   // cellID
+  //                              time_index[b->i_time]);     // t.frame
+  //   fprintf(fp2, "%4i\t",      b->flag);                   // flag
+  //   fprintf(fp2, "%4i\t",      mask_mod_boundary->i);      // xpos
+  //   fprintf(fp2, "%4i\t",      mask_mod_boundary->j);      // ypos
+  //   fprintf(fp2, "b\n");                                   // pixtype is "b" for "boundary"
+  //   mask_mod_boundary=mask_mod_boundary->next;
+  // }
+
+  //Loop over all boundary points until reaching the end (full circuit)
+  //if(out_mask==1) printf("mask_mod: iterating over mask_mod_boundary\n");
+  fflush(stdout);
+  if(out_mask==1){
+    for(mask_mod_p1=mask_mod_boundary; mask_mod_p1!=NULL; mask_mod_p1=mask_mod_p1->next){
+      mask_mod_p2=mask_mod_p1->next;
+      if(mask_mod_p2==NULL) mask_mod_p2=mask_mod_boundary; //So make full circuit
+      // Calculate x-shift and y-shift between current and next point
+      mask_mod_mx=(float)( (mask_mod_p2->i)-(mask_mod_p1->i) );
+      mask_mod_my=(float)( (mask_mod_p2->j)-(mask_mod_p1->j) );
+      // Get xpos and ypos of current point (integers)
+      mask_mod_a=mask_mod_p1->i;
+      mask_mod_b=mask_mod_p1->j;
+      // Convert xpos and ypos to float
+      mask_mod_x0=(float) mask_mod_a;
+      mask_mod_y0=(float) mask_mod_b;
+      //Loop from 0.01 to 1.0 in steps of 0.01 (not clear why)
+      for(mask_mod_s=mask_mod_step; mask_mod_s<=1.0; mask_mod_s+=mask_mod_step){
+        // Calculate xval and yval by summing:
+        // 1) xpos of current point
+        // 2) x-shift multiplied by current step
+        // 3) 0.5
+        mask_mod_x=mask_mod_x0 + mask_mod_mx * mask_mod_s + 0.5; //0.5 to round off (place integers in middle of bins)
+        mask_mod_y=mask_mod_y0 + mask_mod_my * mask_mod_s + 0.5;
+        //Convert to integers
+        mask_mod_a2=(int) mask_mod_x;
+        mask_mod_b2=(int) mask_mod_y;
+        // if
+        // a!=a2 or b!=b2 (xpos!=xval or ypos!=yval)
+        // AND
+        // a2 and b2 are within image boundaries
+        if(((mask_mod_a!=mask_mod_a2)||(mask_mod_b!=mask_mod_b2))
+                 && (mask_mod_a2>=0)
+                 && (mask_mod_a2<images->xmax)&&(mask_mod_b2>=0)
+                 && (mask_mod_b2<images->ymax)){
+          //New point
+          mask_mod_a=mask_mod_a2;  // x value
+          mask_mod_b=mask_mod_b2;  // y value
+          // The following used to be "d[(b*xmax+a)]=border" in "add_boundary_points_to_data"
+          if(out_mask==1){
+            // fprintf(fp2, "%4i\t%4i\t", b->index,                   // cellID
+            //                            time_index[b->i_time]);     // t.frame
+            // fprintf(fp2, "%4i\t",      b->flag);                   // flag
+            // fprintf(fp2, "%4i\t",      mask_mod_a);                // xpos
+            // fprintf(fp2, "%4i\t",      mask_mod_b);                // ypos
+            // fprintf(fp2, "b\n");                                   // pixtype is "b" for "boundary"
+
+            // Compressed output
+            gzprintf(fpz, "%4i\t%4i\t", b->index,                   // cellID
+                                        time_index[b->i_time]);     // t.frame
+            gzprintf(fpz, "%4i\t",      b->flag);                   // flag
+            gzprintf(fpz, "%4i\t",      mask_mod_a);                // xpos
+            gzprintf(fpz, "%4i\t",      mask_mod_b);                // ypos
+            gzprintf(fpz, "b\n");                                   // pixtype is "b" for "boundary"
+          }
+        }
+      }
+    }
+  }
+  // mask_mod: Go to first boundary/interior pixels
+  //if(out_mask==1) printf("mask_mod: iterating over mask_mod_interior->prev untill NULL\n");
+  fflush(stdout);
+  if(out_mask==1) while(mask_mod_interior->prev!=NULL) mask_mod_interior=mask_mod_interior->prev;
+  //if(out_mask==1) printf("mask_mod: iterating over mask_mod_interior\n");
+  fflush(stdout);
+  if(out_mask==1){
+    while(mask_mod_interior->next!=NULL){
+     // fprintf(fp2, "%4i\t%4i\t", b->index,                   // cellID
+     //                            time_index[b->i_time]);     // t.frame
+     // fprintf(fp2, "%4i\t",      b->flag);                   // flag
+     // fprintf(fp2, "%4i\t",      mask_mod_interior->i);      // xpos
+     // fprintf(fp2, "%4i\t",      mask_mod_interior->j);      // ypos
+     // fprintf(fp2, "i\n");                                   // pixtype is "b" for "interior"
+
+     // Compressed output
+     gzprintf(fpz, "%4i\t%4i\t", b->index,                   // cellID
+                                 time_index[b->i_time]);     // t.frame
+     gzprintf(fpz, "%4i\t",      b->flag);                   // flag
+     gzprintf(fpz, "%4i\t",      mask_mod_interior->i);      // xpos
+     gzprintf(fpz, "%4i\t",      mask_mod_interior->j);      // ypos
+     gzprintf(fpz, "i\n");                                   // pixtype is "b" for "interior"
+
+     mask_mod_interior=mask_mod_interior->next;
+    }
+  }
+}
+
 /**
  * @brief Writes out_all (one table with a header, for R or Python) and, with
  *        -t, the mask file out_all_masks.tsv.gz.
@@ -523,13 +656,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
   char mask_file_z[520];  // mask_mod; the -o name and "_all_masks.tsv.gz"
 
   if(out_mask==1) printf("mask_mod: defining variables for TSV output\n");
-  struct point *mask_mod_p1;                             // mask_mod
-  struct point *mask_mod_p2;                             // mask_mod
   //int mask_mod_i;                                        // mask_mod
-  float mask_mod_step=.01;                               // mask_mod
-  float mask_mod_mx,mask_mod_my,mask_mod_s;              // mask_mod
-  float mask_mod_x0,mask_mod_y0,mask_mod_x,mask_mod_y;   // mask_mod
-  int mask_mod_a,mask_mod_b,mask_mod_a2,mask_mod_b2;     // mask_mod
 
   printf("output_cells_single_file: initialization done!\n");
   fflush(stdout);
@@ -648,111 +775,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
     while(b!=NULL){
       write_out_all_row(fp,cells,background,b,time_index);
 
-      // mask_mod: Get the bounday and mask for this cell
-      //if(out_mask==1) printf("mask_mod: getting b->boundary and b->interior\n");
-      fflush(stdout);
-      if(out_mask==1) mask_mod_boundary=b->boundary;
-      if(out_mask==1) mask_mod_interior=b->interior;
-
-      // // mask_mod: Go to first boundary/interior pixels
-      // while(mask_mod_boundary->prev!=NULL) mask_mod_boundary=mask_mod_boundary->prev;
-      // // mask_mod: Write pixels to file
-      // // mask_mod: for reference: fprintf(fp2,"cellID \tt.frame\t xpos \t ypos\t flag\t pixtype\n");
-      // while(mask_mod_boundary->next!=NULL && out_mask==1){
-      //   fprintf(fp2, "%4i\t%4i\t", b->index,                   // cellID
-      //                              time_index[b->i_time]);     // t.frame
-      //   fprintf(fp2, "%4i\t",      b->flag);                   // flag
-      //   fprintf(fp2, "%4i\t",      mask_mod_boundary->i);      // xpos
-      //   fprintf(fp2, "%4i\t",      mask_mod_boundary->j);      // ypos
-      //   fprintf(fp2, "b\n");                                   // pixtype is "b" for "boundary"
-      //   mask_mod_boundary=mask_mod_boundary->next;
-      // }
-
-      //Loop over all boundary points until reaching the end (full circuit)
-      //if(out_mask==1) printf("mask_mod: iterating over mask_mod_boundary\n");
-      fflush(stdout);
-      if(out_mask==1){
-        for(mask_mod_p1=mask_mod_boundary; mask_mod_p1!=NULL; mask_mod_p1=mask_mod_p1->next){
-          mask_mod_p2=mask_mod_p1->next;
-          if(mask_mod_p2==NULL) mask_mod_p2=mask_mod_boundary; //So make full circuit
-          // Calculate x-shift and y-shift between current and next point
-          mask_mod_mx=(float)( (mask_mod_p2->i)-(mask_mod_p1->i) );
-          mask_mod_my=(float)( (mask_mod_p2->j)-(mask_mod_p1->j) );
-          // Get xpos and ypos of current point (integers)
-          mask_mod_a=mask_mod_p1->i;
-          mask_mod_b=mask_mod_p1->j;
-          // Convert xpos and ypos to float
-          mask_mod_x0=(float) mask_mod_a;
-          mask_mod_y0=(float) mask_mod_b;
-          //Loop from 0.01 to 1.0 in steps of 0.01 (not clear why)
-          for(mask_mod_s=mask_mod_step; mask_mod_s<=1.0; mask_mod_s+=mask_mod_step){
-            // Calculate xval and yval by summing:
-            // 1) xpos of current point
-            // 2) x-shift multiplied by current step
-            // 3) 0.5
-            mask_mod_x=mask_mod_x0 + mask_mod_mx * mask_mod_s + 0.5; //0.5 to round off (place integers in middle of bins)
-            mask_mod_y=mask_mod_y0 + mask_mod_my * mask_mod_s + 0.5;
-            //Convert to integers
-            mask_mod_a2=(int) mask_mod_x;
-            mask_mod_b2=(int) mask_mod_y;
-            // if
-            // a!=a2 or b!=b2 (xpos!=xval or ypos!=yval)
-            // AND
-            // a2 and b2 are within image boundaries
-            if(((mask_mod_a!=mask_mod_a2)||(mask_mod_b!=mask_mod_b2))
-            	 && (mask_mod_a2>=0)
-            	 && (mask_mod_a2<images->xmax)&&(mask_mod_b2>=0)
-            	 && (mask_mod_b2<images->ymax)){
-              //New point
-              mask_mod_a=mask_mod_a2;  // x value
-              mask_mod_b=mask_mod_b2;  // y value
-              // The following used to be "d[(b*xmax+a)]=border" in "add_boundary_points_to_data"
-              if(out_mask==1){
-                // fprintf(fp2, "%4i\t%4i\t", b->index,                   // cellID
-                //                            time_index[b->i_time]);     // t.frame
-                // fprintf(fp2, "%4i\t",      b->flag);                   // flag
-                // fprintf(fp2, "%4i\t",      mask_mod_a);                // xpos
-                // fprintf(fp2, "%4i\t",      mask_mod_b);                // ypos
-                // fprintf(fp2, "b\n");                                   // pixtype is "b" for "boundary"
-
-                // Compressed output
-                gzprintf(fpz, "%4i\t%4i\t", b->index,                   // cellID
-                                            time_index[b->i_time]);     // t.frame
-                gzprintf(fpz, "%4i\t",      b->flag);                   // flag
-                gzprintf(fpz, "%4i\t",      mask_mod_a);                // xpos
-                gzprintf(fpz, "%4i\t",      mask_mod_b);                // ypos
-                gzprintf(fpz, "b\n");                                   // pixtype is "b" for "boundary"
-              }
-            }
-          }
-        }
-      }
-      // mask_mod: Go to first boundary/interior pixels
-      //if(out_mask==1) printf("mask_mod: iterating over mask_mod_interior->prev untill NULL\n");
-      fflush(stdout);
-      if(out_mask==1) while(mask_mod_interior->prev!=NULL) mask_mod_interior=mask_mod_interior->prev;
-      //if(out_mask==1) printf("mask_mod: iterating over mask_mod_interior\n");
-      fflush(stdout);
-      if(out_mask==1){
-        while(mask_mod_interior->next!=NULL){
-         // fprintf(fp2, "%4i\t%4i\t", b->index,                   // cellID
-         //                            time_index[b->i_time]);     // t.frame
-         // fprintf(fp2, "%4i\t",      b->flag);                   // flag
-         // fprintf(fp2, "%4i\t",      mask_mod_interior->i);      // xpos
-         // fprintf(fp2, "%4i\t",      mask_mod_interior->j);      // ypos
-         // fprintf(fp2, "i\n");                                   // pixtype is "b" for "interior"
-
-         // Compressed output
-         gzprintf(fpz, "%4i\t%4i\t", b->index,                   // cellID
-                                     time_index[b->i_time]);     // t.frame
-         gzprintf(fpz, "%4i\t",      b->flag);                   // flag
-         gzprintf(fpz, "%4i\t",      mask_mod_interior->i);      // xpos
-         gzprintf(fpz, "%4i\t",      mask_mod_interior->j);      // ypos
-         gzprintf(fpz, "i\n");                                   // pixtype is "b" for "interior"
-
-         mask_mod_interior=mask_mod_interior->next;
-        }
-      }
+      if(out_mask==1) write_cell_mask(images,fpz,b,time_index,out_mask);
       //if(out_mask==1) printf("mask_mod: done with blob\n");
       fflush(stdout);
       b=b->next;
