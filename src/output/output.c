@@ -332,6 +332,153 @@ void add_cell_number_to_the_data(const struct parameters *parameters,const struc
   return;
 }
 
+/*************************************************************/
+/**
+ * @brief Writes the header of out_all in R format: the names of its columns,
+ *        in the order write_out_all_row() writes them.
+ *
+ * Until 1.6.0 this was part of output_cells_single_file().
+ *
+ * @param fp The out_all file, open.
+ * @ingroup output
+ */
+static void write_out_all_header(FILE *fp){
+
+  //Printing header to file
+  fprintf(fp,"cellID \tt.frame\t time \t xpos \t ypos \t f.tot  \t a.tot  \t");
+  fprintf(fp,"num.pix\tfft.stat \t perim  \t maj.axis \t min.axis \t f.nucl \t ");
+  fprintf(fp,"a.nucl \t flag \t rot.vol \t con.vol \t a.vacuole \t f.vacuole \t f.bg   \t ");
+
+  fprintf(fp,"f.tot.p1 \t a.tot.p1 \t f.tot.m1 \t a.tot.m1 \t f.tot.m2 \t");
+  fprintf(fp,"a.tot.m2 \t f.tot.m3 \t a.tot.m3 \t");
+
+  fprintf(fp,"xpos.nucl\typos.nucl\t ");
+  fprintf(fp,"f.nucl1 \t f.nucl.tag1 \t a.nucl1 \t f.nucl2 \t f.nucl.tag2 \t ");
+  fprintf(fp,"a.nucl2 \t f.nucl3 \t f.nucl.tag3 \t a.nucl3 \t f.nucl4 \t ");
+  fprintf(fp,"f.nucl.tag4 \t a.nucl4 \t f.nucl5 \t f.nucl.tag5 \t a.nucl5 \t ");
+  fprintf(fp,"f.nucl6 \t f.nucl.tag6 \t a.nucl6 \t ");
+
+  fprintf(fp,"f.local.bg \t a.local.bg \t a.local \t f.local2.bg \t");
+  fprintf(fp,"a.local2.bg \t a.local2 \t ");
+  fprintf(fp,"a.surf \t sphere.vol ");
+
+  fprintf(fp,"\n");
+}
+
+/*************************************************************/
+/**
+ * @brief Writes the row of out_all in R format for one cell at one time
+ *        point, in the order of the columns of write_out_all_header().
+ *
+ * Until 1.6.0 this was part of output_cells_single_file().
+ *
+ * @param fp         The out_all file, open.
+ * @param cells      The cells found (background_of_cell()).
+ * @param background The background of each time point.
+ * @param b          The cell at one time point.
+ * @param time_index The t.frame of each image.
+ * @ingroup output
+ */
+static void write_out_all_row(FILE *fp,const struct found_cells *cells,const struct time_background *background,const struct blob *b,int *time_index){
+  float back;
+
+
+  fprintf(fp,"%4i\t%4i\t%4i\t%4i\t%4i\t%10.6e\t%10.6e\t%4i\t",
+    b->index,                                    // cellID
+    time_index[b->i_time],                       // t.frame
+	      b->secs,
+	      ((int)((b->x)+0.5)),
+	      ((int)((b->y)+0.5)),
+	      b->fluor,
+	      b->a,
+	      b->n);
+  fprintf(fp,"%10.6e\t",
+	      b->fft_stat);
+  fprintf(fp,"%10.6e\t",b->circumference);
+  fprintf(fp,"%10.6e\t",b->major_axis_length1);
+  fprintf(fp,"%10.6e\t",b->minor_axis_length1);
+
+  fprintf(fp,"%10.6e\t",b->fl_nucleus3);
+  fprintf(fp,"%10.6e\t",b->area_nucleus3);
+
+  fprintf(fp,"%4i\t",b->flag);                   // flag
+  fprintf(fp,"%10.6e\t",b->vol_rotation);
+  fprintf(fp,"%10.6e\t",b->vol_cone);
+
+  fprintf(fp,"%10.6e\t",b->vacuole_area);
+  fprintf(fp,"%10.6e\t",b->vacuole_fl);
+
+  back=background_of_cell(cells,background,b);
+  fprintf(fp,"%10.6e\t",back);
+  //fprintf(fp,"\n");
+
+  //And stuff related to changing the radius of the cells
+  //(Put in new file so paw can read it all in)
+  fprintf(fp,"%10.6e\t",b->fluor_p1);
+  fprintf(fp,"%10.6e\t",b->area_p1);
+  fprintf(fp,"%10.6e\t",b->fluor_m1);
+  fprintf(fp,"%10.6e\t",b->area_m1);
+  fprintf(fp,"%10.6e\t",b->fluor_m2);
+  fprintf(fp,"%10.6e\t",b->area_m2);
+  fprintf(fp,"%10.6e\t",b->fluor_m3);
+  fprintf(fp,"%10.6e\t",b->area_m3);
+  //fprintf(fp,"\n");
+
+
+			//V1.4.5
+			fprintf(fp,"%9i\t%9i\t",
+	      b->x_nucleus,b->y_nucleus);
+  //no se si tiene sentido usar estos valores
+			fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->fl_nucleus1,b->fl_nucleus_from_search1,b->area_nucleus1);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->fl_nucleus2,b->fl_nucleus_from_search2,b->area_nucleus2);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->fl_nucleus3,b->fl_nucleus_from_search3,b->area_nucleus3);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->fl_nucleus4,b->fl_nucleus_from_search4,b->area_nucleus4);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->fl_nucleus5,b->fl_nucleus_from_search5,b->area_nucleus5);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->fl_nucleus6,b->fl_nucleus_from_search6,b->area_nucleus6);
+  //fprintf(fp,"\n");
+
+  //Local background stuff
+  //Repeat id, time, and flag in file
+  //fprintf(fp5,"% 4i % 4i % 4i",
+	    //  b->index,
+	    //  time_index[b->i_time],
+	    //  b->flag);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->back_p5,
+	      b->pixels_back_p5,
+	      b->pixels_total_p5);
+  fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
+	      b->back_phalfminor,
+	      b->pixels_back_phalfminor,
+	      b->pixels_total_phalfminor);
+  //fprintf(fp5,"\n");
+
+  //Volume calculations and v_effective calculations
+  //Repeat id, time, and flag in file
+  //fprintf(fp6,"% 4i % 4i % 4i ",
+	    //  b->index,
+	    //  time_index[b->i_time],
+	    //  b->flag);
+  fprintf(fp,"%10.6e\t%10.6e",
+	      b->surface_area,
+	      b->vol_sphere);
+  //fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t%10.6e\t%10.6e\t%10.6e\t",
+	    //  b->vol_eff_1,
+	    //  b->vol_eff_2,
+	    //  b->vol_eff_3,
+	    //  b->vol_eff_4,
+	    //  b->vol_eff_5,
+	    //  b->vol_eff_6);
+
+  fprintf(fp,"\n");
+}
+
 /**
  * @brief Writes out_all (one table with a header, for R or Python) and, with
  *        -t, the mask file out_all_masks.tsv.gz.
@@ -389,7 +536,6 @@ int output_cells_single_file(const struct images *images,const struct found_cell
 
   //char sys_cmd[500];
   int time1;
-  float back;
 
   char wa[3];
 
@@ -413,25 +559,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
     return 0;
   }
 
-  //Printing header to file
-  fprintf(fp,"cellID \tt.frame\t time \t xpos \t ypos \t f.tot  \t a.tot  \t");
-  fprintf(fp,"num.pix\tfft.stat \t perim  \t maj.axis \t min.axis \t f.nucl \t ");
-  fprintf(fp,"a.nucl \t flag \t rot.vol \t con.vol \t a.vacuole \t f.vacuole \t f.bg   \t ");
-
-  fprintf(fp,"f.tot.p1 \t a.tot.p1 \t f.tot.m1 \t a.tot.m1 \t f.tot.m2 \t");
-  fprintf(fp,"a.tot.m2 \t f.tot.m3 \t a.tot.m3 \t");
-
-  fprintf(fp,"xpos.nucl\typos.nucl\t ");
-  fprintf(fp,"f.nucl1 \t f.nucl.tag1 \t a.nucl1 \t f.nucl2 \t f.nucl.tag2 \t ");
-  fprintf(fp,"a.nucl2 \t f.nucl3 \t f.nucl.tag3 \t a.nucl3 \t f.nucl4 \t ");
-  fprintf(fp,"f.nucl.tag4 \t a.nucl4 \t f.nucl5 \t f.nucl.tag5 \t a.nucl5 \t ");
-  fprintf(fp,"f.nucl6 \t f.nucl.tag6 \t a.nucl6 \t ");
-
-  fprintf(fp,"f.local.bg \t a.local.bg \t a.local \t f.local2.bg \t");
-  fprintf(fp,"a.local2.bg \t a.local2 \t ");
-  fprintf(fp,"a.surf \t sphere.vol ");
-
-  fprintf(fp,"\n");
+  write_out_all_header(fp);
 
   // mask_mod: Put all cell boundaries into a mask file
   // if(out_mask==1){
@@ -518,100 +646,7 @@ int output_cells_single_file(const struct images *images,const struct found_cell
     }
 
     while(b!=NULL){
-      fprintf(fp,"%4i\t%4i\t%4i\t%4i\t%4i\t%10.6e\t%10.6e\t%4i\t",
-        b->index,                                    // cellID
-        time_index[b->i_time],                       // t.frame
-	      b->secs,
-	      ((int)((b->x)+0.5)),
-	      ((int)((b->y)+0.5)),
-	      b->fluor,
-	      b->a,
-	      b->n);
-      fprintf(fp,"%10.6e\t",
-	      b->fft_stat);
-      fprintf(fp,"%10.6e\t",b->circumference);
-      fprintf(fp,"%10.6e\t",b->major_axis_length1);
-      fprintf(fp,"%10.6e\t",b->minor_axis_length1);
-
-      fprintf(fp,"%10.6e\t",b->fl_nucleus3);
-      fprintf(fp,"%10.6e\t",b->area_nucleus3);
-
-      fprintf(fp,"%4i\t",b->flag);                   // flag
-      fprintf(fp,"%10.6e\t",b->vol_rotation);
-      fprintf(fp,"%10.6e\t",b->vol_cone);
-
-      fprintf(fp,"%10.6e\t",b->vacuole_area);
-      fprintf(fp,"%10.6e\t",b->vacuole_fl);
-
-      back=background_of_cell(cells,background,b);
-      fprintf(fp,"%10.6e\t",back);
-      //fprintf(fp,"\n");
-
-      //And stuff related to changing the radius of the cells
-      //(Put in new file so paw can read it all in)
-      fprintf(fp,"%10.6e\t",b->fluor_p1);
-      fprintf(fp,"%10.6e\t",b->area_p1);
-      fprintf(fp,"%10.6e\t",b->fluor_m1);
-      fprintf(fp,"%10.6e\t",b->area_m1);
-      fprintf(fp,"%10.6e\t",b->fluor_m2);
-      fprintf(fp,"%10.6e\t",b->area_m2);
-      fprintf(fp,"%10.6e\t",b->fluor_m3);
-      fprintf(fp,"%10.6e\t",b->area_m3);
-      //fprintf(fp,"\n");
-
-
-			//V1.4.5
-			fprintf(fp,"%9i\t%9i\t",
-	      b->x_nucleus,b->y_nucleus);
-      //no se si tiene sentido usar estos valores
-			fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->fl_nucleus1,b->fl_nucleus_from_search1,b->area_nucleus1);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->fl_nucleus2,b->fl_nucleus_from_search2,b->area_nucleus2);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->fl_nucleus3,b->fl_nucleus_from_search3,b->area_nucleus3);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->fl_nucleus4,b->fl_nucleus_from_search4,b->area_nucleus4);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->fl_nucleus5,b->fl_nucleus_from_search5,b->area_nucleus5);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->fl_nucleus6,b->fl_nucleus_from_search6,b->area_nucleus6);
-      //fprintf(fp,"\n");
-
-      //Local background stuff
-      //Repeat id, time, and flag in file
-      //fprintf(fp5,"% 4i % 4i % 4i",
-	    //  b->index,
-	    //  time_index[b->i_time],
-	    //  b->flag);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->back_p5,
-	      b->pixels_back_p5,
-	      b->pixels_total_p5);
-      fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t",
-	      b->back_phalfminor,
-	      b->pixels_back_phalfminor,
-	      b->pixels_total_phalfminor);
-      //fprintf(fp5,"\n");
-
-      //Volume calculations and v_effective calculations
-      //Repeat id, time, and flag in file
-      //fprintf(fp6,"% 4i % 4i % 4i ",
-	    //  b->index,
-	    //  time_index[b->i_time],
-	    //  b->flag);
-      fprintf(fp,"%10.6e\t%10.6e",
-	      b->surface_area,
-	      b->vol_sphere);
-      //fprintf(fp,"%10.6e\t%10.6e\t%10.6e\t%10.6e\t%10.6e\t%10.6e\t",
-	    //  b->vol_eff_1,
-	    //  b->vol_eff_2,
-	    //  b->vol_eff_3,
-	    //  b->vol_eff_4,
-	    //  b->vol_eff_5,
-	    //  b->vol_eff_6);
-
-      fprintf(fp,"\n");
+      write_out_all_row(fp,cells,background,b,time_index);
 
       // mask_mod: Get the bounday and mask for this cell
       //if(out_mask==1) printf("mask_mod: getting b->boundary and b->interior\n");
