@@ -22,6 +22,8 @@ workflow. They change in these cases:
 - With `do_recombination` and a mask option (`-l`, `-i`, `-m`), the `COMBINE_` image encodes
   the contours with the cellID (B48), and with more than one bright field every `COMBINE_`
   image is written (B45).
+- With a FRET split image and `third_image vacuole_label`, the third image's `.out.tif` no
+  longer draws the nucleus in the cells of one half only (B53).
 
 The other fixes turn a crash, a hang or a read of invalid memory into an exit code or a
 warning.
@@ -151,6 +153,9 @@ warning.
   images, where a cell cut by the bottom border was kept); square images are not affected (B52).
 - When the masks file of `-t` (`out_all_masks.tsv.gz`) cannot be written, Cell-ID says so and ends
   with exit code 7; the masks were lost without a message and it ended with 0 (B41).
+- With a FRET split image, the copy of each cell in the other half gets the nucleus drawn in the
+  third image's `.out.tif` in the same case as the cell itself, only with
+  `third_image nuclear_label`; with `vacuole_label` one half was drawn and the other not (B53).
 
 ### Added
 
