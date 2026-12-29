@@ -14,8 +14,6 @@
 struct overlap_map;  // geometry/geometry.h
 void load_global_arrays(struct images *, struct overlap_map *, int, float *, int *, int, int);
 
-extern int new_phase;
-
 /* Shared variables (defined in core/state.c) and the constants they need. */
 #include "core/limits.h"  // max_cells, nucleus_distribution_types, max_time
 #define fret_offset 1000

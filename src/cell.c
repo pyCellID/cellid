@@ -103,7 +103,8 @@ int seconds_per_day=86400;
 //when we calculate new fluorescence values.  We declare it here since
 //it's extern since segment.c uses it to decide whether to do the match
 //against the known cells or just to use the previous values.
-int new_phase=0;
+//Since 1.6.0 it is passed to update_list_of_found_cells() instead, and static.
+static int new_phase=0;
 
 //What measurements measures in the cells of the current image. Static, not a
 //local variable of main(): it is about 30 MB (measurements/measurements.h).
@@ -2380,7 +2381,7 @@ int main(int argc, char *argv[]){
     //are still moved here (they are reset after the outputs, below), so
     //tracking compares the moved contours and cells can lose their number.
     dt=(fluor.d_cur-times.fl_d[0])*seconds_per_day+(fluor.t_cur-times.fl_t[0]);
-    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,&tracked,i,dt,flag[i]);
+    update_list_of_found_cells(&parameters,&cell_fl,&shape,&map,&cells,&tracked,i,dt,flag[i],new_phase);
 
     //time_index[i] is the time-integer for this flag value.
     //E.g. if this is the 2nd time we've seen this flag value,

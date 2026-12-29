@@ -974,6 +974,9 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  * @param i_t  Time index of the new cells.
  * @param secs Time in seconds since the first image.
  * @param flag Channel (flag) being added.
+ * @param new_phase 1 when the bright field is new (search the offset and
+ *        match the cells); 0 for another channel of the same bright field
+ *        (reuse the matches). Until 1.6.0 a global of cell.c.
  *
  * @par Columns of out_all
  * cellID (the number taken or the new one). Every other value is copied from
@@ -983,7 +986,7 @@ float diff_fl_prev(const struct images *images,int offx, int offy){
  *
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,struct cell_history *tracked,int i_t, int secs, int flag){
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,struct cell_history *tracked,int i_t, int secs, int flag, int new_phase){
   //Go through all the known cells and compare to the currently found
   //cells.  If a current cell isn't near any of them, then start a
   //new one in the list of known cells, otherwise add the current one to
