@@ -10,8 +10,21 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
-**Results:** unchanged for valid inputs, except FRET split images over time, which
-stopped at the second time point and now give results (B31).
+**Results:** unchanged for bright-field images (`image_type brightfield`), the usual
+workflow. They change in these cases:
+
+- FRET split images over time stopped at the second time point and now give results (B31).
+- With `image_type metamorph_deconvolution`: an image that is not square, with a zero border,
+  no longer keeps a cell cut by the bottom border (taller images) and no longer reads past
+  the image (wider ones) (B52); an image where no region has the size of a cell no longer
+  takes its cut from memory never set (B50); an image without very small regions gives no
+  cells, with a warning, instead of running for ever (B47).
+- With `do_recombination` and a mask option (`-l`, `-i`, `-m`), the `COMBINE_` image encodes
+  the contours with the cellID (B48), and with more than one bright field every `COMBINE_`
+  image is written (B45).
+
+The other fixes turn a crash, a hang or a read of invalid memory into an exit code or a
+warning.
 
 ### Changed
 
