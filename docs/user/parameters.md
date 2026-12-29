@@ -616,7 +616,7 @@ half, with or without a third image (Q09): give the half explicitly.
 
 **Not verified.** On a synthetic split image, `fret bf_bottom_and_top` finds the cells in
 both halves: those of the bottom half are numbered from 0, and the same cells in the top
-half get the same number plus 1000 (C101). Over time it works since 1.5.2; until 1.5.1
+half get the same number plus 1000 (C101). Over time it works since 1.6.0; until 1.5.1
 Cell-ID stopped at the second time point (B31). `bf_top_only` and `bf_bottom_only` expect
 the other half of the bright field to be dark: they find the cells in their half, number
 them from 0, and copy them to the other half with the number plus 1000; a copy has `a.tot`

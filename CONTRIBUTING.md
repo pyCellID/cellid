@@ -29,6 +29,14 @@ golden tests unchanged. Only a major release regenerates them
 (`python -m pytest --update-golden`), and its changelog explains what changed in the results
 and why.
 
+**A fixed bug is not a change of the default outputs.** When a bug catalogued in
+`docs/behavior.md` gave a wrong output (a crash, a hang, a read of invalid memory, or a result
+the code did not mean to give), its fix may go in a patch or minor release, provided that the
+golden references pass unchanged, a test that fails with the old code pins the fix, and the
+**Results** line of the changelog lists each output that changes and in which case (as in
+1.6.0). A fix that changes results that users may rely on, agreed as such in the catalogue
+(the proposed improvements of `docs/behavior.md`, such as M13), waits for a major release.
+
 Every release:
 
 1. Updates `CHANGELOG.md`: moves *Unreleased* to the new version with its date, with its
