@@ -163,6 +163,8 @@ warning.
   merged bud, part of it freed and part joined to the mother's: the bud got rows from the
   mother's contour and from invalid memory, and under valgrind Cell-ID crashed. The merged bud
   now has no rows of its own (B49).
+- Cell-ID without arguments shows its help and ends with exit code 0; it looked for
+  `parameters.txt` and stopped with exit code 7 (B42).
 
 ### Added
 

@@ -439,6 +439,7 @@ static int parse_command_line(int argc, char *argv[], struct command_line *cl){
   }
 
   //Checking for parameters file option in command line manually
+  if(argc==1) cl->help_flag = 1;  //No arguments: the loop below does not run (B42)
   for(i=1;i<argc;i++){
     if(strstr(argv[i],"-?")!=NULL||strstr(argv[i],"--help")!=NULL||argc==1){
       cl->help_flag = 1;
