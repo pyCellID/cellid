@@ -124,7 +124,8 @@ one can get the number of another channel (B02).
 ## Masks
 
 `-t` writes the contour and interior pixels of each cell to `out_all_masks.tsv.gz` (one
-interior pixel per cell is missing, B12). In the bright-field `.out.tif`:
+interior pixel per cell is missing, B12). A bud merged into its mother (`do_recombination`)
+has no rows of its own: its pixels are in the mother's (B49). In the bright-field `.out.tif`:
 
 | Option | What the image holds |
 | --- | --- |

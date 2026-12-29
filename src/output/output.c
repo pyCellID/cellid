@@ -504,6 +504,9 @@ static void write_cell_mask(const struct images *images,gzFile fpz,const struct 
   float mask_mod_x0,mask_mod_y0,mask_mod_x,mask_mod_y;   // mask_mod
   int mask_mod_a,mask_mod_b,mask_mod_a2,mask_mod_b2;     // mask_mod
 
+  //A bud merged into its mother has no pixels of its own: they are in the
+  //mother's rows (B49).
+  if((b->boundary==NULL)||(b->interior==NULL)) return;
 
   // mask_mod: Get the bounday and mask for this cell
   //if(out_mask==1) printf("mask_mod: getting b->boundary and b->interior\n");
