@@ -257,16 +257,14 @@ def test_r_output_that_cannot_be_written_is_an_error(run, scene):
     assert "Couldn't open file out_all\n" in result.log
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B41 (docs/behavior.md): the masks file (-t) is opened without checking, "
-    "so when it cannot be written the masks are lost and Cell-ID ends with exit code 0",
-)
 def test_masks_file_that_cannot_be_written_is_an_error(run, scene):
+    """B41: the masks file of -t was opened without checking; when it could not
+    be written the masks were lost and Cell-ID ended with 0."""
     bf, fl = scene
     result = run({"BF.tif": bf, "FL.tif": fl, "out_all_masks.tsv.gz/keep": b""},
                  ["BF.tif"], ["FL.tif"], extra_args=("-t",))
     assert result.returncode == 7, result.log
+    assert "Couldn't open file out_all_masks.tsv.gz" in result.log
 
 
 @pytest.mark.xfail(
