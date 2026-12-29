@@ -6,6 +6,7 @@ band between the halves in the fluorescence image, as with a beam splitter.
 
 import numpy as np
 import pytest
+import tifffile
 
 from cellid_testing import outputs, runner, synth
 
@@ -198,3 +199,23 @@ def test_offset_fit_is_skipped_with_three_matches(run):
         assert table.loc[i, "ypos"] > HALF + GAP
         assert table.loc[i + 1000, "ypos"] < HALF
         assert abs(table.loc[i, "xpos"] - table.loc[i + 1000, "xpos"] - SHIFT[0]) <= 1.5
+
+
+@pytest.mark.parametrize("third", ["nuclear_label", "vacuole_label"])
+def test_third_image_marks_the_nucleus_alike_in_both_halves(run, split_images, third):
+    """B53: the third image's .out.tif draws the nucleus of a cell and of its copy
+    in the other half alike. Until 1.6.0 the copy was marked for every third image
+    type, while the half searched only with nuclear_label: with vacuole_label, one
+    half showed a disc in every cell and the other none."""
+    _, images = split_images
+    images = dict(images, **{"TH.tif": images["FL_t1.tif"].copy()})
+    result = run(images, ["BF_t1.tif"], ["FL_t1.tif"],
+                 parameters=dict(runner.DEFAULT_PARAMETERS, fret="bf_bottom_and_top", third_image=third),
+                 text_files={"third.txt": "TH.tif\n"}, extra_args=("-g", "third.txt"))
+    assert result.returncode == 0, result.log
+    drawn = tifffile.imread(result.workdir / "TH.tif.out.tif")
+    middle = HALF + GAP // 2
+    top, bottom = drawn[:middle], drawn[middle:]
+    # The halves hold the same cells, so they have as many pixels drawn at the
+    # brightest value (contours and nucleus marks).
+    assert (top == drawn.max()).sum() == (bottom == drawn.max()).sum()

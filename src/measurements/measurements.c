@@ -223,23 +223,26 @@ static void measure_nucleus_disc(const struct parameters *parameters,const struc
  * @brief With a FRET split image, measures the disc of one cell in the other
  *        half: the same pixels, moved by the difference between the centres
  *        of the cell and its copy, give the area and the sums of the copy.
+ *        With `third_image nuclear_label`, the first disc is marked in d[],
+ *        as in the half searched (B53).
  *
  * Until 1.6.0 this was part of internal_structure().
  *
- * @param images  The images (fluorescence, d[]).
- * @param cell_fl Where the nucleus columns of the copy are written.
- * @param shape   The centres of the cells (mean_x, mean_y).
- * @param cells   The found cells (n_before_fret_copy).
- * @param array   The image searched: the third image or the fluorescence.
- * @param i       The cell.
- * @param itype   The radius (0 to nucleus_distribution_types-1).
- * @param flag    0: cell i is in the lower half; 1: in the upper half.
- * @param list_x  The x of the disc pixels (measure_nucleus_disc()).
- * @param list_y  The y of the disc pixels.
- * @param n_list  The number of disc pixels.
+ * @param parameters The parameters (third_image_type).
+ * @param images     The images (fluorescence, d[]).
+ * @param cell_fl    Where the nucleus columns of the copy are written.
+ * @param shape      The centres of the cells (mean_x, mean_y).
+ * @param cells      The found cells (n_before_fret_copy).
+ * @param array      The image searched: the third image or the fluorescence.
+ * @param i          The cell.
+ * @param itype      The radius (0 to nucleus_distribution_types-1).
+ * @param flag       0: cell i is in the lower half; 1: in the upper half.
+ * @param list_x     The x of the disc pixels (measure_nucleus_disc()).
+ * @param list_y     The y of the disc pixels.
+ * @param n_list     The number of disc pixels.
  * @ingroup measurements
  */
-static void copy_nucleus_to_other_half(const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,float *array,int i,int itype,int flag,int *list_x,int *list_y,int n_list){
+static void copy_nucleus_to_other_half(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,float *array,int i,int itype,int flag,int *list_x,int *list_y,int n_list){
 
   int k;
   int u;
@@ -277,7 +280,7 @@ static void copy_nucleus_to_other_half(const struct images *images,struct cell_f
 				u=(iy*images->xmax)+ix;
 				sum1+=images->fl[u];
 					sum2+=array[u];
-				if (itype==0)(images->d[u]=cell_nucleus);
+				if ((array==images->third_image)&&(parameters->third_image_type==nuclear_label)&&(itype==0))(images->d[u]=cell_nucleus);  //As in the half searched (B53)
 				}
 				}
 				cell_fl->area_nucleus[icopy][itype]=((float)npoints);
@@ -413,7 +416,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
 
 				measure_nucleus_disc(parameters,images,cell_fl,cells,array,i,itype,&list_x,&list_y,&n_list);
 				if (cells->have_fret_image==1){
-				  copy_nucleus_to_other_half(images,cell_fl,shape,cells,array,i,itype,flag,list_x,list_y,n_list);
+				  copy_nucleus_to_other_half(parameters,images,cell_fl,shape,cells,array,i,itype,flag,list_x,list_y,n_list);
 				}
 
 
