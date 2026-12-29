@@ -128,8 +128,20 @@ ejercicio2:
 	    ejercicios/02_umbral/original.c -lm
 	./ejercicios/02_umbral/test_umbral
 
+# Tests with the cellid_malloc() that fails (reserva_falla.c), not reserva.c;
+# AddressSanitizer reports anything left unfreed. Then the original must crash.
+ejercicio3:
+	$(CC) -Wall -Wextra -g -fsanitize=address,undefined -o ejercicios/03_memoria/test_memoria \
+	    ejercicios/03_memoria/test_memoria.c ejercicios/03_memoria/memoria.c \
+	    ejercicios/03_memoria/original.c ejercicios/03_memoria/reserva_falla.c
+	./ejercicios/03_memoria/test_memoria
+	@if ./ejercicios/03_memoria/test_memoria original >/dev/null 2>&1; then \
+	    echo "The original did not crash"; exit 1; \
+	else echo "The original crashes, as expected"; fi
+	$(CC) -Wall -Wextra -c -o /dev/null ejercicios/03_memoria/reserva.c
+
 clean:
-	rm -f cell src/*.o src/*/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral
+	rm -f cell src/*.o src/*/*.o ejercicios/*/test_vecinos ejercicios/*/test_umbral ejercicios/*/test_memoria
 	rm -rf tests/salida tests/salida_golden docs/build docs/_build docs/_extra build-cov build-asan .pytest_cache
 
-.PHONY: test coverage sanitize bench docs site translations site-es check-unchanged check-moved format-check clean ejercicio1 ejercicio2
+.PHONY: test coverage sanitize bench docs site translations site-es check-unchanged check-moved format-check clean ejercicio1 ejercicio2 ejercicio3
