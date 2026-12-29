@@ -128,6 +128,98 @@ static void geometric_nuclear_centres(const struct found_cells *cells,int nloop_
 
 /*************************************************************/
 /**
+ * @brief Measures the nucleus of one cell with the disc of one radius: the
+ *        disc where the search image is brightest (P13, C54), its centre
+ *        (xpos.nucl, ypos.nucl, for the first radius), its area and the sums
+ *        of the fluorescence and the search image over it. With a third image
+ *        and `third_image nuclear_label`, the first disc is marked in d[].
+ *
+ * Until 1.6.0 this was part of internal_structure().
+ *
+ * @param parameters The parameters (nucleus_radii, third_image_type).
+ * @param images     The images (fluorescence, third image, d[]).
+ * @param cell_fl    Where the nucleus columns are written.
+ * @param cells      The found cells (their interiors).
+ * @param array      The image searched: the third image or the fluorescence.
+ * @param i          The cell.
+ * @param itype      The radius (0 to nucleus_distribution_types-1).
+ * @param list_x_out Where the x of the disc pixels is left (for the FRET copy).
+ * @param list_y_out Where the y of the disc pixels is left.
+ * @param n_list_out Where the number of disc pixels is left.
+ * @ingroup measurements
+ */
+static void measure_nucleus_disc(const struct parameters *parameters,const struct images *images,struct cell_fluorescence *cell_fl,const struct found_cells *cells,float *array,int i,int itype,int **list_x_out,int **list_y_out,int *n_list_out){
+  int k;
+  int u;
+  float sum1,sum2;
+  int *list_x;
+  int *list_y;
+  int n_list;
+  float nucleus_radius;
+
+
+			//V1.4.5 ussing the no Gaussian code only (see commented code below)
+				//Now loop over each interior point and maximize a disk of
+				//of fluorescence centered at that point.  Make sure the disk
+				//is entirely within the cell.
+			nucleus_radius=((float)parameters->nucleus_radii[itype]);
+
+				maximum_pixels_within_fixed_radius(array,images->xmax,images->ymax,
+						   cells->interior[i],
+						 nucleus_radius,
+						 &list_x,&list_y,&n_list,
+						 (p_nuclear_center+i));
+				//list_x[],list_y[] are a set of n_list points that start at the
+				//center of a circle of radius nucleus_radius that have the brightest
+				//per_pixel values of array[].
+				//*(p_nuclear_center) contains new value if started out NULL.
+
+				if(itype==0){
+					cell_fl->x_nucl[i]=p_nuclear_center[i]->i;
+					cell_fl->y_nucl[i]=p_nuclear_center[i]->j;
+				}
+
+				cell_fl->area_nucleus[i][itype]=((float)n_list);
+				sum1=0.0;
+				sum2=0.0;
+				for (k=0;k<n_list;k++){
+				u=(list_y[k]*images->xmax)+(list_x[k]);
+				sum1+=images->fl[u];
+				sum2+=array[u];
+				}
+				cell_fl->fl_nucleus[i][itype]=sum1; //Value from fluorescence array
+				cell_fl->fl_nucleus_from_search[i][itype]=sum2; //The value from search image
+
+				if ((array==images->third_image)&&(parameters->third_image_type==nuclear_label)&&
+			(itype==0)){
+				//Mark nuclear boundaries in d[] array
+				//printf("For cell %i: %i pixels\n",i,n_list);fflush(stdout);
+				for (k=0;k<n_list;k++){
+				u=(list_y[k]*images->xmax)+(list_x[k]);
+				images->d[u]=cell_nucleus;
+				//if (i==0){
+				//  printf("Nucleus: (x,y)=(%i,%i)\n",list_x[k],list_y[k]);
+				//}
+				}
+				//	}else if ((array==third_image)&&(itype==do_contiguous)&&
+				  //		  (third_image_type==vacuole_label)){
+				//	  //For the vacuole label, use the do_contiguous[] method
+				//for (k=0;k<n_list;k++){
+				//  u=(list_y[k]*xmax)+(list_x[k]);
+				//  d[u]=cell_nucleus;
+				//  //if (i==0){
+				//  //  printf("Nucleus: (x,y)=(%i,%i)\n",list_x[k],list_y[k]);
+				//  //}
+				//	}
+				}
+
+  *list_x_out=list_x;
+  *list_y_out=list_y;
+  *n_list_out=n_list;
+}
+
+/*************************************************************/
+/**
  * @brief Nucleus (and vacuole) of every cell.
  *
  * The nucleus is placed at the position, inside the cell, where the disc of
@@ -183,8 +275,6 @@ void internal_structure(const struct parameters *parameters,const struct images 
   int *list_x;
   int *list_y;
   int n_list;
-
-  float nucleus_radius;
 
   //int do_gauss=(nucleus_distribution_types-1);
   //  int do_contiguous=(nucleus_distribution_types-1);
@@ -261,60 +351,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
 
     for(itype=0;itype<nucleus_distribution_types;itype++){
 
-			//V1.4.5 ussing the no Gaussian code only (see commented code below)
-				//Now loop over each interior point and maximize a disk of
-				//of fluorescence centered at that point.  Make sure the disk
-				//is entirely within the cell.
-	  		nucleus_radius=((float)parameters->nucleus_radii[itype]);
-
-				maximum_pixels_within_fixed_radius(array,images->xmax,images->ymax,
-						   cells->interior[i],
-					  	 nucleus_radius,
-					   	 &list_x,&list_y,&n_list,
-					   	 (p_nuclear_center+i));
-				//list_x[],list_y[] are a set of n_list points that start at the
-				//center of a circle of radius nucleus_radius that have the brightest
-				//per_pixel values of array[].
-				//*(p_nuclear_center) contains new value if started out NULL.
-
-				if(itype==0){
-					cell_fl->x_nucl[i]=p_nuclear_center[i]->i;
-					cell_fl->y_nucl[i]=p_nuclear_center[i]->j;
-				}
-
-				cell_fl->area_nucleus[i][itype]=((float)n_list);
-				sum1=0.0;
-				sum2=0.0;
-				for (k=0;k<n_list;k++){
-	  			u=(list_y[k]*images->xmax)+(list_x[k]);
-	  			sum1+=images->fl[u];
-	  			sum2+=array[u];
-				}
-				cell_fl->fl_nucleus[i][itype]=sum1; //Value from fluorescence array
-				cell_fl->fl_nucleus_from_search[i][itype]=sum2; //The value from search image
-
-				if ((array==images->third_image)&&(parameters->third_image_type==nuclear_label)&&
-	    		(itype==0)){
-	  			//Mark nuclear boundaries in d[] array
-	  			//printf("For cell %i: %i pixels\n",i,n_list);fflush(stdout);
-	  			for (k=0;k<n_list;k++){
-	    			u=(list_y[k]*images->xmax)+(list_x[k]);
-	    			images->d[u]=cell_nucleus;
-	    			//if (i==0){
-	    			//  printf("Nucleus: (x,y)=(%i,%i)\n",list_x[k],list_y[k]);
-	    			//}
-	  			}
-	  			//	}else if ((array==third_image)&&(itype==do_contiguous)&&
-	 			  //		  (third_image_type==vacuole_label)){
-	  			//	  //For the vacuole label, use the do_contiguous[] method
-	  			//for (k=0;k<n_list;k++){
-	  			//  u=(list_y[k]*xmax)+(list_x[k]);
-	  			//  d[u]=cell_nucleus;
-	  			//  //if (i==0){
-	  			//  //  printf("Nucleus: (x,y)=(%i,%i)\n",list_x[k],list_y[k]);
-	  			//  //}
-	  			//	}
-				}
+				measure_nucleus_disc(parameters,images,cell_fl,cells,array,i,itype,&list_x,&list_y,&n_list);
 				if (cells->have_fret_image==1){
 	  			//Use the region found above for the other part of the
 	  			//split images (after offsetting to the other part).
