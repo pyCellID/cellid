@@ -685,6 +685,10 @@ int combine_cells_in_cs_array(const struct images *images,struct found_cells *ce
     //in update_list_of_found_cells().
     b0->x=-1000.0-((float)(b1->index));
     b0->y=-1000.0-((float)(b1->index));
+    //Its contour was freed or joined to b1's above, and its interior is in
+    //b1's: nothing may follow them from b0 any more (B49).
+    b0->boundary=NULL;
+    b0->interior=NULL;
     b0=b0->prev;
     b1=b1->prev;
     if (b0==NULL) return 1;

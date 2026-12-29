@@ -24,6 +24,9 @@ workflow. They change in these cases:
   image is written (B45).
 - With a FRET split image and `third_image vacuole_label`, the third image's `.out.tif` no
   longer draws the nucleus in the cells of one half only (B53).
+- With `do_recombination` and `-t`, a bud merged into its mother has no rows of its own in
+  `out_all_masks.tsv.gz`: its pixels are in the mother's. Its rows followed the mother's
+  contour and invalid memory (B49).
 
 The other fixes turn a crash, a hang or a read of invalid memory into an exit code or a
 warning.
@@ -156,6 +159,10 @@ warning.
 - With a FRET split image, the copy of each cell in the other half gets the nucleus drawn in the
   third image's `.out.tif` in the same case as the cell itself, only with
   `third_image nuclear_label`; with `vacuole_label` one half was drawn and the other not (B53).
+- With `do_recombination` and `-t`, writing the masks file no longer follows the contour of a
+  merged bud, part of it freed and part joined to the mother's: the bud got rows from the
+  mother's contour and from invalid memory, and under valgrind Cell-ID crashed. The merged bud
+  now has no rows of its own (B49).
 
 ### Added
 

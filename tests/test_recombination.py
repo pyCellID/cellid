@@ -12,6 +12,8 @@ the neighbouring cell that has a nucleus. Criteria:
 The merged bud is not removed: it stays in out_all, marked by its position.
 """
 
+import gzip
+
 import numpy as np
 import pytest
 import tifffile
@@ -329,3 +331,21 @@ def test_merged_contours_are_encoded_with_the_cellid(run, mothers_and_buds, opti
             assert len(values) == 1 and values <= set(np.unique(combined[encoded])), (name, m.cx)
             assert not encoded[y, x + 15], (name, m.cx)  # the bud is not filled
         assert (combined == 65535).any() == (option == "-l"), name  # the cell numbers
+
+
+def test_masks_file_has_no_rows_for_merged_buds(run, mothers_and_buds):
+    """B49: a bud merged into its mother kept pointers to its old contour, part
+    of it freed and part joined to the mother's. With -t the masks file walked
+    it: the bud got rows from the mother's contour and from invalid memory
+    (under valgrind, a crash). Now the bud has no rows of its own: its pixels
+    are in the mother's, as in the images drawn since B48."""
+    bf, fl, mothers = mothers_and_buds
+    result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
+                 parameters=parameters(recombination_fl_per_a_nucleus=NUCLEUS_CUT), extra_args=("-t",))
+    assert result.returncode == 0, result.log
+    table = outputs.read_out_all(result.out_all).set_index("cellID")
+    merged = set(table.index[table["xpos"] < 0])
+    assert len(merged) == len(mothers)
+    with gzip.open(result.workdir / "out_all_masks.tsv.gz", "rt") as masks:
+        ids = {int(line.split("\t")[0]) for line in masks.read().splitlines()[1:]}
+    assert ids == set(table.index) - merged
