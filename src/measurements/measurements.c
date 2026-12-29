@@ -87,6 +87,47 @@ struct point *p_nuclear_center[max_cells];
 
 /*************************************************************/
 /**
+ * @brief Places the nucleus of each cell at its geometric centre: the mean of
+ *        its interior pixels, rounded (`force_nucleus_in_center`, P06).
+ *
+ * Until 1.6.0 this was part of internal_structure(). The centre is computed
+ * again each time, in case the cells were re-aligned.
+ *
+ * @param cells      The found cells (their interiors).
+ * @param nloop_low  First cell.
+ * @param nloop_high One past the last cell.
+ * @ingroup measurements
+ */
+static void geometric_nuclear_centres(const struct found_cells *cells,int nloop_low,int nloop_high){
+  int i;
+  float tmpx,tmpy;
+  int n_p;
+  struct point *p;
+
+
+    for (i=nloop_low;i<nloop_high;i++){
+      //printf("----> %i %e %e\n",i,mean_x[i],mean_y[i]);fflush(stdout);
+      if(p_nuclear_center[i]==NULL){
+				p_nuclear_center[i]=(struct point *)malloc(sizeof(struct point));
+      }
+      //Recalculate geometric center in case re-aligning cells
+      tmpx=0.0;
+      tmpy=0.0;
+      n_p=0;
+      for(p=cells->interior[i];p!=NULL;p=p->next){
+				tmpx+=( (float)(p->i) );
+				tmpy+=( (float)(p->j) );
+				n_p++;
+      }
+      tmpx/=((float)n_p);
+      tmpy/=((float)n_p);
+      p_nuclear_center[i]->i=(int)(tmpx+0.5);
+      p_nuclear_center[i]->j=(int)(tmpy+0.5);
+    }
+}
+
+/*************************************************************/
+/**
  * @brief Nucleus (and vacuole) of every cell.
  *
  * The nucleus is placed at the position, inside the cell, where the disc of
@@ -156,14 +197,11 @@ void internal_structure(const struct parameters *parameters,const struct images 
   //float gauss_x,gauss_y,gauss_sig;
   //float back;
 
-  float tmpx,tmpy;
-  int n_p;
 
   //double dsum1,dsum2;
   //double f1,f2,wt,sum_wt;
   //double dtmp1,dtmp2,dr2,half_inv_sig2;
   //double mu_x,mu_y;
-  struct point *p;
 
   static int first=1;
 
@@ -195,25 +233,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
   }
 
   if (flag2==0){//Use geometric center of the cell
-    for (i=nloop_low;i<nloop_high;i++){
-      //printf("----> %i %e %e\n",i,mean_x[i],mean_y[i]);fflush(stdout);
-      if(p_nuclear_center[i]==NULL){
-				p_nuclear_center[i]=(struct point *)malloc(sizeof(struct point));
-      }
-      //Recalculate geometric center in case re-aligning cells
-      tmpx=0.0;
-      tmpy=0.0;
-      n_p=0;
-      for(p=cells->interior[i];p!=NULL;p=p->next){
-				tmpx+=( (float)(p->i) );
-				tmpy+=( (float)(p->j) );
-				n_p++;
-      }
-      tmpx/=((float)n_p);
-      tmpy/=((float)n_p);
-      p_nuclear_center[i]->i=(int)(tmpx+0.5);
-      p_nuclear_center[i]->j=(int)(tmpy+0.5);
-    }
+    geometric_nuclear_centres(cells,nloop_low,nloop_high);
   }else{ // (flag2==1) use image acording to flag
     if (*recalculate_internal==1){ //We haven't searched these
       //cells yet. Set centers to be NULL so they get set below
