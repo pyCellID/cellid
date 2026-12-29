@@ -445,7 +445,7 @@ static int parse_command_line(int argc, char *argv[], struct command_line *cl){
       cl->help_flag = 1;
       break;
     }
-    if(strcmp(argv[i],"-p")==0 || strcmp(argv[i],"--param")==0){
+    if(strcmp(argv[i],"-p")==0 || strcmp(argv[i],"--param")==0 || strncmp(argv[i],"--param=",8)==0){  //--param=name too (B43)
       equal_sign=strstr(argv[i],"=");
       if(equal_sign==NULL){
         if(i+1<argc && argv[i+1][0]!='-'){

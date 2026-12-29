@@ -165,6 +165,8 @@ warning.
   now has no rows of its own (B49).
 - Cell-ID without arguments shows its help and ends with exit code 0; it looked for
   `parameters.txt` and stopped with exit code 7 (B42).
+- `--param=name` reads the parameters file `name`; it read `aram=name` (B43). `--param name`
+  and `-p name` worked already.
 
 ### Added
 
