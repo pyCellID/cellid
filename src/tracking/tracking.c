@@ -1091,85 +1091,28 @@ static void find_drift_offset(const struct parameters *parameters,struct overlap
 
 /**********************************************************/
 /**
- * @brief Tracking: matches the cells of a new time point with the known ones.
+ * @brief Tracking: a new struct blob with the measurements of cell i of the
+ *        current image (shape, fluorescence, nucleus, vacuole, local
+ *        background), its contour and interior, and its time and channel.
+ *        With a FRET image, the area and pixel count of a copy are negative.
  *
- * First finds the offset that best overlaps the new cells with the previous
- * ones, which compensates any drift of the whole field (P01). Then each new
- * cell takes the number of the known cell it overlaps most, if the overlap
- * (intersection over union) is at least tracking_comparison; otherwise it
- * becomes a new cell (P02).
+ * Until 1.6.0 this was part of update_list_of_found_cells(). A cell of a FRET
+ * image not marked as an original or a copy stops Cell-ID with exit code 9.
  *
- * @param parameters The parameters (read only, core/parameters.h).
- * @param i_t  Time index of the new cells.
- * @param secs Time in seconds since the first image.
- * @param flag Channel (flag) being added.
- * @param new_phase 1 when the bright field is new (search the offset and
- *        match the cells); 0 for another channel of the same bright field
- *        (reuse the matches). Until 1.6.0 a global of cell.c.
- *
- * @par Columns of out_all
- * cellID (the number taken or the new one). Every other value is copied from
- * the global arrays of the measuring functions into one struct blob per cell
- * and image; with a FRET image the area and pixel count of the copy in the
- * other half are negative.
- *
+ * @param cell_fl The fluorescence measurements.
+ * @param shape   The shape measurements.
+ * @param cells   The found cells.
+ * @param i       The cell.
+ * @param i_t     Index of the image.
+ * @param secs    Time in seconds since the first image.
+ * @param flag    Channel (flag).
+ * @param area    The area of the cell (cell_area).
+ * @return The new blob; not yet in the list of known cells.
  * @ingroup tracking
  */
-void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,struct cell_history *tracked,int i_t, int secs, int flag, int new_phase){
-  //Go through all the known cells and compare to the currently found
-  //cells.  If a current cell isn't near any of them, then start a
-  //new one in the list of known cells, otherwise add the current one to
-  //the known list using time index i_t.
-  //secs is the time in seconds since the first image.
-
-  struct blob *b;
+static struct blob *new_blob(const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,int i,int i_t,int secs,int flag,float area){
   struct blob *bnew;
-  struct blob *bsave;
-  int i,j;
-  int iloc;
 
-  int loop_total;
-
-  float I_over_U; //Intersection over union
-  float I_over_U_max;
-  //float c_over_a1;
-  //float c_over_a2;
-  //float area,circ;
-  int j_max;
-  int id_fret;
-  int n_p;
-  int isection;
-  int uon;
-
-  int offset_i,offset_j;
-  int tmp_j;
-
-  int add_new_cell;
-  float area;
-
-  printf("Number found: %i\n",cells->n_found);
-
-  total_time++; //Keep track of how many pictures we've checked
-  loop_total=tracked->n_known;
-  //Use loop_total because n_known will change as we add cells, and we
-  //only want to compare the cells we just found with cells we found in
-  //previous times.  We don't want to compare cells from the same times.
-
-  offset_i=0;
-  offset_j=0;
-
-  if(new_phase==1){ //Have a new image, do overlap search
-    find_drift_offset(parameters,map,cells,tracked,i_t,loop_total,&offset_i,&offset_j);
-  }else{
-    I_over_U_max=999.0; //Always will pass cut below for finding a match
-  }
-
-  total_area[i_t]=0.0;
-  total_fluorescence[i_t]=0.0;
-  for(i=0;i<cells->n_found;i++){
-    total_fluorescence[i_t]+=cell_fl->fluorescence[i];
-    area=cell_fl->cell_area[i];
-    total_area[i_t]+=area;
 
     //Create a new "blob" pointer to put this cell data in.  Below we'll
     //decide where in the cs[] array of linked lists to put it.
@@ -1274,6 +1217,93 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
     bnew->back_phalfminor=cell_fl->back_phalfminor[i];
     bnew->pixels_back_phalfminor=cell_fl->pixels_back_phalfminor[i];
     bnew->pixels_total_phalfminor=cell_fl->pixels_total_phalfminor[i];
+
+  return bnew;
+}
+
+/**********************************************************/
+/**
+ * @brief Tracking: matches the cells of a new time point with the known ones.
+ *
+ * First finds the offset that best overlaps the new cells with the previous
+ * ones, which compensates any drift of the whole field (P01). Then each new
+ * cell takes the number of the known cell it overlaps most, if the overlap
+ * (intersection over union) is at least tracking_comparison; otherwise it
+ * becomes a new cell (P02).
+ *
+ * @param parameters The parameters (read only, core/parameters.h).
+ * @param i_t  Time index of the new cells.
+ * @param secs Time in seconds since the first image.
+ * @param flag Channel (flag) being added.
+ * @param new_phase 1 when the bright field is new (search the offset and
+ *        match the cells); 0 for another channel of the same bright field
+ *        (reuse the matches). Until 1.6.0 a global of cell.c.
+ *
+ * @par Columns of out_all
+ * cellID (the number taken or the new one). Every other value is copied from
+ * the global arrays of the measuring functions into one struct blob per cell
+ * and image; with a FRET image the area and pixel count of the copy in the
+ * other half are negative.
+ *
+ * @ingroup tracking
+ */
+void update_list_of_found_cells(const struct parameters *parameters,const struct cell_fluorescence *cell_fl,const struct cell_shape *shape,struct overlap_map *map,const struct found_cells *cells,struct cell_history *tracked,int i_t, int secs, int flag, int new_phase){
+  //Go through all the known cells and compare to the currently found
+  //cells.  If a current cell isn't near any of them, then start a
+  //new one in the list of known cells, otherwise add the current one to
+  //the known list using time index i_t.
+  //secs is the time in seconds since the first image.
+
+  struct blob *b;
+  struct blob *bnew;
+  struct blob *bsave;
+  int i,j;
+  int iloc;
+
+  int loop_total;
+
+  float I_over_U; //Intersection over union
+  float I_over_U_max;
+  //float c_over_a1;
+  //float c_over_a2;
+  //float area,circ;
+  int j_max;
+  int id_fret;
+  int n_p;
+  int isection;
+  int uon;
+
+  int offset_i,offset_j;
+  int tmp_j;
+
+  int add_new_cell;
+  float area;
+
+  printf("Number found: %i\n",cells->n_found);
+
+  total_time++; //Keep track of how many pictures we've checked
+  loop_total=tracked->n_known;
+  //Use loop_total because n_known will change as we add cells, and we
+  //only want to compare the cells we just found with cells we found in
+  //previous times.  We don't want to compare cells from the same times.
+
+  offset_i=0;
+  offset_j=0;
+
+  if(new_phase==1){ //Have a new image, do overlap search
+    find_drift_offset(parameters,map,cells,tracked,i_t,loop_total,&offset_i,&offset_j);
+  }else{
+    I_over_U_max=999.0; //Always will pass cut below for finding a match
+  }
+
+  total_area[i_t]=0.0;
+  total_fluorescence[i_t]=0.0;
+  for(i=0;i<cells->n_found;i++){
+    total_fluorescence[i_t]+=cell_fl->fluorescence[i];
+    area=cell_fl->cell_area[i];
+    total_area[i_t]+=area;
+
+    bnew=new_blob(cell_fl,shape,cells,i,i_t,secs,flag,area);
 
     //Find cell in known list that is closest.
     id_fret=9999;
