@@ -322,7 +322,7 @@ a new reference version, agreed with rcell2.
 | M10 | Choose channels and flat images from explicit lists instead of file-name prefixes | C02, C03 | No |
 | M11 | Read the TIFF DateTime month as 1–12 | B10 | Only time-mapped runs across a month end |
 | M12 | Parse other DateTime formats (at least MetaSeries), or stop with a clear message | B11 | Only time-mapped runs with those images |
-| M13 | Write the last interior pixel in the `-t` mask file | B12 | Only the mask file |
+| M13 | Write the last interior pixel in the `-t` mask file (planned for 2.0.0) | B12 | Only the mask file |
 | M14 | Fix the help of `-l` (done in 1.5.1; `-D`/`-F` too, B06) | B13 | No |
 | M15 | Do not repeat the header when appending | B14 | Only appended files |
 | M16 | Remove the code no function calls: 20 functions and a declaration, about 1,780 lines (`maximum_contiguous_pixels`, `get_gauss_2d_parameters`, `gauss_fit`, `gauss_gradients`, `search_data_for_number`, `oif_load`, `area_of_cell`, `calculate_volume_cone_old`, `mark_distance_from_boundary`, `neighbor_interpolation`, `get_median`, `get_median_deviations`, `sort_list_by_fl`, `get_data_from_text_file`, `all_free`, `debug_test`, `check_mem`, and the never-called contour clean-ups of C23); the module `legacy` of the C reference lists them. Also `circumference_of_cell` (in `geometry.c`): only functions of `legacy` call it, and its three other calls are inside commented-out code (found in 1.6.0 by the linker, `-ffunction-sections -Wl,--gc-sections -Wl,--print-gc-sections`, which lists the 20 functions not reachable from `main()`). With them go the global variables `c` and `fl` (`core/state.c`), which only `legacy` still uses. Planned for 2.0.0, as the deprecation policy of CONTRIBUTING.md says | — | No |
