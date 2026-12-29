@@ -220,6 +220,73 @@ static void measure_nucleus_disc(const struct parameters *parameters,const struc
 
 /*************************************************************/
 /**
+ * @brief With a FRET split image, measures the disc of one cell in the other
+ *        half: the same pixels, moved by the difference between the centres
+ *        of the cell and its copy, give the area and the sums of the copy.
+ *
+ * Until 1.6.0 this was part of internal_structure().
+ *
+ * @param images  The images (fluorescence, d[]).
+ * @param cell_fl Where the nucleus columns of the copy are written.
+ * @param shape   The centres of the cells (mean_x, mean_y).
+ * @param cells   The found cells (n_before_fret_copy).
+ * @param array   The image searched: the third image or the fluorescence.
+ * @param i       The cell.
+ * @param itype   The radius (0 to nucleus_distribution_types-1).
+ * @param flag    0: cell i is in the lower half; 1: in the upper half.
+ * @param list_x  The x of the disc pixels (measure_nucleus_disc()).
+ * @param list_y  The y of the disc pixels.
+ * @param n_list  The number of disc pixels.
+ * @ingroup measurements
+ */
+static void copy_nucleus_to_other_half(const struct images *images,struct cell_fluorescence *cell_fl,const struct cell_shape *shape,const struct found_cells *cells,float *array,int i,int itype,int flag,int *list_x,int *list_y,int n_list){
+
+  int k;
+  int u;
+  int ix,iy;
+  int npoints;
+  float sum1,sum2;
+  int vec_x,vec_y;
+  int icopy;
+
+				//Use the region found above for the other part of the
+				//split images (after offsetting to the other part).
+				if (flag==0){
+				icopy=i+cells->n_before_fret_copy; //bottom to top
+				}else{
+				icopy=i-cells->n_before_fret_copy; //top to bottom
+				}
+				vec_x=((int)(shape->mean_x[icopy]-shape->mean_x[i])); //To go from cell i
+				vec_y=((int)(shape->mean_y[icopy]-shape->mean_y[i])); //to cell icopy
+				//if ((fret_copy_type[i]==0)&&
+				//    (fret_copy_type[icopy]==0)){
+				//  printf("%e   %e   %e\n",mean_x[i],
+				//		   (mean_x[icopy]-mean_x[i]),
+				//	   (mean_y[icopy]-mean_y[i]));fflush(stdout);
+				//}
+
+				npoints=0;
+				sum1=0.0;
+				sum2=0.0;
+				for (k=0;k<n_list;k++){
+				ix=(list_x[k])+vec_x;
+				iy=(list_y[k])+vec_y;
+				//Make sure still in bounds (just in case)
+				if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
+				npoints++;
+				u=(iy*images->xmax)+ix;
+				sum1+=images->fl[u];
+					sum2+=array[u];
+				if (itype==0)(images->d[u]=cell_nucleus);
+				}
+				}
+				cell_fl->area_nucleus[icopy][itype]=((float)npoints);
+				cell_fl->fl_nucleus[icopy][itype]=sum1;
+				cell_fl->fl_nucleus_from_search[icopy][itype]=sum2;
+}
+
+/*************************************************************/
+/**
  * @brief Nucleus (and vacuole) of every cell.
  *
  * The nucleus is placed at the position, inside the cell, where the disc of
@@ -262,14 +329,9 @@ void internal_structure(const struct parameters *parameters,const struct images 
 
 
   int i;
-  int k;
-  int u;
   int itype;
-  int ix,iy;
 
   float *array;
-  int npoints;
-  float sum1,sum2;
 
   int nloop_low,nloop_high;
   int *list_x;
@@ -281,8 +343,6 @@ void internal_structure(const struct parameters *parameters,const struct images 
   //int do_contiguous=-999; //Drop this method 7/29/03
   //int all_pixels=(nucleus_distribution_types-2);
 
-  int vec_x,vec_y;
-  int icopy;
 
   //float gauss_x,gauss_y,gauss_sig;
   //float back;
@@ -353,40 +413,7 @@ void internal_structure(const struct parameters *parameters,const struct images 
 
 				measure_nucleus_disc(parameters,images,cell_fl,cells,array,i,itype,&list_x,&list_y,&n_list);
 				if (cells->have_fret_image==1){
-	  			//Use the region found above for the other part of the
-	  			//split images (after offsetting to the other part).
-	  			if (flag==0){
-	    			icopy=i+cells->n_before_fret_copy; //bottom to top
-	  			}else{
-	    			icopy=i-cells->n_before_fret_copy; //top to bottom
-	  			}
-	  			vec_x=((int)(shape->mean_x[icopy]-shape->mean_x[i])); //To go from cell i
-	  			vec_y=((int)(shape->mean_y[icopy]-shape->mean_y[i])); //to cell icopy
-	  			//if ((fret_copy_type[i]==0)&&
-	  			//    (fret_copy_type[icopy]==0)){
-	  			//  printf("%e   %e   %e\n",mean_x[i],
-	  			//		   (mean_x[icopy]-mean_x[i]),
-	  			//	   (mean_y[icopy]-mean_y[i]));fflush(stdout);
-	  			//}
-
-	  			npoints=0;
-	  			sum1=0.0;
-	  			sum2=0.0;
-	  			for (k=0;k<n_list;k++){
-	    			ix=(list_x[k])+vec_x;
-	    			iy=(list_y[k])+vec_y;
-	    			//Make sure still in bounds (just in case)
-	    			if ((ix>=0)&&(ix<images->xmax)&&(iy>=0)&&(iy<images->ymax)){
-	      			npoints++;
-	      			u=(iy*images->xmax)+ix;
-	      			sum1+=images->fl[u];
-	     				sum2+=array[u];
-	      			if (itype==0)(images->d[u]=cell_nucleus);
-	    			}
-	  			}
-	  			cell_fl->area_nucleus[icopy][itype]=((float)npoints);
-	  			cell_fl->fl_nucleus[icopy][itype]=sum1;
-	  			cell_fl->fl_nucleus_from_search[icopy][itype]=sum2;
+				  copy_nucleus_to_other_half(images,cell_fl,shape,cells,array,i,itype,flag,list_x,list_y,n_list);
 				}
 
 
