@@ -10,6 +10,10 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
+### Changed
+
+- The DOI of 1.6.0 (10.5281/zenodo.25770297) is in `CITATION.cff` and the README.
+
 ## [1.6.0] - 2026-12-29
 
 **Results:** unchanged for bright-field images (`image_type brightfield`), the usual

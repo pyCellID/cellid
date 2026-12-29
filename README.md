@@ -140,6 +140,6 @@ Beldorati Stark y Andreas Constantinou (Cell-ID 1.5.0 en rcell2), y José A. Cle
 (`cellid`). Alejandro Colman-Lerner dirige el proyecto. Para citar este repositorio, usá su DOI
 ([10.5281/zenodo.24765091](https://doi.org/10.5281/zenodo.24765091), que apunta siempre a la
 última versión; cada versión tiene además el suyo, por ejemplo
-[10.5281/zenodo.25169764](https://doi.org/10.5281/zenodo.25169764) para la 1.5.1) o
+[10.5281/zenodo.25770297](https://doi.org/10.5281/zenodo.25770297) para la 1.6.0) o
 `CITATION.cff`; los criterios de autoría y el uso de herramientas de IA en
 su desarrollo están en `CONTRIBUTING.md`.
