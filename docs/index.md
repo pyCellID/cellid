@@ -24,5 +24,6 @@ Cell-ID was written by Andrew Gordon and colleagues (Gordon et al., *Nature Meth
 4:175-181, 2007; [doi:10.1038/nmeth1008](https://doi.org/10.1038/nmeth1008)). This
 repository started from version 1.5.0, as distributed with rcell2 (Méndez et al., *Current
 Protocols* 3:e726, 2023; [doi:10.1002/cpz1.726](https://doi.org/10.1002/cpz1.726)), and
-holds version 1.5.1: the same results for valid inputs, with crashes and silent errors
-fixed.
+holds version 1.6.0: the code reorganized into modules and short functions, with the same
+results for bright-field images and crashes and silent errors fixed; the few outputs that
+change are fixed bugs, listed in the changelog.

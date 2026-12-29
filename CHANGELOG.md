@@ -10,8 +10,11 @@ differ from the previous release for the same inputs and parameters.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
 **Results:** unchanged for bright-field images (`image_type brightfield`), the usual
-workflow. They change in these cases:
+workflow: the golden references pass unchanged. Every output that changes is a catalogued
+bug fixed (`CONTRIBUTING.md`, "Versions and releases"), in these cases:
 
 - FRET split images over time stopped at the second time point and now give results (B31).
 - With `image_type metamorph_deconvolution`: an image that is not square, with a zero border,
@@ -199,6 +202,12 @@ warning.
   longer sets a version or a date: Zenodo takes them from each release. The DOI of 1.5.1
   (10.5281/zenodo.25169764) is in `CITATION.cff` and the README.
 
+The suite has 311 tests: 294 pass and 17 are expected failures (known bugs).
+
+### Deprecated
+
+- Nothing.
+
 ## [1.5.1] - 2026-12-11
 
 **Results:** unchanged for valid inputs: the golden references pass unchanged. The fixes
@@ -374,6 +383,7 @@ The suite has 128 tests: 112 pass and 16 are expected failures (known bugs).
 
 - Nothing.
 
-[Unreleased]: https://github.com/pyCellID/cellid/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/pyCellID/cellid/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/pyCellID/cellid/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/pyCellID/cellid/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/pyCellID/cellid/releases/tag/v1.5.0

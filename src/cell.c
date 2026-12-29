@@ -2111,7 +2111,7 @@ int main(int argc, char *argv[]){
   //We'll loop over all of them, tracking the cells through the frames.
 
   // Welcome message
-  printf("\n\n*** Cell_ID Version 1.5.1 ***");
+  printf("\n\n*** Cell_ID Version 1.6.0 ***");
   printf("** 2022 redistribution. Now with awesome identified masks, and tailored to rcell2's workflow. **\n\n");
 
   int bf_index[max_files]; //V1.2a Index of the BF file used to find cells,
