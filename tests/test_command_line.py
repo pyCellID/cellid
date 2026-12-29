@@ -52,12 +52,10 @@ def test_param_long_form(run):
     assert "Cannot open the parameters file other.txt." in result.log
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B43 (docs/behavior.md): getopt() reads --param=name as the options "
-    "'-' and -p with the value 'aram=name'",
-)
 def test_param_with_an_equal_sign(run):
+    """B43: getopt() reads --param=name as the options '-' and -p with the value
+    'aram=name'; until 1.6.0 the second pass only recognized -p and --param as
+    whole words, so that value was kept."""
     bf, fl = one_image()
     result = run({"BF.tif": bf, "FL.tif": fl}, ["BF.tif"], ["FL.tif"],
                  extra_args=("--param=other.txt",))
