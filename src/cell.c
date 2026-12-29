@@ -525,11 +525,13 @@ static void settle_configuration(struct parameters *parameters,struct run_option
         printf("Cells on bottom and top part of BF image.\n");
       }
     //If nuclear_fret_lower wasn't set, set to defaults
+    //third_image_type is settled further down in this function, so here it
+    //is always no_third_image and the default is always the top (Q09).
     if (options->nuclear_fret_lower==(-1)){
       if (parameters->third_image_type==no_third_image){
-          options->nuclear_fret_lower=1; //Upper part if third image
+          options->nuclear_fret_lower=1; //Upper part if no third image
       }else{
-          options->nuclear_fret_lower=0; //Lower part if no third image
+          options->nuclear_fret_lower=0; //Lower part if third image
       }
     }
     if (options->nuclear_fret_lower==1){

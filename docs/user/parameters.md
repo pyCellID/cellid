@@ -611,7 +611,8 @@ folder of the images and the lists give bare file names.
 channels side by side: `fret bf_top_only`, `fret bf_bottom_only` or `fret
 bf_bottom_and_top` say where the cells are in the bright field, and `nuclear_top` or
 `nuclear_bottom` which half holds the nuclear label, one value per line. Any `fret` line
-switches it on.
+switches it on. Without `nuclear_top` or `nuclear_bottom` the nucleus is searched in the top
+half, with or without a third image (Q09): give the half explicitly.
 
 **Not verified.** On a synthetic split image, `fret bf_bottom_and_top` finds the cells in
 both halves: those of the bottom half are numbered from 0, and the same cells in the top
