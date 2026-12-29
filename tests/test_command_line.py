@@ -28,12 +28,10 @@ def test_help_options(cell_binary, tmp_path, option):
     assert "CellID help" in result.stdout
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug B42 (docs/behavior.md): the code means to show the help when there "
-    "are no arguments, but the check is inside a loop over the arguments",
-)
 def test_no_arguments_show_the_help(cell_binary, tmp_path):
+    """B42: until 1.6.0 the check of no arguments was inside the loop over the
+    arguments, which does not run when there are none: Cell-ID looked for
+    parameters.txt and stopped with exit code 7."""
     result = cell(cell_binary, tmp_path)
     assert result.returncode == 0
     assert "CellID help" in result.stdout
