@@ -1223,6 +1223,98 @@ static struct blob *new_blob(const struct cell_fluorescence *cell_fl,const struc
 
 /**********************************************************/
 /**
+ * @brief Tracking: the known cell that a new cell i overlaps most, by
+ *        intersection over union, with the cells of the previous time point
+ *        moved by the offset of the field (P02). With a FRET image, the
+ *        copies (numbers from fret_offset on) are not compared.
+ *
+ * Until 1.6.0 this was part of update_list_of_found_cells().
+ *
+ * @param parameters       The parameters (overall_id_offset).
+ * @param map              The overlap map; cell i is marked in it.
+ * @param cells            The new cells.
+ * @param tracked          The known cells.
+ * @param i                The new cell.
+ * @param i_t              Index of the image.
+ * @param loop_total       How many cells were known before this image.
+ * @param offset_i         The x offset of the field (find_drift_offset()).
+ * @param offset_j         The y offset of the field.
+ * @param I_over_U_max_out Where the largest intersection over union is left
+ *                         (-1 if no known cell was compared).
+ * @return The index in tracked->cs of that known cell, or -1.
+ * @ingroup tracking
+ */
+static int best_overlap_with_known_cells(const struct parameters *parameters,struct overlap_map *map,const struct found_cells *cells,const struct cell_history *tracked,int i,int i_t,int loop_total,int offset_i,int offset_j,float *I_over_U_max_out){
+  struct blob *b;
+  int j;
+  float I_over_U; //Intersection over union
+  float I_over_U_max;
+  int j_max;
+  int n_p;
+  int isection;
+  int uon;
+  int tmp_j;
+
+
+	      I_over_U_max=-1.0;
+	      //Prepare for calculation over intersection with all known points below
+	      update_overlap_value(map); //Do each cell separately
+	      fill_overlap_array_with_point_list(map,cells->interior[i]);
+	      n_p=cells->n_points[i];
+	      /*
+	        area=area_of_cell(boundary[i]);
+	        circ=circumference_of_cell(boundary[i]);
+	        if(area!=0.0){
+	        c_over_a1=circ*circ/area;
+	        }else{
+	        c_over_a1=1.0e30;
+	        }
+	      */
+	      j_max=-1;
+	      tmp_j=(fret_offset+parameters->overall_id_offset);
+	      for(j=0;j<loop_total;j++){
+	        //Look at previous time point.  Last time point is cs[j], however
+	        //it's possible that we just added a point, so go to previous
+	        //time.
+
+					// mask_mod: the following if statement was commented out as it
+					// causes cellIDs >999 to escape tracking over time frames.
+	        if ((tracked->cs[j]->index)>=tmp_j){
+	         //With FRET images, numbers from fret_offset on belong to the
+	         //copies of the cells in the other half: a real cell never gets
+	         //one (beyond it, new cells are skipped with "Too many known
+	         //cells" below). Copies are matched through id_fret above, not by
+	         //overlap, so skip them here. Until 1.5.1 this stopped Cell-ID
+	         //with exit code 1 at the second time point (B31).
+	         if(cells->have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
+	        }
+
+	        if (tracked->cs[j]->x<0) continue; //A flag for removing cells
+	        for(b=tracked->cs[j];(b!=NULL)&&(b->i_time==i_t);b=b->prev);
+	        if(b==NULL){ //Should never happen
+	          printf("Chose a list that had no previous elements!!!\n");
+	          printf("!!!!!!!!!! (%i, %i) !!!!!!!!!\n",i_t,j);
+	          break;
+	        }
+	        isection=overlap(map,b->interior,offset_i,offset_j);
+	        uon=((b->n)+n_p) - isection; //union of points
+	        I_over_U=((float)isection)/((float)uon);
+	        if(I_over_U>I_over_U_max){
+	          I_over_U_max=I_over_U;
+	          j_max=j;
+	        }
+	      }
+	      if ((j_max<0)&&(loop_total>0)){
+	        printf("Failed to find any points to compare to!\n");
+	        I_over_U_max=-1.0;
+	      }
+
+  *I_over_U_max_out=I_over_U_max;
+  return j_max;
+}
+
+/**********************************************************/
+/**
  * @brief Tracking: matches the cells of a new time point with the known ones.
  *
  * First finds the offset that best overlaps the new cells with the previous
@@ -1262,19 +1354,14 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 
   int loop_total;
 
-  float I_over_U; //Intersection over union
   float I_over_U_max;
   //float c_over_a1;
   //float c_over_a2;
   //float area,circ;
   int j_max;
   int id_fret;
-  int n_p;
-  int isection;
-  int uon;
 
   int offset_i,offset_j;
-  int tmp_j;
 
   int add_new_cell;
   float area;
@@ -1340,58 +1427,7 @@ void update_list_of_found_cells(const struct parameters *parameters,const struct
 	        }
 	      }
       }else{
-	      I_over_U_max=-1.0;
-	      //Prepare for calculation over intersection with all known points below
-	      update_overlap_value(map); //Do each cell separately
-	      fill_overlap_array_with_point_list(map,cells->interior[i]);
-	      n_p=cells->n_points[i];
-	      /*
-	        area=area_of_cell(boundary[i]);
-	        circ=circumference_of_cell(boundary[i]);
-	        if(area!=0.0){
-	        c_over_a1=circ*circ/area;
-	        }else{
-	        c_over_a1=1.0e30;
-	        }
-	      */
-	      j_max=-1;
-	      tmp_j=(fret_offset+parameters->overall_id_offset);
-	      for(j=0;j<loop_total;j++){
-	        //Look at previous time point.  Last time point is cs[j], however
-	        //it's possible that we just added a point, so go to previous
-	        //time.
-
-					// mask_mod: the following if statement was commented out as it
-					// causes cellIDs >999 to escape tracking over time frames.
-	        if ((tracked->cs[j]->index)>=tmp_j){
-	         //With FRET images, numbers from fret_offset on belong to the
-	         //copies of the cells in the other half: a real cell never gets
-	         //one (beyond it, new cells are skipped with "Too many known
-	         //cells" below). Copies are matched through id_fret above, not by
-	         //overlap, so skip them here. Until 1.5.1 this stopped Cell-ID
-	         //with exit code 1 at the second time point (B31).
-	         if(cells->have_fret_image==1) continue; //No need to compare to id's above fret_offset if using FRET image type
-	        }
-
-	        if (tracked->cs[j]->x<0) continue; //A flag for removing cells
-	        for(b=tracked->cs[j];(b!=NULL)&&(b->i_time==i_t);b=b->prev);
-	        if(b==NULL){ //Should never happen
-	          printf("Chose a list that had no previous elements!!!\n");
-	          printf("!!!!!!!!!! (%i, %i) !!!!!!!!!\n",i_t,j);
-	          break;
-	        }
-	        isection=overlap(map,b->interior,offset_i,offset_j);
-	        uon=((b->n)+n_p) - isection; //union of points
-	        I_over_U=((float)isection)/((float)uon);
-	        if(I_over_U>I_over_U_max){
-	          I_over_U_max=I_over_U;
-	          j_max=j;
-	        }
-	      }
-	      if ((j_max<0)&&(loop_total>0)){
-	        printf("Failed to find any points to compare to!\n");
-	        I_over_U_max=-1.0;
-	      }
+	      j_max=best_overlap_with_known_cells(parameters,map,cells,tracked,i,i_t,loop_total,offset_i,offset_j,&I_over_U_max);
       } //if we have a fret-image and we're in the id+fret_offset range
 
     }else{ //if we don't have a new list of cells
