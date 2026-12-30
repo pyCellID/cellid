@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "memory_for_tests.h"
 #include "regions/regions.h"
 
 static int failures = 0;
@@ -243,6 +244,53 @@ static void test_unknown_criterion(void)
     check(s.n_lists_found == 0, "unknown_criterion", "no regions");
 }
 
+/* Errors and memory (after 1.6.0): each of the six
+ * reservations of do_contiguous_search() is made to fail in turn. The five
+ * arrays it keeps between calls are reserved again only when the size of the
+ * image changes, so each case starts with a new size. A failure returns
+ * CELLID_ERR_INTERNAL and no region; the next call, with no failure, works and
+ * finds the same regions, so nothing was left half reserved. */
+static void test_failed_reservations(void)
+{
+    const char *rows = "##...."
+                       "##...."
+                       "..##.."
+                       "..##..";
+    float *data = image_from_rows(rows, 6, 4);
+    float tiny[1] = {0.0f};
+    struct contiguous_search s;
+    char what[80];
+    cellid_status status;
+
+    for (int n = 1; n <= 6; n++) {
+        /* Another size first, so that the five arrays are reserved again
+           (reservations 1 to 5) before the stack (reservation 6). */
+        s = search(tiny, NULL, 1, 1, cut_above);
+        s.cut_high = 7.0f;
+        do_contiguous_search(&s);
+
+        fail_reservation(n);
+        s = search(data, NULL, 6, 4, cut_above);
+        s.cut_high = 7.0f;
+        s.n_lists_found = 99;
+        status = do_contiguous_search(&s);
+        snprintf(what, sizeof what, "reservation %d fails: CELLID_ERR_INTERNAL and no region", n);
+        check(status == CELLID_ERR_INTERNAL && s.n_lists_found == 0, "failed_reservations", what);
+        /* The five arrays are reserved together and then checked; after a
+           failure among them the stack (the sixth) is not reserved. */
+        check(reservations_made() == (n <= 5 ? 5 : 6), "failed_reservations",
+              "the stack is not reserved after a failed array");
+
+        fail_reservation(0);
+        status = do_contiguous_search(&s);
+        snprintf(what, sizeof what,
+                 "after reservation %d failed, the next call finds the 2 regions", n);
+        check(status == CELLID_OK && s.n_lists_found == 2 && region_size(&s, 0) == 4,
+              "failed_reservations", what);
+    }
+    free(data);
+}
+
 int main(void)
 {
     test_four_neighbours();
@@ -253,6 +301,7 @@ int main(void)
     test_whole_image();
     test_size_change();
     test_unknown_criterion();
+    test_failed_reservations();
     printf("%s: %d failed\n", failures ? "FAIL" : "OK", failures);
     return failures ? 1 : 0;
 }
