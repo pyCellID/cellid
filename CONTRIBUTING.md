@@ -229,6 +229,7 @@ GitHub; a delivery with status 200 there means it works.
   that fuse multiply-add operations change Cell-ID's results (C81).
 - Formatting with `clang-format` (`.clang-format` at the root); check with `make format-check`.
   `src/` is excluded: the original code keeps its format so that its history stays readable.
+  New modules are not: `src/memory/` is checked.
 - Initialise every variable when it is declared.
 - Use `const` for anything a function does not modify, and `static` for internal helpers.
 - No global variables in new code: everything a function needs comes in as a parameter.

@@ -48,6 +48,18 @@ labelling), used by segmentation, the vacuole and FRET.
    :content-only:
 ```
 
+## Memory
+
+`cellid_malloc()`, the one function through which Cell-ID reserves memory. The C test
+programs link another version of it (`tests/c/memory_for_tests.c`) that can make a chosen
+reservation fail, so that each check of a failed reservation can be tested.
+
+```{eval-rst}
+.. doxygengroup:: memory
+   :project: cellid
+   :content-only:
+```
+
 ## Geometry
 
 Lists of points, radii, perimeter, circularity, volumes and overlaps.

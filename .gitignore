@@ -3,6 +3,7 @@
 /cell
 ejercicios/*/test_vecinos
 ejercicios/*/test_umbral
+ejercicios/*/test_memoria
 
 # Salidas de los tests
 tests/salida/

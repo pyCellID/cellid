@@ -110,8 +110,9 @@ check-unchanged:
 check-moved:
 	$(PYTHON) tests/check_functions_unchanged.py $(BASE)
 
-# New code only: src/ is the original Cell-ID code and keeps its own format
-FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c tests/c/*.c include/*.h)
+# New code only: src/ is the original Cell-ID code and keeps its own format;
+# src/memory/ is new code
+FORMAT_FILES = $(wildcard ejercicios/*/*.c ejercicios/*/*.h tests/*.c tests/c/*.c tests/c/*.h include/*.h src/memory/*.c src/memory/*.h)
 format-check:
 	clang-format --dry-run --Werror $(FORMAT_FILES)
 
