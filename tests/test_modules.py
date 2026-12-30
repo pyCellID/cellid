@@ -27,6 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent
 PROGRAMS = sorted((ROOT / "tests" / "c").glob("test_*.c"))
 FP_FLAGS = ["-ffp-contract=off"]
 LIBS = ["-ltiff", "-lz", "-lm"]
+PLAIN_MEMORY = ROOT / "src" / "memory" / "memory.c"
+MEMORY_FOR_TESTS = ROOT / "tests" / "c" / "memory_for_tests.c"
+
 # Modules that a module uses, compiled with its test program.
 DEPENDENCIES = {"fret": ["regions"], "core": ["geometry"]}
 
@@ -42,13 +45,16 @@ def test_module(program, tmp_path):
     assert sources, f"no sources in src/{module}/"
     for used in DEPENDENCIES.get(module, []):
         sources += sorted((ROOT / "src" / used).glob("*.c"))
+    # Every program links the cellid_malloc() of the tests, which can make a chosen
+    # reservation fail, instead of the plain one (a link seam; tests/c/memory_for_tests.c).
+    sources = [s for s in sources if s != PLAIN_MEMORY] + [MEMORY_FOR_TESTS]
     cc = os.environ.get("CC", "cc")
     flags = shlex.split(os.environ.get("CELLID_TEST_CFLAGS", "-O2 -g"))
     cppflags = shlex.split(os.environ.get("CPPFLAGS", ""))
     ldflags = shlex.split(os.environ.get("LDFLAGS", ""))
     binary = tmp_path / program.stem
     build = subprocess.run(
-        [cc, *flags, *FP_FLAGS, "-I", str(ROOT / "include"), "-I", str(ROOT / "src"), *cppflags, str(program), *map(str, sources),
+        [cc, *flags, *FP_FLAGS, "-I", str(ROOT / "include"), "-I", str(ROOT / "src"), "-I", str(ROOT / "tests" / "c"), *cppflags, str(program), *map(str, sources),
          *ldflags, "-o", str(binary), *LIBS],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stderr

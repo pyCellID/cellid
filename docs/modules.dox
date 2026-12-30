@@ -24,6 +24,12 @@
  */
 
 /**
+ * @defgroup memory Memory
+ * @brief cellid_malloc(), the one function through which Cell-ID reserves memory,
+ * so that the tests can make a chosen reservation fail.
+ */
+
+/**
  * @defgroup geometry Geometry
  * @brief Lists of points, radii, perimeter, circularity, volumes and overlaps.
  */

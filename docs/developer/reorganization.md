@@ -67,6 +67,7 @@ src/
   core/          main loop, options, parameters file, image lists, the order of the steps
   io/            TIFF, dates and exposure times, number formatting
   regions/       connected regions of pixels
+  memory/        cellid_malloc(): every reservation of memory (since 1.6.0, after the release)
   geometry/      contours and lists of points, interior, radii, perimeter, volumes, FFT
   segmentation/  threshold, finding and splitting cells, overlaps
   corrections/   flattening, dark and flat images, alignment
@@ -84,7 +85,9 @@ src/
 - A module includes only the headers of the modules it uses, so the `#include` lines show
   the dependencies. **Dependencies only go down:** clients → `cellid.h` → `core` → domain
   modules (`fret`, `corrections`, `segmentation`, `measurements`, `tracking`, `output`) →
-  base modules (`geometry`, `regions`, `io`). No module calls one above it.
+  base modules (`geometry`, `regions`, `io`, `memory`). No module calls one above it;
+  `memory` depends on nothing, since every module, the base ones included, reserves
+  memory.
 - **A library and a program.** The modules build `libcellid`; `cell` is a short program
   that reads the options, calls the library and returns its status as the exit code. The
   program, its options and its outputs do not change. The Makefile stays.
@@ -586,6 +589,15 @@ the file was written and differs whenever two runs fall in different seconds. Or
 | B42: the check of no arguments (`argc==1`), which sat inside the loop over the arguments and so never ran, is made before the loop in `parse_command_line()`; the one inside stays, for the cleanup | 1.6.0 | `test_command_line.py::test_no_arguments_show_the_help` fails with the old binary and passes (it was `xfail`); the suite and the sanitizers |
 | B43: the second pass of `parse_command_line()` also recognizes `--param=name` (`strncmp()` with `--param=`), so its branch that reads what follows the equal sign, which could not be reached, now runs | 1.6.0 | `test_command_line.py::test_param_with_an_equal_sign` fails with the old binary and passes (it was `xfail`); `--param=` with nothing after it ends with exit code 7, as `-p ""`; the suite and the sanitizers |
 | Q09 (plan: José chose to keep the behaviour until real split images are available, among making the default depend on the third image as the code means, which changes results, or removing that dependency): the two comments of `settle_configuration()` that said the opposite of the code are corrected, and a comment says that the default is always the top because `third_image_type` is settled later in the same function; the user guide (`fret`) says that the default is the top half and recommends giving it explicitly | 1.6.0 | `make check-moved`: no function changed (only comments); `test_configuration.py::test_nucleus_side_defaults_to_the_top_even_with_a_third_image` unchanged; the sites in English and Spanish |
+
+### Errors and memory (after 1.6.0)
+
+The block planned in "Errors and memory": the allocation checks and the eight `exit(9)`.
+
+| Step | Pull request | Checked with |
+| --- | --- | --- |
+| 1: the plan, in "Errors and memory" (decided on 2026-12-29) | after 1.6.0 | the site |
+| 2: the module `memory` (`src/memory/`, José's choice of place and name): `cellid_malloc()`, which only calls `malloc()`, below every other module since all of them reserve memory (in `core` the base modules would call up; in `geometry`, `regions` and `io` would depend on it only for this). The 59 reservations are all `malloc()`: no `calloc()`, `realloc()` or `strdup()`, so `cellid_malloc()` is enough. Every C test program links `tests/c/memory_for_tests.c` instead of `src/memory/memory.c` (José's choice, rather than a list of the programs that need it): it fails at the reservation that `fail_reservation(n)` chooses and, by default, at none. No reservation of Cell-ID changes yet | after 1.6.0 | `tests/c/test_memory.c`: by default two reservations work and their memory can be written; with `fail_reservation(1)` and `(3)` exactly that one of four fails and four are counted; `fail_reservation(0)` restores the default; the other test programs pass unchanged with the new version linked; `cell` builds with the new file (the Makefile takes `src/*/*.c`) and the suite passes; `make format-check` covers `src/memory` (new code) |
 
 ## Not now
 
