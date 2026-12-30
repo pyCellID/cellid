@@ -156,8 +156,10 @@ A library must not end the program that calls it: `exit()` inside a function wou
 whole Python or R session (`R CMD check` warns about it for compiled code).
 
 - **Today:** errors in the inputs (exit codes 2 to 8) already return up to `main()` as
-  values. Eleven `exit(9)` remain for internal errors (`segment.c` 7, `fl_dist.c` 3,
-  `split_and_overlap.c` 1), plus one inside commented code.
+  values. Before stage 2 there were eleven `exit(9)` for internal errors (`segment.c` 7,
+  `fl_dist.c` 3, `split_and_overlap.c` 1), plus one inside commented code; in 1.6.0 eight
+  remain (`segmentation.c` 3, `fl_dist.c` 2, and one each in `tracking.c`,
+  `measurements.c` and `core/state.c`), listed below in "The `exit(9)` that remain".
 - **Design:** one policy for all the code (SEI CERT C, ERR00-C). Functions return a status
   whose values are **the exit codes of today**, so `cell` ends exactly as now and the table
   in [Running Cell-ID](../user/running.md) is its definition:
@@ -172,8 +174,30 @@ whole Python or R session (`R CMD check` warns about it for compiled code).
   ```
 
 - When a function fails halfway, it frees what it reserved, in reverse order (SEI CERT C,
-  MEM12-C), and every allocation is checked (today about 6 of some 60 are).
-- This is done in stage 2, module by module; in stage 1 the `exit()` calls stay.
+  MEM12-C), and every allocation is checked (in 1.6.0, 5 of the 59 allocations of the live
+  code are).
+- Stage 2 did it for the inputs and for `fret`. **The rest is a block of its own after
+  1.6.0** (decided on 2026-12-29): the eight `exit(9)` and the allocation checks together,
+  since a failed allocation returns `CELLID_ERR_INTERNAL` too. One pull request per module,
+  in the order of stage 2; `point_malloc()`, which reserves every point of every contour,
+  and the functions that build point lists are a step of their own. The golden references
+  do not change.
+- **The eight `exit(9)` are assertions** (McConnell 2004, §8.2): they check states that
+  valid inputs cannot reach, not errors to expect. They become statuses all the same,
+  because in a library even a failed assertion has to return to its caller.
+- **How a failed allocation is tested.** Every allocation goes through one function,
+  `cellid_malloc()` (and `cellid_calloc()`, `cellid_realloc()` if needed; `free()` stays).
+  The program links its plain version, which only calls `malloc()`; the C test programs
+  link another one that fails at the N-th allocation, so a test can make each allocation
+  of a function fail in turn and check the status it returns. It is a link seam (Feathers
+  2004), like `unittest.mock.patch` in Python, with no test flag inside the program. The
+  first pull request of the block only adds `cellid_malloc()` and its test.
+  `ejercicios/03_memoria` (`make ejercicio3`) shows the technique on a small example.
+  Discarded: the linker option `--wrap=malloc`, which the macOS linker does not have (the C
+  test programs run on Linux, macOS and Windows) and which also counts the allocations of
+  libtiff and zlib; limiting the memory of the process (`setrlimit`), which cannot choose
+  which allocation fails; and no automated test, the weakest evidence for code that
+  otherwise never runs.
 
 ## Tests
 
@@ -413,7 +437,8 @@ functions of `fret` return `CELLID_ERR_INTERNAL` instead. The `exit(9)` of
 `point_malloc()` was unreachable: it sat after a `return`, in the old pool of points that
 Cell-ID stopped using long ago (the pool stays in the history of git), and it is gone. The
 other eight check states that valid inputs cannot reach. Returning a status from them means
-changing the long functions on the way up, so they wait for stage 3:
+changing the functions on the way up; stage 3 shortened them, and the eight go with the
+allocation checks in a block of their own after 1.6.0 (see "Errors and memory"):
 
 | Where | Checks | Way up to `main()` |
 |-------|--------|--------------------|
@@ -422,7 +447,7 @@ changing the long functions on the way up, so they wait for stage 3:
 | `segmentation.c`, `calculate_cut()` | `fret_labels` not calculated | `find_cells()` |
 | `fl_dist.c`, `maximum_pixels_within_fixed_radius()` | no work array (memory ran out) | `internal_structure()` |
 | `fl_dist.c`, `find_vacuole()` | no work array (memory ran out) | `calculate_fluorescence_with_r_info()` |
-| `tracking.c`, `update_list_of_found_cells()` | a FRET cell not marked as original or copy | itself |
+| `tracking.c`, `new_blob()` | a FRET cell not marked as original or copy | `update_list_of_found_cells()` |
 | `measurements.c`, `background_level()` | `fret_labels` not calculated | direct |
 | `core/state.c`, `load_global_arrays()` | an unknown array type (a constant in each call) | direct, 17 calls |
 
