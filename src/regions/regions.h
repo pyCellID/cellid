@@ -3,6 +3,8 @@
    #include "point.h"
 #endif
 
+#include "cellid.h"  //cellid_status
+
 //These are the functions for different ways to search
 //for contiguous pixels.
 //The routine do_contiguous_search() will determine which
@@ -31,6 +33,6 @@ struct contiguous_search {
   int n_lists_found; //How many separate lists
 };
 
-void do_contiguous_search(struct contiguous_search *);
+cellid_status do_contiguous_search(struct contiguous_search *);
 
 

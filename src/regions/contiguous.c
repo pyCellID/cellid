@@ -66,6 +66,7 @@ End-copyright-notice-for-Libtiff
 #include <stdlib.h>
 #include <string.h>
 #include "regions.h"
+#include "memory/memory.h"
 
 int list_cur;
 int *history=NULL;
@@ -132,10 +133,14 @@ int check_label_cut_high(int);
  *
  * @param csearch Settings of the search (image, size, criterion) and, on
  *                return, the lists of pixels of each region.
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if memory could not be reserved;
+ *         then no region is found (n_lists_found is 0) and nothing is kept
+ *         half reserved. Until 1.6.0 it returned nothing, and a failed
+ *         reservation crashed.
  *
  * @ingroup regions
  */
-void do_contiguous_search(struct contiguous_search *csearch){
+cellid_status do_contiguous_search(struct contiguous_search *csearch){
 
   int behavior;
   int u;
@@ -164,12 +169,29 @@ void do_contiguous_search(struct contiguous_search *csearch){
     history=NULL;
   }
   if (history==NULL){ //For first call also
-    history=(int *)malloc(xmax_ymax*sizeof(int));
+    history=(int *)cellid_malloc(xmax_ymax*sizeof(int));
+    clist_x=(int *)cellid_malloc(xmax_ymax*sizeof(int));
+    clist_y=(int *)cellid_malloc(xmax_ymax*sizeof(int));
+    list_start=(int *)cellid_malloc(xmax_ymax*sizeof(int));
+    npoints_in_list=(int *)cellid_malloc(xmax_ymax*sizeof(int));
+    if ((history==NULL)||(clist_x==NULL)||(clist_y==NULL)||
+        (list_start==NULL)||(npoints_in_list==NULL)){
+      //Out of memory: free what was reserved, in reverse order (MEM12-C),
+      //and leave every array NULL so that the next call reserves them again.
+      free(npoints_in_list);
+      free(list_start);
+      free(clist_y);
+      free(clist_x);
+      free(history);
+      npoints_in_list=NULL;
+      list_start=NULL;
+      clist_y=NULL;
+      clist_x=NULL;
+      history=NULL;
+      (csearch->n_lists_found)=0;
+      return CELLID_ERR_INTERNAL;
+    }
     memset(history,cur_history_value,(xmax_ymax)*sizeof(int));
-    clist_x=(int *)malloc(xmax_ymax*sizeof(int));
-    clist_y=(int *)malloc(xmax_ymax*sizeof(int));
-    list_start=(int *)malloc(xmax_ymax*sizeof(int));
-    npoints_in_list=(int *)malloc(xmax_ymax*sizeof(int));
   }
 
   //Always allocate this here (we free it below).
@@ -177,7 +199,11 @@ void do_contiguous_search(struct contiguous_search *csearch){
   //place per pixel of the image (the path of visited pixels can go through
   //all of them) and one for a neighbour just pushed and not yet checked.
   //Until 1.5.0 this was xmax_ymax+1, one place short (B20, fixed in 1.5.1).
-  stack=(struct stack_xy *)malloc((xmax_ymax+2)*sizeof(struct stack_xy));
+  stack=(struct stack_xy *)cellid_malloc((xmax_ymax+2)*sizeof(struct stack_xy));
+  if (stack==NULL){ //Out of memory; the arrays above stay for the next call
+    (csearch->n_lists_found)=0;
+    return CELLID_ERR_INTERNAL;
+  }
 
   c_array=(csearch->data_array);
   d_array=(csearch->label_array);
@@ -274,7 +300,7 @@ void do_contiguous_search(struct contiguous_search *csearch){
   
   free(stack);
 
-  return;
+  return CELLID_OK;
   
 }
 
