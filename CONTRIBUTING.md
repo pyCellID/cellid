@@ -59,8 +59,13 @@ Every release:
    git push origin v1.5.0
    ```
 
-6. On Read the Docs, the version (`v1.5.0`) is activated, so its documentation stays
-   available as published; `stable` follows the latest release and `latest` follows `main`.
+6. On Read the Docs, the version (`v1.5.0`) is active in **both** projects, `cellid` and its
+   Spanish translation `cellid-es`, so its documentation stays available as published;
+   `stable` follows the latest release and `latest` follows `main`. Read the Docs activates
+   and builds a new tag greater than `stable` by itself when the project receives GitHub's
+   webhook. If a version is missing, activate it by hand at
+   `https://app.readthedocs.org/dashboard/<project>/version/<tag>/edit/` (the dashboard may
+   not list inactive versions).
 
 Packages that use Cell-ID (pyCellID, rcell2) pin a release and move to a new one when they
 decide to; a new cellid release never changes their results by itself.
@@ -209,8 +214,13 @@ in English). When you change an English page:
    written in a neutral, impersonal register ("conviene revisar el log").
 3. `make site-es` builds the Spanish site (`docs/_build/html-es/index.html`) to check it.
 
-Read the Docs builds the Spanish site as a translation project (`/es/`), from the same
-`.readthedocs.yaml`.
+Read the Docs builds the Spanish site as a translation project (`/es/`, project
+`cellid-es`), from the same `.readthedocs.yaml`. Each of the two projects needs its own
+webhook in GitHub (repository *Settings → Webhooks*, with push and tag events), whose URL
+comes from the project's *Admin → Integrations* (*GitHub incoming webhook*), and its
+default branch set to `main`. On `cellid-es` the dashboard shows *"Unable to attach
+webhook"*: Read the Docs could not create the webhook itself, so it was added by hand in
+GitHub; a delivery with status 200 there means it works.
 
 ## Code style (new code)
 
