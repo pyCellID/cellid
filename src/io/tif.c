@@ -70,6 +70,7 @@ End-copyright-notice-for-Libtiff
 #include <tiffio.h>
 #include <time.h>
 #include "io.h"
+#include "memory/memory.h"
 
 
 //We'll write the data into c[][] and fl[][].  These are declared
@@ -191,7 +192,7 @@ float *get_data_from_tif_file(char *file,
 
     xmax_ymax=xmax*ymax;
     //Will put data in *image_data
-    image_data=(float *)malloc(xmax_ymax*sizeof(float));
+    image_data=(float *)cellid_malloc(xmax_ymax*sizeof(float));
     if(image_data==NULL){
       printf("Not enough memory to read %s.\n",file);
       TIFFClose(tif);
@@ -220,7 +221,7 @@ float *get_data_from_tif_file(char *file,
 
     //Allocate space for reading 16-bit data or 8-bit data
     if(bitspersample==16){
-      data_16=(unsigned short *)malloc(xmax_ymax*sizeof(unsigned short));
+      data_16=(unsigned short *)cellid_malloc(xmax_ymax*sizeof(unsigned short));
       if((buf==NULL)||(data_16==NULL)){
         printf("Not enough memory to read %s.\n",file);
         free(data_16);
@@ -245,7 +246,7 @@ float *get_data_from_tif_file(char *file,
       }
 
     }else{
-      data_8=(unsigned char *)malloc(xmax_ymax*sizeof(unsigned short));
+      data_8=(unsigned char *)cellid_malloc(xmax_ymax*sizeof(unsigned short));
       if((buf==NULL)||(data_8==NULL)){
         printf("Not enough memory to read %s.\n",file);
         free(data_8);
@@ -443,13 +444,18 @@ int output_data_to_tif_file(char *file,
 
   //Allocate space for data (either 16-bit or 8-bit)
   if(bitspersample==8){
-    data_buf = (unsigned char *)malloc(xmax_data);
+    data_buf = (unsigned char *)cellid_malloc(xmax_data);
     p_char=data_buf;
   }else if(bitspersample==16){
-    data_buf = (unsigned short *)malloc(xmax_data*2);
+    data_buf = (unsigned short *)cellid_malloc(xmax_data*2);
     p_short=data_buf;
   }else{
     printf("Bits per sample too high: %i.\n",bitspersample);
+    TIFFClose(tif);
+    return 0;
+  }
+  if(data_buf==NULL){ //Out of memory: as any file that cannot be written (exit code 7)
+    printf("Not enough memory to write %s.\n",file);
     TIFFClose(tif);
     return 0;
   }
