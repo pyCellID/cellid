@@ -2,6 +2,8 @@
  * illumination, aligning images and cells. Joins the former flatten.h and
  * align_image.h. */
 
+#include "cellid.h"  // cellid_status
+
 /* From flatten.h */
 enum flatten_action_overwrite {overwrite_image,return_correction_array};
 enum flatten_action_xy {x_and_y,x_only,y_only};
@@ -12,7 +14,7 @@ float *flatten_image(float *,int,int,
 		     enum flatten_action_linear);
 
 /* From align_image.h */
-void align_image(float *,int,int,int);
+cellid_status align_image(float *,int,int,int);
 
 /* From segment.c */
 #include "core/images.h"

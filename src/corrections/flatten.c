@@ -66,6 +66,7 @@ End-copyright-notice-for-Libtiff
 #include <stdlib.h>
 
 #include "corrections.h"
+#include "memory/memory.h"
 
 float get_slope(float *,int,int,int,int,int,int,int);
 void flatten_image_linear(float *,int,int,enum flatten_action_xy);
@@ -88,7 +89,9 @@ void flatten_image_piecewise_linear(float *,int,int,
  * @param overw  Overwrite @p b, or return a new correction array.
  * @param xy     Fit in x, in y, or in both.
  * @param lin    Linear or piecewise-linear fit.
- * @return The corrected image or the correction array, according to @p overw.
+ * @return The corrected image or the correction array, according to @p overw;
+ *         NULL if the correction array could not be reserved (until 1.6.0 a
+ *         failed reservation crashed).
  *
  * @ingroup corrections
  */
@@ -103,7 +106,8 @@ float *flatten_image(float *b, int xdim, int ydim,
 
   if (overw==return_correction_array){
     //We're going to return a pointer to some allocated memory.
-    cors=(float *)malloc(sizeof(float)*xdim*ydim);
+    cors=(float *)cellid_malloc(sizeof(float)*xdim*ydim);
+    if (cors==NULL) return NULL; //Out of memory: no correction array
     //Start by copying initial image there
     for(i=0;i<(xdim*ydim);i++)cors[i]=b[i];
   }else{ //For overwrite case
