@@ -70,6 +70,7 @@ End-copyright-notice-for-Libtiff
 #include "io/io.h"
 #include "fret.h"
 #include "regions/regions.h"
+#include "memory/memory.h"
 
 float diff_stat_reg1_reg2(float,float,float,float,float,int *,
 			  float *,int,int);
@@ -133,8 +134,9 @@ cellid_status find_split_regions(float *fl, int xmax, int ymax, int **split_out)
   xmax_ymax=xmax*ymax;
 
   if (split==NULL){
-    split=(int *)malloc(xmax_ymax*sizeof(int)); //Will be returned
+    split=(int *)cellid_malloc(xmax_ymax*sizeof(int)); //Will be returned
   }
+  if (split==NULL) return CELLID_ERR_INTERNAL; //Out of memory
   memset(split,0,(xmax_ymax)*sizeof(int));
   
   //To talk to contiguous search routine
@@ -176,7 +178,10 @@ cellid_status find_split_regions(float *fl, int xmax, int ymax, int **split_out)
   cut=cut_low;
   while(cut<cut_high){
     (csearch->cut_low)=cut;
-    do_contiguous_search(csearch);
+    if (do_contiguous_search(csearch)!=CELLID_OK){ //Out of memory
+      free(split);
+      return CELLID_ERR_INTERNAL;
+    }
     //printf("%e-->%i",cut,csearch->n_lists_found);fflush(stdout);
     n=0;
     for(i=0;i<(csearch->n_lists_found);i++){
@@ -237,7 +242,10 @@ cellid_status find_split_regions(float *fl, int xmax, int ymax, int **split_out)
   for(j=1;j<=2;j++){
     (csearch->label_value)=j; //for split[]=j region
 
-    do_contiguous_search(csearch);
+    if (do_contiguous_search(csearch)!=CELLID_OK){ //Out of memory
+      free(split);
+      return CELLID_ERR_INTERNAL;
+    }
     //Remove all pixels found
     clist_x=(csearch->list_found_x);
     clist_y=(csearch->list_found_y);

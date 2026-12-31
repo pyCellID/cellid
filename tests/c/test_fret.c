@@ -15,6 +15,7 @@
 #include <stdlib.h>
 
 #include "fret/fret.h"
+#include "memory_for_tests.h"
 
 struct point *point_malloc(void)
 {
@@ -166,9 +167,53 @@ static void test_copy_cell_other_cases(void)
     free_points(contour);
 }
 
+/* Errors and memory (after 1.6.0): find_split_regions() reserves its array
+ * and calls do_contiguous_search() many times, each with its own reservations.
+ * The reservations of a whole call are counted, and each fails in turn: the
+ * function returns CELLID_ERR_INTERNAL and no array; then, with no failure, it
+ * finds the halves again. */
+static void test_find_split_regions_failed_reservations(void)
+{
+    int xmax = 40, ymax = 300;
+    float *fl = malloc(xmax * ymax * sizeof(float));
+    for (int j = 0; j < ymax; j++) {
+        for (int i = 0; i < xmax; i++) {
+            fl[j * xmax + i] = (j >= 140 && j < 160) ? 10.0f : 100.0f;
+        }
+    }
+    int *split = NULL;
+    fail_reservation(0);
+    find_split_regions(fl, xmax, ymax, &split);
+    free(split);
+    int total = reservations_made();
+    check(total > 1, "find_split_regions_failed_reservations", "a call makes several reservations");
+
+    int all_failed = 1;
+    for (int n = 1; n <= total; n++) {
+        split = NULL;
+        fail_reservation(n);
+        cellid_status status = find_split_regions(fl, xmax, ymax, &split);
+        if (status != CELLID_ERR_INTERNAL || split != NULL) {
+            all_failed = 0;
+        }
+        free(split);
+    }
+    check(all_failed, "find_split_regions_failed_reservations",
+          "each reservation failing: CELLID_ERR_INTERNAL and no array");
+
+    fail_reservation(0);
+    split = NULL;
+    cellid_status status = find_split_regions(fl, xmax, ymax, &split);
+    check(status == CELLID_OK && split != NULL && split[0] == 2 && split[(ymax - 1) * xmax] == 1,
+          "find_split_regions_failed_reservations", "with no failure, the two halves again");
+    free(split);
+    free(fl);
+}
+
 int main(void)
 {
     test_find_split_regions();
+    test_find_split_regions_failed_reservations();
     test_find_split_regions_small_image();
     test_copy_cell();
     test_copy_cell_other_cases();
