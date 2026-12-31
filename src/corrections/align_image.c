@@ -65,6 +65,7 @@ End-copyright-notice-for-Libtiff
 #include <stdio.h>
 #include <stdlib.h>
 #include "corrections.h"
+#include "memory/memory.h"
 
 float *f_save=NULL;
 int xdim=-999;
@@ -96,10 +97,14 @@ double diff_stat(int,int,float*);
  * @param xdim_in Width.
  * @param ydim_in Height.
  * @param flag    Which reference to use.
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if memory could not be reserved:
+ *         then @p f is left as it came, and if the reference could not be
+ *         kept the next call keeps it again. Until 1.6.0 it returned nothing,
+ *         and a failed reservation crashed.
  *
  * @ingroup corrections
  */
-void align_image(float *f, int xdim_in, int ydim_in, int flag){
+cellid_status align_image(float *f, int xdim_in, int ydim_in, int flag){
   //Compare f to f_save to find an overlap offset. Change the values
   //of f to the new offset positions.
 
@@ -130,11 +135,16 @@ void align_image(float *f, int xdim_in, int ydim_in, int flag){
     yuse_high=(ydim-use_boundary);
     if (yuse_high<=yuse_low) yuse_high=ydim;
 
-    f_save=(float *)malloc(xdim_ydim*sizeof(float));
+    f_save=(float *)cellid_malloc(xdim_ydim*sizeof(float));
+    if (f_save==NULL){ //Out of memory: no reference; the next call tries again
+      xdim=-999;
+      ydim=-999;
+      return CELLID_ERR_INTERNAL;
+    }
     for (i=0;i<xdim_ydim;i++){
       f_save[i]=f[i];
     }
-    return;
+    return CELLID_OK;
   }
 
   //Vary an offset to minimize diff_stat
@@ -196,7 +206,10 @@ void align_image(float *f, int xdim_in, int ydim_in, int flag){
   
   //Correct image for offset
   if ((offx!=0)||(offy!=0)){
-    work=(float *)malloc(xdim_ydim*sizeof(float));
+    work=(float *)cellid_malloc(xdim_ydim*sizeof(float));
+    if (work==NULL){ //Out of memory: the image is left as it came, not shifted
+      return CELLID_ERR_INTERNAL;
+    }
     for(i=0;i<xdim_ydim;i++)work[i]=f[i];
 
     //offx=-offx;
@@ -217,7 +230,7 @@ void align_image(float *f, int xdim_in, int ydim_in, int flag){
     free(work);
   }
 
-  return;
+  return CELLID_OK;
   
 }
 

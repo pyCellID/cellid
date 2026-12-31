@@ -31,7 +31,7 @@ PLAIN_MEMORY = ROOT / "src" / "memory" / "memory.c"
 MEMORY_FOR_TESTS = ROOT / "tests" / "c" / "memory_for_tests.c"
 
 # Modules that a module uses, compiled with its test program.
-DEPENDENCIES = {"fret": ["regions"], "core": ["geometry"]}
+DEPENDENCIES = {"fret": ["regions"], "core": ["geometry"], "corrections": ["geometry"]}
 
 
 def module_of(program):
