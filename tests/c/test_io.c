@@ -15,6 +15,7 @@
 #include <tiffio.h>
 
 #include "io/io.h"
+#include "memory_for_tests.h"
 
 static int failures = 0;
 
@@ -349,6 +350,58 @@ static void test_exposure(void)
           "Exposure: 250 at the end of the file is 250 (B33)");
 }
 
+/* Errors and memory (after 1.6.0): each reservation of io fails in turn. Out of
+ * memory, io answers as for a file it cannot read or write (exit codes 4 and 7
+ * in cell): reading returns NULL, writing returns 0, the tags are not read. The
+ * next call, with no failure, works again. */
+static void test_failed_reservations(void)
+{
+    float data[3] = {10.0f, 20.0f, 30.0f};
+    int xmax, ymax, d, t;
+    float x, y;
+    float *read;
+    char what[90];
+
+    /* Writing: one reservation, the buffer of 8 or 16 bits. */
+    fail_reservation(1);
+    check(output_data_to_tif_file("fail16.tif", data, 3, 1, NULL, 0, 16, 0, 0) == 0,
+          "failed_reservations", "writing 16 bits, its buffer fails: 0");
+    fail_reservation(1);
+    check(output_data_to_tif_file("fail8.tif", data, 3, 1, NULL, 0, 8, 0, 0) == 0,
+          "failed_reservations", "writing 8 bits, its buffer fails: 0");
+    fail_reservation(0);
+    check(output_data_to_tif_file("fail16.tif", data, 3, 1, NULL, 0, 16, 0, 0) == 1,
+          "failed_reservations", "writing works again");
+    output_data_to_tif_file("fail8.tif", data, 3, 1, NULL, 0, 8, 0, 0);
+
+    /* Reading: the image (reservation 1) and the 16 or 8 bits read (2). */
+    for (int n = 1; n <= 2; n++) {
+        const char *files[2] = {"fail16.tif", "fail8.tif"};
+        for (int k = 0; k < 2; k++) {
+            fail_reservation(n);
+            read = get_data_from_tif_file((char *)files[k], 0, NULL, &xmax, &ymax);
+            snprintf(what, sizeof what, "reading %s, reservation %d fails: NULL", files[k], n);
+            check(read == NULL, "failed_reservations", what);
+            free(read);
+        }
+    }
+    fail_reservation(0);
+    read = get_data_from_tif_file("fail16.tif", 0, NULL, &xmax, &ymax);
+    check(read != NULL && read[2] == 30.0f, "failed_reservations", "reading works again");
+    free(read);
+
+    /* The TIFF tags: the start of the list (1) and each tag (2 is the first). */
+    write_tif_with_datetime("date.tif", "2019:10:21 18:10:26");
+    for (int n = 1; n <= 2; n++) {
+        fail_reservation(n);
+        snprintf(what, sizeof what, "reading the tags, reservation %d fails: 0", n);
+        check(get_date_and_time("date.tif", &d, &t, &x, &y) == 0, "failed_reservations", what);
+    }
+    fail_reservation(0);
+    check(get_date_and_time("date.tif", &d, &t, &x, &y) == 1, "failed_reservations",
+          "the tags are read again");
+}
+
 int main(void)
 {
     test_digits_to_string();
@@ -363,6 +416,7 @@ int main(void)
     test_unsupported_images();
     test_damaged_tag_directories();
     test_exposure();
+    test_failed_reservations();
     printf("%s: %d failed\n", failures ? "FAIL" : "OK", failures);
     return failures ? 1 : 0;
 }

@@ -83,6 +83,7 @@ End-copyright-notice-for-Libtiff
 #include <string.h>
 #include <stdlib.h>
 #include "io.h"
+#include "memory/memory.h"
 
 #define UIC1Tag 33628
 #define STACK_TAG 33629
@@ -560,7 +561,7 @@ struct tag_list *read_tags(FILE *fp){
   }
 
   //Start the list
-  tags=(struct tag_list *)malloc(sizeof(struct tag_list));
+  tags=(struct tag_list *)cellid_malloc(sizeof(struct tag_list));
   if (tags==NULL){
     printf("Not enough memory to read the TIFF tags.\n");
     return NULL;
@@ -603,7 +604,7 @@ struct tag_list *read_tags(FILE *fp){
     n_entries=two_bytes;
     for (i=0;i<n_entries;i++){
       //Make a new tag structure
-      cur=(struct tag_list *)malloc(sizeof(struct tag_list));
+      cur=(struct tag_list *)cellid_malloc(sizeof(struct tag_list));
       if (cur==NULL){
         printf("Not enough memory to read the TIFF tags.\n");
         free_tag_list(tags);
