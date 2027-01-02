@@ -187,6 +187,7 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
     point_list_free(cells->boundary_phalfminor[i]);
 
     cells->boundary_p1[i]=boundary_from_r_vs_theta();
+    if (cells->boundary_p1[i]==NULL) status=CELLID_ERR_INTERNAL; //Out of memory
     cells->interior_p1[i]=find_interior_points(images,cells->boundary_p1[i]);
 
     //Minus 1
@@ -195,6 +196,7 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
     cells->boundary_m1[i]=boundary_from_r_vs_theta();
+    if (cells->boundary_m1[i]==NULL) status=CELLID_ERR_INTERNAL; //Out of memory
     cells->interior_m1[i]=find_interior_points(images,cells->boundary_m1[i]);
 
     //Minus 2
@@ -203,6 +205,7 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
     cells->boundary_m2[i]=boundary_from_r_vs_theta();
+    if (cells->boundary_m2[i]==NULL) status=CELLID_ERR_INTERNAL; //Out of memory
     cells->interior_m2[i]=find_interior_points(images,cells->boundary_m2[i]);
 
     //Minus 3
@@ -211,10 +214,12 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
       if (r_vs_theta[j]<1.0)r_vs_theta[j]=1.0;
     }
     cells->boundary_m3[i]=boundary_from_r_vs_theta();
+    if (cells->boundary_m3[i]==NULL) status=CELLID_ERR_INTERNAL; //Out of memory
     cells->interior_m3[i]=find_interior_points(images,cells->boundary_m3[i]);
 
-    //Calculate volume and some other parameters. On failure the loop goes
-    //on, so every contour freed above is made again.
+    //Calculate volume and some other parameters. On failure (here or in a
+    //contour above) the loop goes on, so every contour freed above is made
+    //again, or left NULL.
     if (calculate_volume(images,cells->interior[i],cells->boundary[i],
 		     (shape->vol_sphere+i),
 		     (shape->vol_cone+i),
@@ -244,6 +249,7 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
       r_vs_theta[j]=(r_save[j]+5.0);
     }
     cells->boundary_p5[i]=boundary_from_r_vs_theta();
+    if (cells->boundary_p5[i]==NULL) status=CELLID_ERR_INTERNAL; //Out of memory
 
     //Plus minor/2
     tmp1=(shape->minor_axis1[i])/2.0;
@@ -251,6 +257,7 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
       r_vs_theta[j]=(r_save[j]+tmp1);
     }
     cells->boundary_phalfminor[i]=boundary_from_r_vs_theta();
+    if (cells->boundary_phalfminor[i]==NULL) status=CELLID_ERR_INTERNAL; //Out of memory
   }
 
 
@@ -695,6 +702,11 @@ int overlap(const struct overlap_map *map,struct point *begin, int offset_i, int
 /**
  * @brief Allocates one point of a contour or interior list.
  *
+ * @return The point, or NULL if it could not be reserved. Its callers use
+ *         the point at once; each checks it in the step of its module
+ *         (find_interior_points() in a step of its own, since its NULL already
+ *         means no interior).
+ *
  * @ingroup geometry
  */
 struct point *point_malloc(void){
@@ -703,8 +715,8 @@ struct point *point_malloc(void){
   //This system assumed that you would de-allocate points in reverse order
   //of their allocation, but I don't think that's really true anymore.
   //So just do malloc() and free().
-  p=(struct point *)malloc(sizeof(struct point));
-  return p;
+  p=(struct point *)cellid_malloc(sizeof(struct point));
+  return p; //NULL if it could not be reserved
 }
 
 /**********************************************************/
@@ -976,6 +988,10 @@ cellid_status r_vs_theta_from_boundary(struct point *p){
  * Used to draw the contours of the annuli (one pixel outside, one to three
  * inside) and of the local background.
  *
+ * @return The contour, or NULL if a point or the tables of sines and cosines
+ *         could not be reserved (the points made are freed). It never
+ *         returned NULL before, so NULL means only that.
+ *
  * @ingroup geometry
  */
 struct point *boundary_from_r_vs_theta(void){
@@ -986,10 +1002,11 @@ struct point *boundary_from_r_vs_theta(void){
   int i;
 
   if ((sin_theta==NULL)||(cos_theta==NULL)){
-    fill_cos_sin_arrays();
+    if (fill_cos_sin_arrays()!=CELLID_OK) return NULL; //Out of memory
   }
 
   p=point_malloc();
+  if (p==NULL) return NULL; //Out of memory
   p->next=NULL;
   p->prev=NULL;
   pstart=p;
@@ -999,6 +1016,10 @@ struct point *boundary_from_r_vs_theta(void){
     (p->j)=((int)(r_vs_theta[i]*((float)sin_theta[i])+centroid_y+0.5));
     //Make next boundary point
     p->next=point_malloc();
+    if (p->next==NULL){ //Out of memory: free the points made
+      point_list_free(pstart);
+      return NULL;
+    }
     ((p->next)->prev)=p;
     p=p->next;
   }
