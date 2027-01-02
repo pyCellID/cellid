@@ -2287,13 +2287,17 @@ int main(int argc, char *argv[]){
       return list_status;  // Exit code 4 or 6 (B46).
     }
 
-    load_global_arrays(&images,&map,1,fluor.fl,NULL,xmax,ymax); //Add new fl image to
+    //Add new fl image to
     //global arrays (won't use FL until after find_cells() unless we're
     //doing a FRET image since we use the fl array to do the alignment)
     //so add it here also (also do it below in case we re-align the
     //FL image) below.
     //--->Actually, load_global_arrays() just copies the pointer, so
     //it doesn't really matter if you do it again or not....
+    if(load_global_arrays(&images,&map,1,fluor.fl,NULL,xmax,ymax)!=CELLID_OK){
+      printf("Not enough memory for the map of marked pixels.\n");
+      return CELLID_ERR_INTERNAL;  // The first call reserves the map (exit code 9).
+    }
 
 
     //The third image (-g), if there is one

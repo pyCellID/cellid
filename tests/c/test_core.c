@@ -5,16 +5,24 @@
  * read_parameters_file(): its defaults, a file that sets values, and the two
  * errors it returns. The rules of parameters.txt are in
  * docs/user/parameters.md; the tests of every parameter run cell
- * (tests/test_parameters.py). tests/test_modules.py compiles and runs this
+ * (tests/test_parameters.py).
+ *
+ * load_global_arrays(): its first call reserves the map of marked pixels;
+ * if that fails it returns CELLID_ERR_INTERNAL and the next call works.
+ * tests/test_modules.py compiles and runs this
  * program in a temporary folder; it prints one line per check and exits with
  * 1 if any fails.
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cellid.h"
 #include "core/parameters.h"
+#include "core/state.h"
+#include "geometry/geometry.h"
+#include "memory_for_tests.h"
 
 static int failures = 0;
 
@@ -98,11 +106,32 @@ static void test_errors(void)
           "a missing file: CELLID_ERR_FILE (exit code 7)");
 }
 
+/* The first call reserves the map (reservation 1); when it fails, the image
+ * is not registered. */
+static void test_load_global_arrays(void)
+{
+    static float fl[4 * 3];
+    struct images images = {0, 0, 0, NULL, NULL, NULL, NULL, NULL};
+    struct overlap_map map = {NULL, 0, 0, 0, 0};
+    cellid_status status;
+
+    fail_reservation(1);
+    status = load_global_arrays(&images, &map, 1, fl, NULL, 4, 3);
+    check(status == CELLID_ERR_INTERNAL && map.over == NULL && images.fl == NULL,
+          "load_global_arrays", "the map fails: CELLID_ERR_INTERNAL, the image not registered");
+    fail_reservation(0);
+    status = load_global_arrays(&images, &map, 1, fl, NULL, 4, 3);
+    check(status == CELLID_OK && map.over != NULL && images.fl == fl && map.over_array_max == 12,
+          "load_global_arrays", "the next call reserves the map and registers the image");
+    free(map.over);
+}
+
 int main(void)
 {
     test_defaults();
     test_values();
     test_errors();
+    test_load_global_arrays();
     printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

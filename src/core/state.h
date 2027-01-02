@@ -9,10 +9,11 @@
 
 
 
+#include "cellid.h"  // cellid_status
 #include "core/images.h"
 
 struct overlap_map;  // geometry/geometry.h
-void load_global_arrays(struct images *, struct overlap_map *, int, float *, int *, int, int);
+cellid_status load_global_arrays(struct images *, struct overlap_map *, int, float *, int *, int, int);
 
 /* Shared variables (defined in core/state.c) and the constants they need. */
 #include "core/limits.h"  // max_cells, nucleus_distribution_types, max_time
