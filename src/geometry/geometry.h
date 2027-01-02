@@ -7,6 +7,7 @@
    #include "point.h"
 #endif
 
+#include "cellid.h"  // cellid_status
 #include "core/limits.h"
 #include "core/images.h"
 
@@ -113,21 +114,21 @@ struct point *find_interior_points(const struct images *,struct point *);
 void point_free(struct point *);
 void point_list_free(struct point *);
 float circumference_of_cell(struct point *);
-void update_overlap_value(struct overlap_map *);
+cellid_status update_overlap_value(struct overlap_map *);
 void fill_overlap_array_with_point_list(struct overlap_map *,struct point *);
 
 /* From segment.c */
-void r_vs_theta_from_boundary(struct point*);
+cellid_status r_vs_theta_from_boundary(struct point*);
 struct point *boundary_from_r_vs_theta(void);
-void fill_cos_sin_arrays(void);
+cellid_status fill_cos_sin_arrays(void);
 void statistics_from_r_vs_theta(int,
 				float *,float *,float *,float *,
 				float *,float *);
-int calculate_volume(const struct images *,struct point *,struct point *,
+cellid_status calculate_volume(const struct images *,struct point *,struct point *,
 		     float *,float *,
 		     float *,float *,
 		     float *,float *,
 		     float *,float *);
 float integrate_gaussian_from_0_to_x(float,float);
 struct found_cells;  // segmentation/segmentation.h
-void calculate_global_stats_from_interior_and_boundary(const struct images *,struct cell_shape *,struct found_cells *);
+cellid_status calculate_global_stats_from_interior_and_boundary(const struct images *,struct cell_shape *,struct found_cells *);

@@ -77,6 +77,7 @@ End-copyright-notice-for-Libtiff
 #include "core/state.h"
 #include "segmentation/segmentation.h"  // struct found_cells
 #include "geometry.h"
+#include "memory/memory.h"
 
 /* Copies of constants of segment.c, with the same text: fft.c has its own
  * twopi, so they cannot go to a shared header. */
@@ -121,11 +122,16 @@ double max_gaussian_integral=5.0;
  * contours it builds are measured later by
  * calculate_fluorescence_with_r_info().
  *
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if a table or a scratch array
+ *         could not be reserved (the volumes of that cell are then not
+ *         calculated).
+ *
  * @ingroup geometry
  */
-void calculate_global_stats_from_interior_and_boundary(const struct images *images,struct cell_shape *shape,struct found_cells *cells){
+cellid_status calculate_global_stats_from_interior_and_boundary(const struct images *images,struct cell_shape *shape,struct found_cells *cells){
 
   int i,j;
+  cellid_status status=CELLID_OK;
   float r_save[n_points_r_vs_theta];
 
   struct point *p;
@@ -136,7 +142,9 @@ void calculate_global_stats_from_interior_and_boundary(const struct images *imag
 
   for(i=0;i<cells->n_found;i++){
     shape->fft_stat[i]=((float)(FFT_ratio(cells->boundary[i])));
-    r_vs_theta_from_boundary(cells->boundary[i]);
+    if (r_vs_theta_from_boundary(cells->boundary[i])!=CELLID_OK){
+      return CELLID_ERR_INTERNAL; //Out of memory; nothing freed yet for cell i
+    }
 
     for(j=0;j<n_points_r_vs_theta;j++){
       r_save[j]=r_vs_theta[j];
@@ -200,8 +208,9 @@ void calculate_global_stats_from_interior_and_boundary(const struct images *imag
     cells->boundary_m3[i]=boundary_from_r_vs_theta();
     cells->interior_m3[i]=find_interior_points(images,cells->boundary_m3[i]);
 
-    //Calculate volume and some other parameters
-    calculate_volume(images,cells->interior[i],cells->boundary[i],
+    //Calculate volume and some other parameters. On failure the loop goes
+    //on, so every contour freed above is made again.
+    if (calculate_volume(images,cells->interior[i],cells->boundary[i],
 		     (shape->vol_sphere+i),
 		     (shape->vol_cone+i),
 		     (shape->vol_eff_1+i),
@@ -210,9 +219,9 @@ void calculate_global_stats_from_interior_and_boundary(const struct images *imag
 		     (shape->vol_eff_4+i),
 		     (shape->vol_eff_5+i),
 		     (shape->vol_eff_6+i)
-		     );
+		     )!=CELLID_OK) status=CELLID_ERR_INTERNAL;
     //Re-calculate volume at r+1 to get surface area
-    calculate_volume(images,cells->interior_p1[i],cells->boundary_p1[i],
+    if (calculate_volume(images,cells->interior_p1[i],cells->boundary_p1[i],
 		     (shape->surface_area+i),
 		     &tmp,
 		     &tmp,
@@ -220,7 +229,7 @@ void calculate_global_stats_from_interior_and_boundary(const struct images *imag
 		     &tmp,
 		     &tmp,
 		     &tmp,
-		     &tmp);
+		     &tmp)!=CELLID_OK) status=CELLID_ERR_INTERNAL;
     shape->surface_area[i]-=shape->vol_sphere[i];
 
     //And we do +5 and +minor/2 for local background stuff. Here
@@ -274,7 +283,7 @@ void calculate_global_stats_from_interior_and_boundary(const struct images *imag
   //output_data_to_tif_file("test.tif",c,xmax,ymax,NULL,0,8,0,"");
   //exit(0);
 
-  return;
+  return status;
 }
 
 /*****************************************************/
@@ -548,9 +557,15 @@ int do_segments_intersect(
  * @brief Changes the value that marks pixels in the overlap array, so that it
  * is never 0.
  *
+ * The array is reserved on the first call, which load_global_arrays() makes.
+ *
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the array could not be
+ *         reserved (then it is NULL, and the next call tries again). Only the
+ *         first call reserves, so only load_global_arrays() reads it.
+ *
  * @ingroup geometry
  */
-void update_overlap_value(struct overlap_map *map){
+cellid_status update_overlap_value(struct overlap_map *map){
 
   int u;
 
@@ -558,7 +573,8 @@ void update_overlap_value(struct overlap_map *map){
   //This way 0 can be used to consistently elsewhere to mark bad points
   //or some such thing.
   if(map->over==NULL){
-    map->over=(unsigned char *)malloc(map->over_array_max*sizeof(unsigned char));
+    map->over=(unsigned char *)cellid_malloc(map->over_array_max*sizeof(unsigned char));
+    if(map->over==NULL) return CELLID_ERR_INTERNAL; //Out of memory; tried again next call
     map->overlap_value=1;
     for(u=0;u<map->over_array_max;u++) map->over[u]=map->overlap_value;
   }
@@ -569,7 +585,7 @@ void update_overlap_value(struct overlap_map *map){
     for(u=0;u<map->over_array_max;u++) map->over[u]=1; //Reset array
 
   }
-  return;
+  return CELLID_OK;
 }
 
 /***********************************************************/
@@ -795,17 +811,27 @@ float circumference_of_cell(struct point *begin){
 /**
  * @brief Tabulates the cosines and sines of the 128 angles used for the radii.
  *
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the tables could not be
+ *         reserved; then both are NULL.
+ *
  * @ingroup geometry
  */
-void fill_cos_sin_arrays(void){
+cellid_status fill_cos_sin_arrays(void){
 
   int i;
   double theta;
   free(sin_theta);
   free(cos_theta);
 
-  sin_theta=(double *)malloc(n_points_r_vs_theta*sizeof(double));
-  cos_theta=(double *)malloc(n_points_r_vs_theta*sizeof(double));
+  sin_theta=(double *)cellid_malloc(n_points_r_vs_theta*sizeof(double));
+  cos_theta=(double *)cellid_malloc(n_points_r_vs_theta*sizeof(double));
+  if ((sin_theta==NULL)||(cos_theta==NULL)){ //Out of memory: neither table
+    free(cos_theta);
+    free(sin_theta);
+    cos_theta=NULL;
+    sin_theta=NULL;
+    return CELLID_ERR_INTERNAL;
+  }
 
   dtheta=twopi/((double)n_points_r_vs_theta);
   for(i=0;i<n_points_r_vs_theta;i++){
@@ -813,7 +839,7 @@ void fill_cos_sin_arrays(void){
     cos_theta[i]=cos(theta);
     sin_theta[i]=sin(theta);
   }
-
+  return CELLID_OK;
 }
 
 /***********************************************************/
@@ -827,10 +853,14 @@ void fill_cos_sin_arrays(void){
  * rays can cut the contour twice or miss it (C30).
  *
  * @param p First point of the contour.
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the tables of sines and
+ *         cosines could not be reserved (then r_vs_theta is not filled).
+ *         The first call reserves them; boundary_from_r_vs_theta() and
+ *         statistics_from_r_vs_theta() run after it and find them ready.
  *
  * @ingroup geometry
  */
-void r_vs_theta_from_boundary(struct point *p){
+cellid_status r_vs_theta_from_boundary(struct point *p){
   //p is a linked list of boundary points. Use them to calculate
   //radius vs theta (starting at centroid).
 
@@ -853,7 +883,7 @@ void r_vs_theta_from_boundary(struct point *p){
   int i;
 
   if ((sin_theta==NULL)||(cos_theta==NULL)){
-    fill_cos_sin_arrays();
+    if (fill_cos_sin_arrays()!=CELLID_OK) return CELLID_ERR_INTERNAL; //Out of memory
   }
 
   //Find start of list
@@ -869,7 +899,7 @@ void r_vs_theta_from_boundary(struct point *p){
     for(i=0;i<n_points_r_vs_theta;i++){
       r_vs_theta[i]=0.0;
     }
-    return;
+    return CELLID_OK;
   }
   total_length=0.0;
   sumx=0.0;
@@ -931,7 +961,7 @@ void r_vs_theta_from_boundary(struct point *p){
     r_vs_theta[i]=(float)(sqrt( x1*x1 + y1*y1));
   }
 
-  return;
+  return CELLID_OK;
 }
 
 /***********************************************************/
@@ -979,6 +1009,39 @@ struct point *boundary_from_r_vs_theta(void){
 
 /***********************************************************/
 /**
+ * @brief Fills the table of integrate_gaussian_from_0_to_x().
+ *
+ * Until 1.6.0 this was part of integrate_gaussian_from_0_to_x(), which
+ * returns a number and so cannot say that the table failed:
+ * calculate_volume() calls this first and returns the error.
+ *
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the table could not be
+ *         reserved (then it stays NULL).
+ * @ingroup geometry
+ */
+static cellid_status fill_gaussian_integral(void){
+  double dz,z,sum,invnorm;
+  int i;
+
+    gaussian_integral=(double *)cellid_malloc(sizeof(double)*
+				       gaussian_integral_nbins);
+    if (gaussian_integral==NULL) return CELLID_ERR_INTERNAL; //Out of memory
+    dz=(max_gaussian_integral)/((double)gaussian_integral_nbins);
+    gaussian_integral_bin_width=((float)dz);
+    invnorm=1.0/sqrt(2.0*3.1415926535);
+    z=dz/2.0; //start in middle of bin
+    sum=0.0;
+    for(i=0;i<gaussian_integral_nbins;i++){
+      //      sum+=(dz*invnorm*exp(-z*z/2.0));
+      sum+=(dz*invnorm/sqrt(1.0+z*z));
+      gaussian_integral[i]=sum;
+      z+=dz;
+    }
+  return CELLID_OK;
+}
+
+/***********************************************************/
+/**
  * @brief Volume and surface of a cell from the distance of each interior pixel
  * to the contour (con.vol, sphere.vol, a.surf).
  *
@@ -987,9 +1050,14 @@ struct point *boundary_from_r_vs_theta(void){
  * its sphere volume minus sphere.vol gives a.surf
  * (calculate_global_stats_from_interior_and_boundary()).
  *
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the table of
+ *         integrate_gaussian_from_0_to_x() or a scratch array could not be
+ *         reserved; then the outputs are not written. Until 1.6.0 it
+ *         returned 1, which no caller read.
+ *
  * @ingroup geometry
  */
-int calculate_volume(const struct images *images,struct point *p_interior,
+cellid_status calculate_volume(const struct images *images,struct point *p_interior,
 		     struct point *p_boundary,
 		     float *v_sphere_out,
 		     float *v_cone_out,
@@ -1043,10 +1111,16 @@ int calculate_volume(const struct images *images,struct point *p_interior,
   sigma_e/=del_z;
   gauss_weight=((float)(sqrt(2.0*3.1415926)));
 
+  //Table of integrate_gaussian_from_0_to_x(), which can't return an error
+  if (gaussian_integral==NULL){
+    if (fill_gaussian_integral()!=CELLID_OK) return CELLID_ERR_INTERNAL; //Out of memory
+  }
+
   //During loop over interior, keep track of min and max of {ix,iy} so
   //can make another array to keep track of heights.
   if (work_array==NULL){
-    work_array=(int *)malloc(images->xmax_ymax*sizeof(int));
+    work_array=(int *)cellid_malloc(images->xmax_ymax*sizeof(int));
+    if (work_array==NULL) return CELLID_ERR_INTERNAL; //Out of memory
   }
   ix_min=2*images->xmax;
   iy_min=2*images->ymax;
@@ -1085,8 +1159,13 @@ int calculate_volume(const struct images *images,struct point *p_interior,
   //Create an array to keep track of heights
   xmax_cell=(ix_max-ix_min)+1;
   ymax_cell=(iy_max-iy_min)+1;
-  height=(float *)malloc(xmax_cell*ymax_cell*sizeof(float));
-  height0=(float *)malloc(xmax_cell*ymax_cell*sizeof(float));
+  height=(float *)cellid_malloc(xmax_cell*ymax_cell*sizeof(float));
+  height0=(float *)cellid_malloc(xmax_cell*ymax_cell*sizeof(float));
+  if ((height==NULL)||(height0==NULL)){ //Out of memory
+    free(height0);
+    free(height);
+    return CELLID_ERR_INTERNAL;
+  }
   for(uh=0;uh<xmax_cell*ymax_cell;uh++){
     height[uh]=0.0;
   }
@@ -1201,7 +1280,7 @@ int calculate_volume(const struct images *images,struct point *p_interior,
   (*v_eff_5_out)=v_eff5;
   (*v_eff_6_out)=v_eff6;
 
-  return 1.0;
+  return CELLID_OK;
 }
 
 /***********************************************************/
@@ -1219,27 +1298,13 @@ float integrate_gaussian_from_0_to_x(float x,float sigma){
   //1/sqrt(2*pi)*exp(-z**2/2) and then doing
   //z=x/sigma, d(x/sigma)=dz....
 
-  double dz,z,sum,invnorm;
   int i;
 
   float absx;
   float integral;
 
-  if (gaussian_integral==NULL){
-    gaussian_integral=(double *)malloc(sizeof(double)*
-				       gaussian_integral_nbins);
-    dz=(max_gaussian_integral)/((double)gaussian_integral_nbins);
-    gaussian_integral_bin_width=((float)dz);
-    invnorm=1.0/sqrt(2.0*3.1415926535);
-    z=dz/2.0; //start in middle of bin
-    sum=0.0;
-    for(i=0;i<gaussian_integral_nbins;i++){
-      //      sum+=(dz*invnorm*exp(-z*z/2.0));
-      sum+=(dz*invnorm/sqrt(1.0+z*z));
-      gaussian_integral[i]=sum;
-      z+=dz;
-    }
-  }
+  //The table is filled by calculate_volume(), the only caller, before the
+  //first call (fill_gaussian_integral()).
 
   if (sigma<=0.0){
     return 0.0;

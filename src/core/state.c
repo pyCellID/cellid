@@ -131,10 +131,13 @@ float *fl=NULL;   //Fluorescence image array; only sort_list_by_fl() of legacy r
  * @param v2       Label array, when used.
  * @param xmax_in  Width.
  * @param ymax_in  Height.
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the map could not be
+ *         reserved (then the image is not registered). Only the first call
+ *         reserves it, so only that call in main() reads it.
  *
  * @ingroup core
  */
-void load_global_arrays(struct images *images, struct overlap_map *map, int type, float *v1, int *v2,int xmax_in, int ymax_in){
+cellid_status load_global_arrays(struct images *images, struct overlap_map *map, int type, float *v1, int *v2,int xmax_in, int ymax_in){
   // load_global_arrays() just copies the pointer
   xmax=xmax_in;
   ymax=ymax_in;
@@ -146,7 +149,8 @@ void load_global_arrays(struct images *images, struct overlap_map *map, int type
   map->ymax=ymax;
   map->over_array_max=xmax_ymax;
   if (map->over==NULL){
-    update_overlap_value(map); //Will malloc over() if over==NULL
+    //Will malloc over() if over==NULL
+    if (update_overlap_value(map)!=CELLID_OK) return CELLID_ERR_INTERNAL; //Out of memory
   }
   if (type==0){
     c=v1;
@@ -165,4 +169,5 @@ void load_global_arrays(struct images *images, struct overlap_map *map, int type
     fflush(stdout);
     exit(9);  // Exit code for an internal error (M18; was 0 until 1.5.0)
   }
+  return CELLID_OK;
 }
