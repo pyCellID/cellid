@@ -70,6 +70,7 @@ End-copyright-notice-for-Libtiff
 
 #include "core/state.h"
 #include "geometry.h"
+#include "memory/memory.h"
 
 #define max_log_2 50
 
@@ -205,7 +206,8 @@ struct complex *FFT_of_r_vs_theta(struct point *p){
   y0=sumy/total_length;
   //  printf("Centroid: (%e,%e)\n",x0,y0);
 
-  r=(struct complex *)malloc(npoints*sizeof(struct complex));
+  r=(struct complex *)cellid_malloc(npoints*sizeof(struct complex));
+  if(r==NULL) return NULL; //Out of memory
   p0=start;
   p1=start->next;
   //Now transform the polygon into npoints of (r,theta) for theta from 0 to

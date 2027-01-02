@@ -5,13 +5,16 @@
  *
  * The functions that reserve a table or a scratch array on their first call:
  * each reservation fails in turn (tests/c/memory_for_tests.c), the function
- * returns CELLID_ERR_INTERNAL and the next call works. tests/test_modules.py
+ * returns CELLID_ERR_INTERNAL and the next call works. The Fourier transforms
+ * return NULL instead, and the next call gives the same result as a call
+ * with no failure. tests/test_modules.py
  * compiles and runs this program in a temporary folder; it prints one line
  * per check and exits with 1 if any fails.
  */
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "cellid.h"
 #include "geometry/geometry.h"
@@ -149,11 +152,148 @@ static void test_calculate_volume(void)
           "calculate_volume", "the next call reserves only the heights and returns volumes");
 }
 
+/* A complex array of n values with no symmetry. */
+static void fill_data(struct complex *data, int n)
+{
+    int k;
+
+    for (k = 0; k < n; k++) {
+        data[k].r = (double)((k * 7) % 5) - 1.5;
+        data[k].i = (double)((k * 3) % 4) * 0.25;
+    }
+}
+
+/* FFT_1d(): the table w of a new length, then every array of the
+ * recursion, fail in turn. After w fails for another length, the length
+ * kept before reserves w again instead of using it NULL (B55). */
+static void test_fft_1d(void)
+{
+    struct complex data[16], expected[8];
+    struct complex *out;
+    int made, n, all_null = 1;
+
+    fill_data(data, 16);
+    fail_reservation(1);
+    out = FFT_1d(data, 8, 1);
+    check(out == NULL, "FFT_1d", "the table w fails: NULL");
+    fail_reservation(0);
+    out = FFT_1d(data, 8, 1);
+    made = reservations_made();
+    check(out != NULL && made == 16, "FFT_1d",
+          "the next call works: w and the 15 arrays of the recursion");
+    memcpy(expected, out, sizeof expected);
+    free(out);
+
+    fail_reservation(0);
+    out = FFT_1d(data, 8, 1);
+    made = reservations_made();
+    free(out);
+    for (n = 1; n <= made; n++) {
+        fail_reservation(n);
+        out = FFT_1d(data, 8, 1);
+        if (out != NULL) {
+            all_null = 0;
+            free(out);
+        }
+    }
+    check(all_null && made == 15, "FFT_1d", "each of the 15 arrays fails in turn: NULL");
+    fail_reservation(0);
+    out = FFT_1d(data, 8, 1);
+    check(out != NULL && memcmp(out, expected, sizeof expected) == 0, "FFT_1d",
+          "the next call gives the same transform");
+    free(out);
+
+    fail_reservation(1);
+    out = FFT_1d(data, 16, 1);
+    check(out == NULL, "FFT_1d", "the table w of length 16 fails: NULL");
+    fail_reservation(0);
+    out = FFT_1d(data, 8, 1);
+    check(out != NULL && reservations_made() == 16 && memcmp(out, expected, sizeof expected) == 0,
+          "FFT_1d", "length 8 again reserves w again and gives the same transform (B55)");
+    free(out);
+}
+
+/* FFT_2d(): its output array and every array of the recursion fail in
+ * turn (w is kept from the first call). */
+static void test_fft_2d(void)
+{
+    struct complex data[16], expected[16];
+    struct complex *out;
+    int made, n, all_null = 1;
+
+    fill_data(data, 16);
+    fail_reservation(0);
+    out = FFT_2d(data, 4, 1);
+    check(out != NULL, "FFT_2d", "with no failure, a transform");
+    memcpy(expected, out, sizeof expected);
+    free(out);
+    fail_reservation(0);
+    out = FFT_2d(data, 4, 1);
+    made = reservations_made();
+    free(out);
+    for (n = 1; n <= made; n++) {
+        fail_reservation(n);
+        out = FFT_2d(data, 4, 1);
+        if (out != NULL) {
+            all_null = 0;
+            free(out);
+        }
+    }
+    check(all_null && made == 1 + 8 * 7, "FFT_2d",
+          "the output and each of the 56 arrays of the recursion fail in turn: NULL");
+    fail_reservation(0);
+    out = FFT_2d(data, 4, 1);
+    check(out != NULL && memcmp(out, expected, sizeof expected) == 0, "FFT_2d",
+          "the next call gives the same transform");
+    free(out);
+}
+
+/* FFT_of_r_vs_theta(): the radii and then every reservation of FFT_1d()
+ * fail in turn. */
+static void test_fft_of_r_vs_theta(void)
+{
+    struct point boundary[16], interior[9];
+    struct complex expected[128];
+    struct complex *out;
+    struct point *p;
+    int n_boundary, n_interior, made, n, all_null = 1;
+
+    n_boundary = square(boundary, interior, &n_interior);
+    p = link_points(boundary, n_boundary);
+    fail_reservation(0);
+    out = FFT_of_r_vs_theta(p);
+    free(out);
+    fail_reservation(0);
+    out = FFT_of_r_vs_theta(p);
+    made = reservations_made();
+    check(out != NULL, "FFT_of_r_vs_theta", "with no failure, a transform");
+    memcpy(expected, out, sizeof expected);
+    free(out);
+    for (n = 1; n <= made; n++) {
+        fail_reservation(n);
+        out = FFT_of_r_vs_theta(p);
+        if (out != NULL) {
+            all_null = 0;
+            free(out);
+        }
+    }
+    check(all_null && made == 1 + 255, "FFT_of_r_vs_theta",
+          "the radii and each of the 255 arrays of the transform fail in turn: NULL");
+    fail_reservation(0);
+    out = FFT_of_r_vs_theta(p);
+    check(out != NULL && memcmp(out, expected, sizeof expected) == 0, "FFT_of_r_vs_theta",
+          "the next call gives the same transform");
+    free(out);
+}
+
 int main(void)
 {
     test_update_overlap_value();
     test_r_vs_theta_from_boundary();
     test_calculate_volume();
+    test_fft_1d();
+    test_fft_2d();
+    test_fft_of_r_vs_theta();
     printf("\n%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }
