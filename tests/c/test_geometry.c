@@ -249,41 +249,84 @@ static void test_fft_2d(void)
 }
 
 /* FFT_of_r_vs_theta(): the radii and then every reservation of FFT_1d()
- * fail in turn. */
+ * fail in turn: CELLID_ERR_INTERNAL and no transform. A contour of one
+ * point has no transform, and that is not an error. */
 static void test_fft_of_r_vs_theta(void)
 {
     struct point boundary[16], interior[9];
     struct complex expected[128];
     struct complex *out;
     struct point *p;
-    int n_boundary, n_interior, made, n, all_null = 1;
+    int n_boundary, n_interior, made, n, all_failed = 1;
+    cellid_status status;
 
     n_boundary = square(boundary, interior, &n_interior);
     p = link_points(boundary, n_boundary);
     fail_reservation(0);
-    out = FFT_of_r_vs_theta(p);
+    FFT_of_r_vs_theta(p, &out);
     free(out);
     fail_reservation(0);
-    out = FFT_of_r_vs_theta(p);
+    status = FFT_of_r_vs_theta(p, &out);
     made = reservations_made();
-    check(out != NULL, "FFT_of_r_vs_theta", "with no failure, a transform");
+    check(status == CELLID_OK && out != NULL, "FFT_of_r_vs_theta", "with no failure, a transform");
     memcpy(expected, out, sizeof expected);
     free(out);
     for (n = 1; n <= made; n++) {
         fail_reservation(n);
-        out = FFT_of_r_vs_theta(p);
-        if (out != NULL) {
-            all_null = 0;
+        status = FFT_of_r_vs_theta(p, &out);
+        if (status != CELLID_ERR_INTERNAL || out != NULL) {
+            all_failed = 0;
             free(out);
         }
     }
-    check(all_null && made == 1 + 255, "FFT_of_r_vs_theta",
-          "the radii and each of the 255 arrays of the transform fail in turn: NULL");
+    check(all_failed && made == 1 + 255, "FFT_of_r_vs_theta",
+          "the radii and each of the 255 arrays of the transform fail in turn: "
+          "CELLID_ERR_INTERNAL, no transform");
     fail_reservation(0);
-    out = FFT_of_r_vs_theta(p);
-    check(out != NULL && memcmp(out, expected, sizeof expected) == 0, "FFT_of_r_vs_theta",
-          "the next call gives the same transform");
+    status = FFT_of_r_vs_theta(p, &out);
+    check(status == CELLID_OK && out != NULL && memcmp(out, expected, sizeof expected) == 0,
+          "FFT_of_r_vs_theta", "the next call gives the same transform");
     free(out);
+
+    boundary[0].next = NULL; /* one point */
+    status = FFT_of_r_vs_theta(p, &out);
+    check(status == CELLID_OK && out == NULL, "FFT_of_r_vs_theta",
+          "a contour of one point: CELLID_OK and no transform");
+    boundary[0].next = &boundary[1];
+}
+
+/* FFT_ratio(): a lack of memory is an error, not a ratio of -1 that
+ * find_cells() would read as a cell to remove (B54). */
+static void test_fft_ratio(void)
+{
+    struct point boundary[16], interior[9];
+    struct point *p;
+    int n_boundary, n_interior, made, n, all_failed = 1;
+    double expected, ratio;
+    cellid_status status;
+
+    n_boundary = square(boundary, interior, &n_interior);
+    p = link_points(boundary, n_boundary);
+    fail_reservation(0);
+    status = FFT_ratio(p, &expected);
+    made = reservations_made();
+    check(status == CELLID_OK && expected > 0.0, "FFT_ratio", "with no failure, a ratio above 0");
+    for (n = 1; n <= made; n++) {
+        ratio = 7.0;
+        fail_reservation(n);
+        status = FFT_ratio(p, &ratio);
+        if (status != CELLID_ERR_INTERNAL || ratio != 7.0) {
+            all_failed = 0;
+        }
+    }
+    check(all_failed, "FFT_ratio",
+          "each reservation fails in turn: CELLID_ERR_INTERNAL, the ratio not written (B54)");
+    fail_reservation(0);
+    status = FFT_ratio(p, &ratio);
+    check(status == CELLID_OK && ratio == expected, "FFT_ratio",
+          "the next call gives the same ratio");
+    status = FFT_ratio(NULL, &ratio);
+    check(status == CELLID_OK && ratio == -1.0, "FFT_ratio", "no contour: CELLID_OK and -1 (C15)");
 }
 
 int main(void)
@@ -294,6 +337,7 @@ int main(void)
     test_fft_1d();
     test_fft_2d();
     test_fft_of_r_vs_theta();
+    test_fft_ratio();
     printf("\n%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

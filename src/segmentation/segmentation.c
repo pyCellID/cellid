@@ -1206,12 +1206,16 @@ static void add_unmatched_upper_cells(const struct images *images,struct found_c
  *                               on the images.
  * @param max_d_over_s_cut       The cut of split_pinched_cells().
  * @param max_split_d_over_minor The other cut of split_pinched_cells().
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the circularity of a cell
+ *         could not reserve its memory (FFT_ratio(); until 1.6.0 the cell
+ *         was removed, B54).
  * @ingroup segmentation
  */
-static void find_cells_in_region(const struct parameters *parameters,const struct images *images,struct overlap_map *map,struct found_cells *cells,struct contiguous_search *csearch,double max_d_over_s_cut,double max_split_d_over_minor){
+static cellid_status find_cells_in_region(const struct parameters *parameters,const struct images *images,struct overlap_map *map,struct found_cells *cells,struct contiguous_search *csearch,double max_d_over_s_cut,double max_split_d_over_minor){
   int i,k;
   int n_p;
   float tmp;
+  double fft_ratio;
   struct point *p;
   int n_cells=0;  //Regions of this call (C106)
   int max_size;
@@ -1371,7 +1375,10 @@ static void find_cells_in_region(const struct parameters *parameters,const struc
   //of those compacted into a structure.) But if I remove them here,
   //I don't have to do that since no data has yet been calculated.
   for(i=0;i<cells->n_found;i++){
-    tmp=FFT_ratio(cells->boundary[i]);
+    if(FFT_ratio(cells->boundary[i],&fft_ratio)!=CELLID_OK){
+      return CELLID_ERR_INTERNAL; //Out of memory: not a bad fft (B54)
+    }
+    tmp=(float)fft_ratio;
     if(tmp<=0.0){ //Remove the points entirely (this happens
       //if can't get a good calculation of fft. It implies
       //cells are convex I think. In the data it looks to happen
@@ -1406,6 +1413,7 @@ static void find_cells_in_region(const struct parameters *parameters,const struc
   }
 
   remove_overlaps(map,cells);
+  return CELLID_OK;
 }
 
 /*************************************************************/
@@ -1438,7 +1446,11 @@ static void find_cells_in_region(const struct parameters *parameters,const struc
  * @param max_split_d_over_minor Cut of this image, chosen the same way.
  * @param boundary_out Receives the array of contours (linked lists of points).
  * @param interior_out Receives the array of interiors.
- * @return Number of cells found.
+ * @param n_found_out  Receives the number of cells found (until 1.6.0, the
+ *                     value returned).
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if memory could not be reserved
+ *         for the circularity (B54), the radii or the volumes of a cell;
+ *         then the outputs are not written.
  *
  * @par Columns of out_all
  * num.pix: the pixels of each interior (n_points[]), the number the size
@@ -1446,7 +1458,7 @@ static void find_cells_in_region(const struct parameters *parameters,const struc
  *
  * @ingroup segmentation
  */
-int find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out){
+cellid_status find_cells(const struct parameters *parameters,const struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,double max_d_over_s_cut,double max_split_d_over_minor,struct point ***boundary_out,struct point ***interior_out,int *n_found_out){
 
   int i;
 
@@ -1591,7 +1603,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   //Set a marker for doing fret_region_use=lower_ and then higher_fret_region
   //(Note n_found will continue to be incremented on second pass.
-  find_cells_in_region(parameters,images,map,cells,csearch,max_d_over_s_cut,max_split_d_over_minor);  //The whole image, or the lower FRET half
+  if(find_cells_in_region(parameters,images,map,cells,csearch,max_d_over_s_cut,max_split_d_over_minor)!=CELLID_OK){  //The whole image, or the lower FRET half
+    return CELLID_ERR_INTERNAL;  //Out of memory (B54)
+  }
 
   //Take care of FRET stuff comparing bottom and top, etc.
   if ((parameters->image_type==fret_bf_bottom_only)||
@@ -1603,7 +1617,9 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
     fret_region_use=higher_fret_region;
     cells->n_before_fret_copy=cells->n_found; //To mark how many already found
     printf("Number new cells found in lower region: %i\n",cells->n_found);
-    find_cells_in_region(parameters,images,map,cells,csearch,max_d_over_s_cut,max_split_d_over_minor);  //The upper half (until 1.6.0, goto fret_loop)
+    if(find_cells_in_region(parameters,images,map,cells,csearch,max_d_over_s_cut,max_split_d_over_minor)!=CELLID_OK){  //The upper half (until 1.6.0, goto fret_loop)
+      return CELLID_ERR_INTERNAL;  //Out of memory (B54)
+    }
     //If we're here then we've already done two passes. We re-sort the
     //cells so that the bottom and top cells match. Ie, for the cells
     //0<=i<n_before_copy, the match should be cell i+n_before_fret_copy.
@@ -1631,12 +1647,15 @@ int find_cells(const struct parameters *parameters,const struct images *images,s
 
   //Push the next part off to a subroutine so can change arrays more
   //easily.
-  calculate_global_stats_from_interior_and_boundary(images,shape,cells);
+  if(calculate_global_stats_from_interior_and_boundary(images,shape,cells)!=CELLID_OK){
+    return CELLID_ERR_INTERNAL;  //Out of memory
+  }
 
   *boundary_out=cells->boundary;
   *interior_out=cells->interior;
+  *n_found_out=cells->n_found;
 
-  return cells->n_found;
+  return CELLID_OK;
 }
 
 

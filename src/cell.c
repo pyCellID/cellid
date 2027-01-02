@@ -1959,7 +1959,7 @@ static int load_bright_field(const struct run_options *options,const struct imag
  * @param ymax       Their height.
  * @return 0; 6 if image_type is hexagonal_grid and the image is not square
  *         with a side that is a power of 2 (B44); 9 if a FRET image cannot be
- *         split (find_split_regions()).
+ *         split (find_split_regions()) or find_cells() runs out of memory.
  * @ingroup core
  */
 static int segment_bright_field(const struct parameters *parameters,const struct run_options *options,const struct command_line *cl,const struct current_fluorescence *fluor,struct current_bright_field *bright,struct images *images,struct cell_shape *shape,struct overlap_map *map,struct found_cells *cells,const struct cell_history *tracked,int xmax,int ymax){
@@ -2001,7 +2001,11 @@ static int segment_bright_field(const struct parameters *parameters,const struct
   }
 
   //Make sure call load_global_arrays() first:
-  bright->n_found_cells=find_cells(parameters,images,shape,map,cells,bright->max_d_over_s_cut,bright->max_split_d_over_minor,&bright->found_boundary_points,&bright->found_interior_points);
+  cellid_status found=find_cells(parameters,images,shape,map,cells,bright->max_d_over_s_cut,bright->max_split_d_over_minor,&bright->found_boundary_points,&bright->found_interior_points,&bright->n_found_cells);
+  if (found!=CELLID_OK){
+    printf("Not enough memory to find the cells.\n");
+    return found;  // exit code 9 (B54)
+  }
   //We now have a list of interior and boundary points as well as the
   //mean x and mean y of the interior points. (These are saved in
   //global variables in find_cells().)
