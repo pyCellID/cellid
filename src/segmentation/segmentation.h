@@ -51,5 +51,5 @@ struct found_cells {
 
 struct cell_shape;   // geometry/geometry.h
 struct overlap_map;  // geometry/geometry.h
-int find_cells(const struct parameters *,const struct images *,struct cell_shape *,struct overlap_map *,struct found_cells *,double,double,struct point ***,struct point ***);
+cellid_status find_cells(const struct parameters *,const struct images *,struct cell_shape *,struct overlap_map *,struct found_cells *,double,double,struct point ***,struct point ***,int *);
 void remove_overlaps(struct overlap_map *,struct found_cells *);

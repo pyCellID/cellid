@@ -85,9 +85,12 @@ int npoints=128;
  * frequencies above 0 divided by the magnitude at frequency 0 (C31). About 0.02
  * for circles and 0.24-0.27 for elongated or budding cells (C34).
  *
- * @param p0 First point of the contour.
- * @return The ratio, or a value <= 0 when it cannot be computed; find_cells()
- *         then removes the cell (C15).
+ * @param p0    First point of the contour.
+ * @param ratio Receives the ratio, or a value <= 0 when it cannot be
+ *              computed; find_cells() then removes the cell (C15).
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the transform could not
+ *         reserve its memory (then *ratio is not written). Until 1.6.0 it
+ *         returned the ratio, and -1 in that case too (B54).
  *
  * @par Columns of out_all
  * fft.stat, through fft_stat[] in
@@ -95,7 +98,7 @@ int npoints=128;
  *
  * @ingroup geometry
  */
-double FFT_ratio(struct point *p0){
+cellid_status FFT_ratio(struct point *p0,double *ratio){
   //Given a sequence of points making a polygon, calculate FFT of
   //r vs theta (centered at polygon centroid), and return ratio of the
   //energy in all frequencies above 0 to the energy in 0.
@@ -108,9 +111,12 @@ double FFT_ratio(struct point *p0){
   double return_value;
 
   if(p0==NULL){
-    return -1.0;
+    *ratio=-1.0;
+    return CELLID_OK;
   }
-  ft=FFT_of_r_vs_theta(p0);
+  if(FFT_of_r_vs_theta(p0,&ft)!=CELLID_OK){
+    return CELLID_ERR_INTERNAL; //Out of memory (B54)
+  }
   if(ft!=NULL){
     f0=0.0;
     k=0;
@@ -137,7 +143,8 @@ double FFT_ratio(struct point *p0){
   }
 
   free(ft);
-  return return_value;
+  *ratio=return_value;
+  return CELLID_OK;
 
 }
 
@@ -146,9 +153,17 @@ double FFT_ratio(struct point *p0){
  * @brief Radius against angle around the centroid of a contour, and its
  * Fourier transform (for FFT_ratio()).
  *
+ * @param p      A point of the contour.
+ * @param ft_out Receives the transform (npoints values, to be freed), or NULL
+ *               when it cannot be computed: a contour of one point, or a
+ *               centroid outside the contour.
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if an array could not be
+ *         reserved (then *ft_out is NULL too). Until 1.6.0 it returned the
+ *         transform, and NULL in all three cases (B54).
+ *
  * @ingroup geometry
  */
-struct complex *FFT_of_r_vs_theta(struct point *p){
+cellid_status FFT_of_r_vs_theta(struct point *p,struct complex **ft_out){
   //Take a list of (x,y) points as a polygon.  Using the centroid, calculate
   //r vs theta and then calculate FFT.
 
@@ -172,6 +187,8 @@ struct complex *FFT_of_r_vs_theta(struct point *p){
   int i;
 
   //Find start of list
+  *ft_out=NULL; //No transform unless one is computed
+
   while((p->prev)!=NULL) p=p->prev;
   start=p;
 
@@ -181,7 +198,7 @@ struct complex *FFT_of_r_vs_theta(struct point *p){
   p0=start;
   p1=start->next;
   if(p1==NULL){  //Only two points, not a polygon
-    return NULL;
+    return CELLID_OK; //*ft_out stays NULL
   }
   total_length=0.0;
   sumx=0.0;
@@ -207,7 +224,7 @@ struct complex *FFT_of_r_vs_theta(struct point *p){
   //  printf("Centroid: (%e,%e)\n",x0,y0);
 
   r=(struct complex *)cellid_malloc(npoints*sizeof(struct complex));
-  if(r==NULL) return NULL; //Out of memory
+  if(r==NULL) return CELLID_ERR_INTERNAL; //Out of memory
   p0=start;
   p1=start->next;
   //Now transform the polygon into npoints of (r,theta) for theta from 0 to
@@ -234,7 +251,7 @@ struct complex *FFT_of_r_vs_theta(struct point *p){
 	//centroid is probably not inside the polygon.
 	//	printf("No intersection, returning NULL\n");
 	free(r);
-	return NULL;
+	return CELLID_OK; //*ft_out stays NULL
       }
     }
     //printf("%i %e, %e\n",i,tmpx,tmpy);
@@ -248,8 +265,9 @@ struct complex *FFT_of_r_vs_theta(struct point *p){
   ft=FFT_1d(r,npoints,1);
 
   free(r);
-  			       
-  return ft;
+  if(ft==NULL) return CELLID_ERR_INTERNAL; //Out of memory (npoints is a power of 2)
+  *ft_out=ft;
+  return CELLID_OK;
 }
 
 

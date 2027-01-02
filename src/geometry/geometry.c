@@ -122,9 +122,10 @@ double max_gaussian_integral=5.0;
  * contours it builds are measured later by
  * calculate_fluorescence_with_r_info().
  *
- * @return CELLID_OK, or CELLID_ERR_INTERNAL if a table or a scratch array
- *         could not be reserved (the volumes of that cell are then not
- *         calculated).
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if memory could not be
+ *         reserved: for the transform or the radii of a cell (it stops there,
+ *         before freeing any contour of that cell), or for its volumes (they
+ *         are not calculated, and the loop goes on).
  *
  * @ingroup geometry
  */
@@ -132,6 +133,7 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
 
   int i,j;
   cellid_status status=CELLID_OK;
+  double fft_ratio;
   float r_save[n_points_r_vs_theta];
 
   struct point *p;
@@ -141,7 +143,10 @@ cellid_status calculate_global_stats_from_interior_and_boundary(const struct ima
 
 
   for(i=0;i<cells->n_found;i++){
-    shape->fft_stat[i]=((float)(FFT_ratio(cells->boundary[i])));
+    if (FFT_ratio(cells->boundary[i],&fft_ratio)!=CELLID_OK){
+      return CELLID_ERR_INTERNAL; //Out of memory (B54); nothing freed yet for cell i
+    }
+    shape->fft_stat[i]=((float)fft_ratio);
     if (r_vs_theta_from_boundary(cells->boundary[i])!=CELLID_OK){
       return CELLID_ERR_INTERNAL; //Out of memory; nothing freed yet for cell i
     }

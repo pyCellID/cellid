@@ -84,8 +84,8 @@ struct complex *FFT_2d(struct complex *, int, int);
    #define _point_
    #include "point.h"
 #endif
-struct complex *FFT_of_r_vs_theta(struct point *);
-double FFT_ratio(struct point *);
+cellid_status FFT_of_r_vs_theta(struct point *,struct complex **);
+cellid_status FFT_ratio(struct point *,double *);
 
 /* Sizes and the pool of points (point_malloc), moved from segment.c */
 #define n_points_r_vs_theta 128
