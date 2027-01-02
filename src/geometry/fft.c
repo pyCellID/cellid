@@ -70,6 +70,7 @@ End-copyright-notice-for-Libtiff
 
 #include "core/state.h"
 #include "geometry.h"
+#include "memory/memory.h"
 
 #define max_log_2 50
 
@@ -79,6 +80,40 @@ int current_fft_length=-1;
 struct complex *w=NULL;
 struct complex *fft_in=NULL;
 int inverse_recursive=1;
+
+/**********************************************************************/
+/**
+ * @brief Fills the table w of exp(i*twopi*k/N), k = 0 ... N-1, unless it
+ * already holds that of length N (current_fft_length).
+ *
+ * Until 1.6.0 this code was copied in FFT_2d() and FFT_1d().
+ *
+ * @return CELLID_OK, or CELLID_ERR_INTERNAL if the table could not be
+ *         reserved; then no table is kept (current_fft_length is -1), so
+ *         the next call reserves it again.
+ * @ingroup geometry
+ */
+static cellid_status fill_w(int N){
+  int i;
+  double dtmp;
+
+  //Make sure the exp(twopi*i/N) values are defined correctly
+  if(N!=current_fft_length){
+    free(w);
+    w=(struct complex *)cellid_malloc(N*sizeof(struct complex));
+    if(w==NULL){ //Out of memory
+      current_fft_length=-1;
+      return CELLID_ERR_INTERNAL;
+    }
+    dtmp=twopi/( (double) N );
+    for(i=0;i<N;i++){
+      (w+i)->r = cos( dtmp*( (double) i ) );
+      (w+i)->i = sin( dtmp*( (double) i ) );
+    }
+    current_fft_length=N;
+  }
+  return CELLID_OK;
+}
 
 /**********************************************************************/
 /**
@@ -112,19 +147,16 @@ struct complex *FFT_2d(struct complex *data, int N, int inverse){
     }
   }
 
-  //Make sure the exp(twopi*i/N) values are defined correctly
-  if(N!=current_fft_length){
-    free(w);
-    w=(struct complex *)malloc(N*sizeof(struct complex));
-    dtmp=twopi/( (double) N );
-    for(i=0;i<N;i++){
-      (w+i)->r = cos( dtmp*( (double) i ) );
-      (w+i)->i = sin( dtmp*( (double) i ) );
-    }
-    current_fft_length=N;
+  if(fill_w(N)!=CELLID_OK){
+    printf("Not enough memory for the FFT.\n");
+    return NULL;
   }
 
-  out=(struct complex *)malloc(sizeof(struct complex)*N*N);
+  out=(struct complex *)cellid_malloc(sizeof(struct complex)*N*N);
+  if(out==NULL){
+    printf("Not enough memory for the FFT.\n");
+    return NULL;
+  }
   inverse_recursive=inverse;
 
   //Do first direction
@@ -210,16 +242,9 @@ struct complex *FFT_1d(struct complex *data, int N, int inverse){
     }
   }
 
-  //Make sure the exp(twopi*i/N) values are defined correctly
-  if(N!=current_fft_length){
-    free(w);
-    w=(struct complex *)malloc(N*sizeof(struct complex));
-    dtmp=twopi/( (double) N );
-    for(i=0;i<N;i++){
-      (w+i)->r = cos( dtmp*( (double) i ) );
-      (w+i)->i = sin( dtmp*( (double) i ) );
-    }
-    current_fft_length=N;
+  if(fill_w(N)!=CELLID_OK){
+    printf("Not enough memory for the FFT.\n");
+    return NULL;
   }
 
   //The recursive routine assumes all the data is in the array *in.
@@ -281,7 +306,8 @@ struct complex *FFT_recursive(int N, int start, int step){
   double w_real,w_im;
 
   //Define output N-long output array
-  fft_N=(struct complex *)malloc(N*sizeof(struct complex));
+  fft_N=(struct complex *)cellid_malloc(N*sizeof(struct complex));
+  if(fft_N==NULL) return NULL; //Out of memory
 
   //If N=1, then no more recursion, just return the current value
   if(N==1){
@@ -299,6 +325,12 @@ struct complex *FFT_recursive(int N, int start, int step){
   N_over_2=N/2;
   fft_even=FFT_recursive(N_over_2,start,(step*2));
   fft_odd=FFT_recursive(N_over_2,start+step,(step*2));
+  if((fft_even==NULL)||(fft_odd==NULL)){ //Out of memory below
+    free(fft_odd);
+    free(fft_even);
+    free(fft_N);
+    return NULL;
+  }
 
   l=current_fft_length/N;
   //current_fft_length is the length of the FFT from the original call.
