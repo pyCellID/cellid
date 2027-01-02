@@ -329,6 +329,62 @@ static void test_fft_ratio(void)
     check(status == CELLID_OK && ratio == -1.0, "FFT_ratio", "no contour: CELLID_OK and -1 (C15)");
 }
 
+/* point_malloc(): the point fails, and the next call works. */
+static void test_point_malloc(void)
+{
+    struct point *p;
+
+    fail_reservation(1);
+    p = point_malloc();
+    check(p == NULL, "point_malloc", "the point fails: NULL");
+    fail_reservation(0);
+    p = point_malloc();
+    check(p != NULL, "point_malloc", "the next call gives a point");
+    point_free(p);
+}
+
+/* boundary_from_r_vs_theta(): each of its 129 points fails in turn (the
+ * last one is made and freed); the points made are freed and the next call
+ * gives the same contour. */
+static void test_boundary_from_r_vs_theta(void)
+{
+    struct point boundary[16], interior[9];
+    struct point expected[128];
+    struct point *p, *q;
+    int n_boundary, n_interior, made, n, k, all_null = 1, same = 1;
+
+    n_boundary = square(boundary, interior, &n_interior);
+    r_vs_theta_from_boundary(link_points(boundary, n_boundary));
+    fail_reservation(0);
+    p = boundary_from_r_vs_theta();
+    made = reservations_made();
+    for (k = 0, q = p; q != NULL && k < 128; q = q->next, k++) {
+        expected[k] = *q;
+    }
+    check(p != NULL && k == 128 && made == 129, "boundary_from_r_vs_theta",
+          "with no failure, 128 points (129 reservations)");
+    point_list_free(p);
+    for (n = 1; n <= made; n++) {
+        fail_reservation(n);
+        p = boundary_from_r_vs_theta();
+        if (p != NULL) {
+            all_null = 0;
+            point_list_free(p);
+        }
+    }
+    check(all_null, "boundary_from_r_vs_theta", "each point fails in turn: NULL");
+    fail_reservation(0);
+    p = boundary_from_r_vs_theta();
+    for (k = 0, q = p; q != NULL && k < 128; q = q->next, k++) {
+        if (q->i != expected[k].i || q->j != expected[k].j) {
+            same = 0;
+        }
+    }
+    check(p != NULL && k == 128 && same, "boundary_from_r_vs_theta",
+          "the next call gives the same contour");
+    point_list_free(p);
+}
+
 int main(void)
 {
     test_update_overlap_value();
@@ -338,6 +394,8 @@ int main(void)
     test_fft_2d();
     test_fft_of_r_vs_theta();
     test_fft_ratio();
+    test_point_malloc();
+    test_boundary_from_r_vs_theta();
     printf("\n%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }
